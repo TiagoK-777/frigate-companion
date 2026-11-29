@@ -100,7 +100,8 @@ import java.time.YearMonth
 import java.time.ZoneId
 
 private const val WINDOW_SECONDS = 3_600L // cada trecho reproduzido tem até 1h
-private const val PRE_ROLL_SECONDS = 5L // começa um pouco antes do evento
+private const val PRE_ROLL_SECONDS = 5L
+private const val MIN_NEXT_SECONDS = 15L // só emenda o próximo trecho se já houver gravação suficiente // começa um pouco antes do evento
 private val SPEEDS = listOf(1f, 2f, 4f, 8f)
 
 /**
@@ -140,6 +141,9 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     // ----- Player -----
     val handle = rememberPlayerHandle()
     var playStart by rememberSaveable { mutableStateOf<Long?>(null) } // início do trecho, em segundos Unix
+    // Fim do trecho, fixado ao escolher o horário. Se fosse recalculado com "agora" a cada
+    // recomposição, a URL mudaria todo segundo e o player recomeçaria em loop.
+    var playEnd by rememberSaveable { mutableStateOf<Long?>(null) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var paused by rememberSaveable { mutableStateOf(false) }
@@ -150,6 +154,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
 
     fun playFrom(start: Long) {
         playStart = start
+        playEnd = minOf(start + WINDOW_SECONDS, Instant.now().epochSecond)
         positionMs = 0
         durationMs = 0
         paused = false
@@ -197,9 +202,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         }
     }
 
-    val source = playStart?.let { start ->
-        val end = minOf(start + WINDOW_SECONDS, Instant.now().epochSecond)
-        if (end - start > 2) VideoSource.Http(api.vodUrl(cameraName, start, end)) else null
+    val source = remember(playStart, playEnd) {
+        val start = playStart
+        val end = playEnd
+        if (start != null && end != null && end - start > 2) {
+            VideoSource.Http(api.vodUrl(cameraName, start, end))
+        } else {
+            null
+        }
     }
     val playhead = playStart?.let { it + positionMs / 1000.0 }
 
@@ -241,7 +251,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 positionMs = ms
             },
             paused = paused,
-            onTogglePause = { paused = !paused },
+            onTogglePause = {
+                // Parado no fim do trecho: "play" volta ao início em vez de não fazer nada.
+                if (paused && durationMs > 0 && positionMs >= durationMs - 1_000) {
+                    handle.seekTo(0)
+                    positionMs = 0
+                }
+                paused = !paused
+            },
             muted = muted,
             onToggleMute = { muted = !muted },
             speed = speed,
@@ -310,8 +327,9 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         },
                         onEnded = {
                             // Emenda o próximo trecho automaticamente, como uma gravação contínua.
-                            val next = (playStart ?: return@VideoPlayer) + WINDOW_SECONDS
-                            if (next < Instant.now().epochSecond - 5) playFrom(next)
+                            // Perto do "agora" ainda não há gravação nova: para no fim em vez de reiniciar.
+                            val next = playEnd ?: return@VideoPlayer
+                            if (next < Instant.now().epochSecond - MIN_NEXT_SECONDS) playFrom(next) else paused = true
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
