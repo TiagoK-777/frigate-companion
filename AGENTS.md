@@ -61,6 +61,15 @@ app/src/main/java/io/github/frigatecompanion/
   de tempo), criar testes unitários em `app/src/test`.
 - Testar contra um Frigate real na rede local. Não há servidor de mock.
 
+## Padrões de interface
+
+- **Telas com lista** (abas): usar `CollapsingHeaderScaffold` (`ui/components/CollapsingHeader.kt`)
+  com o `TopAppBar` + filtros no `header` e `windowInsets = WindowInsets(0)` no `TopAppBar`.
+  Padrão *quick return*: rolar para baixo recolhe o topo; qualquer rolagem para cima o traz
+  de volta; ao soltar ele termina de abrir ou fechar. A barra inferior segue a mesma regra
+  automaticamente (o `NavHost` escuta a rolagem de qualquer lista).
+- Telas com vídeo no topo (Ao vivo, Reprodução) não recolhem nada.
+
 ## Estilo
 
 - Kotlin oficial (`kotlin.code.style=official`), comentários em português.

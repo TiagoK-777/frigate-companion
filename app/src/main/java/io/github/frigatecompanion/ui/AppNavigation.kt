@@ -1,6 +1,14 @@
 package io.github.frigatecompanion.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import io.github.frigatecompanion.ui.components.BottomBarScrollState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,12 +89,19 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
+    val bottomBar = remember { BottomBarScrollState() }
+    // Ao trocar de tela a barra sempre reaparece.
+    LaunchedEffect(currentRoute) { bottomBar.visible = true }
 
     Scaffold(
         // Cada tela cuida dos próprios insets; aqui só reservamos espaço para a barra inferior.
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (tabs.any { it.route == currentRoute }) {
+            AnimatedVisibility(
+                visible = bottomBar.visible && tabs.any { it.route == currentRoute },
+                enter = slideInVertically { it } + expandVertically(expandFrom = Alignment.Top),
+                exit = slideOutVertically { it } + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
                 NavigationBar {
                     tabs.forEach { tab ->
                         NavigationBarItem(
@@ -109,7 +124,11 @@ fun AppNavigation() {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                // Recebe a rolagem de qualquer lista das telas para esconder/mostrar a barra.
+                .nestedScroll(bottomBar.connection),
         ) {
             composable(Routes.SETUP) {
                 SetupScreen(firstRun = true, onDone = {

@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.ui.search
 
+import androidx.compose.foundation.layout.WindowInsets
+import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -130,10 +132,9 @@ fun SearchScreen(
     val plateOptions = state.knownPlates.map { SelectOption(it, it, Icons.Filled.Badge) }
     val subLabelOptions = state.knownSubLabels.map { SelectOption(it, it, Icons.Filled.Label) }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Pesquisa", fontWeight = FontWeight.Bold) }) },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+    CollapsingHeaderScaffold(
+        header = {
+            TopAppBar(windowInsets = WindowInsets(0), title = { Text("Pesquisa", fontWeight = FontWeight.Bold) })
             OutlinedTextField(
                 value = state.input,
                 onValueChange = vm::onInputChange,
@@ -203,7 +204,8 @@ fun SearchScreen(
                     onClear = vm::clearSearch,
                 )
             }
-
+        },
+    ) {
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 state.error != null && state.results.isEmpty() -> MessageState(
@@ -248,7 +250,6 @@ fun SearchScreen(
                     }
                 }
             }
-        }
     }
 
     val sheet = openSheet

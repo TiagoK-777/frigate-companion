@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.ui.cameras
 
+import androidx.compose.foundation.layout.WindowInsets
+import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,9 +77,10 @@ fun CamerasScreen(
 
     LaunchedEffect(Unit) { if (cameras.isEmpty()) refresh() }
 
-    Scaffold(
-        topBar = {
+    CollapsingHeaderScaffold(
+        header = {
             TopAppBar(
+                windowInsets = WindowInsets(0),
                 title = { Text("Câmeras", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = {
@@ -91,11 +94,11 @@ fun CamerasScreen(
                 },
             )
         },
-    ) { padding ->
+    ) {
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = ::refresh,
-            modifier = Modifier.padding(padding).fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             when {
                 error != null && cameras.isEmpty() -> MessageState(

@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.ui.events
 
+import androidx.compose.foundation.layout.WindowInsets
+import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,10 +104,9 @@ fun EventsScreen(onOpenEvent: (String) -> Unit) {
         }.distinctUntilChanged().collect { nearEnd -> if (nearEnd) vm.loadMore() }
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Eventos", fontWeight = FontWeight.Bold) }) },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+    CollapsingHeaderScaffold(
+        header = {
+            TopAppBar(windowInsets = WindowInsets(0), title = { Text("Eventos", fontWeight = FontWeight.Bold) })
             // Barra de filtros compacta: cada botão abre uma lista com busca e seleção múltipla.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,7 +134,8 @@ fun EventsScreen(onOpenEvent: (String) -> Unit) {
                     TextButton(onClick = vm::clearFilters) { Text("Limpar") }
                 }
             }
-
+        },
+    ) {
             PullToRefreshBox(
                 isRefreshing = state.loading,
                 onRefresh = vm::refresh,
@@ -176,6 +178,5 @@ fun EventsScreen(onOpenEvent: (String) -> Unit) {
                     }
                 }
             }
-        }
     }
 }
