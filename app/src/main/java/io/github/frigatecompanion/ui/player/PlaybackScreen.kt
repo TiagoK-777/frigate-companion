@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -37,12 +37,12 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +82,8 @@ import io.github.frigatecompanion.ui.components.DayTimeline
 import io.github.frigatecompanion.ui.components.FullscreenEffect
 import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.MonthCalendar
+import io.github.frigatecompanion.ui.components.MultiSelectSheet
+import io.github.frigatecompanion.ui.components.SelectOption
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
 import io.github.frigatecompanion.ui.components.formatDuration
@@ -104,7 +106,7 @@ private val SPEEDS = listOf(1f, 2f, 4f, 8f)
 /**
  * Reprodução da gravação contínua de uma câmera:
  * controles fora do vídeo, seleção de dia (faixa + calendário com dias gravados),
- * filtro por objeto, cards dos eventos e linha do tempo de 24h com agulha arrastável.
+ * filtro por objeto (botão no cabeçalho), cards dos eventos e linha do tempo de 24h com agulha arrastável.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,6 +132,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var labelFilter by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showFilter by remember { mutableStateOf(false) }
     var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
     val availableLabels = (camera?.trackedObjects.orEmpty() + events.map { it.label }).distinct()
     val visibleEvents = if (labelFilter.isEmpty()) events else events.filter { it.label in labelFilter }
@@ -341,7 +344,6 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
 
             if (!fullscreen) {
                 Controls(contentColor = MaterialTheme.colorScheme.onSurface)
-                HorizontalDivider()
 
                 // Cabeçalho: dia escolhido + mês (abre o calendário). "Reprodução" já está na barra do topo.
                 Row(
@@ -353,6 +355,17 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )
+                    // Filtro por objeto num botão só (em vez de uma fileira de chips).
+                    if (availableLabels.size > 1) {
+                        IconButton(onClick = { showFilter = true }) {
+                            BadgedBox(badge = { if (labelFilter.isNotEmpty()) Badge { Text("${labelFilter.size}") } }) {
+                                Icon(
+                                    Icons.Filled.FilterList,
+                                    contentDescription = if (labelFilter.isEmpty()) "Filtrar objetos" else "Filtrar objetos (${labelFilter.size} ativos)",
+                                )
+                            }
+                        }
+                    }
                     TextButton(onClick = { showCalendar = true }) {
                         Text(formatMonth(YearMonth.from(day)), style = MaterialTheme.typography.titleMedium)
                         Icon(Icons.Filled.ArrowDropDown, contentDescription = "Abrir calendário")
@@ -361,41 +374,8 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
 
                 DayStrip(
                     selected = day,
-                    markedDays = recordingDays,
                     onSelect = { selectedDay = it.toEpochDay() },
                 )
-
-                // Filtro por objeto (seleção múltipla)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item {
-                        FilterChip(
-                            selected = labelFilter.isEmpty(),
-                            onClick = { labelFilter = emptySet() },
-                            label = { Text("Todos (${events.size})") },
-                        )
-                    }
-                    items(availableLabels, key = { it }) { label ->
-                        val count = events.count { it.label == label }
-                        FilterChip(
-                            selected = label in labelFilter,
-                            onClick = {
-                                labelFilter = if (label in labelFilter) labelFilter - label else labelFilter + label
-                            },
-                            label = { Text("${Labels.name(label)} ($count)") },
-                            leadingIcon = {
-                                Icon(
-                                    Labels.icon(label),
-                                    contentDescription = null,
-                                    tint = Labels.color(label),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                        )
-                    }
-                }
 
                 // Cards dos eventos do dia
                 when {
@@ -444,6 +424,26 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (showFilter) {
+        MultiSelectSheet(
+            title = "Objetos",
+            options = availableLabels.map { label ->
+                SelectOption(
+                    value = label,
+                    label = "${Labels.name(label)} (${events.count { it.label == label }})",
+                    icon = Labels.icon(label),
+                    iconTint = Labels.color(label),
+                )
+            },
+            selected = labelFilter,
+            onDismiss = { showFilter = false },
+            onApply = {
+                labelFilter = it
+                showFilter = false
+            },
+        )
     }
 
     if (showCalendar) {
@@ -599,7 +599,7 @@ private fun EventCard(
             )
         }
         Text(
-            "${formatTime(event.startTime)} · ${Labels.name(event.label)}",
+            formatTime(event.startTime),
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(8.dp),
         )

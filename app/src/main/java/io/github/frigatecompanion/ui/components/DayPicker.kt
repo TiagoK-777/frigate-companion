@@ -2,6 +2,8 @@ package io.github.frigatecompanion.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +49,6 @@ import java.util.Locale
 
 private val ptBr = Locale.forLanguageTag("pt-BR")
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", ptBr)
-private val weekdayFormat = DateTimeFormatter.ofPattern("EEE", ptBr)
 
 fun formatMonth(month: YearMonth): String =
     month.format(monthFormat).replaceFirstChar { it.uppercase() }
@@ -59,7 +60,6 @@ fun formatMonth(month: YearMonth): String =
 @Composable
 fun DayStrip(
     selected: LocalDate,
-    markedDays: Set<LocalDate>,
     onSelect: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -83,14 +83,14 @@ fun DayStrip(
                     modifier = Modifier
                         .width(46.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = !future) { onSelect(day) }
-                        .padding(vertical = 6.dp),
+                        .selectable(
+                            selected = isSelected,
+                            enabled = !future,
+                            role = Role.Tab,
+                            onClick = { onSelect(day) },
+                        )
+                        .padding(top = 10.dp, bottom = 6.dp),
                 ) {
-                    Text(
-                        day.format(weekdayFormat).take(3).trimEnd('.'),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (future) 0.4f else 1f),
-                    )
                     Text(
                         "${day.dayOfMonth}",
                         style = MaterialTheme.typography.titleMedium,
@@ -102,17 +102,12 @@ fun DayStrip(
                         },
                     )
                     Spacer(Modifier.height(4.dp))
+                    // Só o indicador do dia escolhido; dias com gravação aparecem no calendário.
                     Box(
                         Modifier
-                            .size(width = if (isSelected) 22.dp else 5.dp, height = if (isSelected) 3.dp else 5.dp)
+                            .size(width = 22.dp, height = 3.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(
-                                when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    day in markedDays -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    else -> Color.Transparent
-                                },
-                            ),
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
                     )
                 }
             }
