@@ -1,0 +1,249 @@
+package io.github.frigatecompanion.ui.live
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.frigatecompanion.container
+import io.github.frigatecompanion.data.Camera
+import io.github.frigatecompanion.data.GridLayout
+import io.github.frigatecompanion.data.bestGridColumns
+import io.github.frigatecompanion.ui.components.FullscreenEffect
+import io.github.frigatecompanion.ui.components.VideoPlayer
+import io.github.frigatecompanion.ui.components.VideoSource
+import kotlinx.coroutines.launch
+
+/**
+ * Várias câmeras ao vivo ao mesmo tempo, sempre pelo stream sub (mais leve).
+ * Com mais câmeras que o layout comporta, as páginas são deslizadas para o lado;
+ * só a página visível mantém players abertos.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MultiLiveScreen(
+    /** Câmera de onde o usuário veio: a grade abre na página que a contém. */
+    initialCamera: String?,
+    onBack: () -> Unit,
+    onOpenLive: (String) -> Unit,
+) {
+    val container = LocalContext.current.container
+    val scope = rememberCoroutineScope()
+    val allCameras by container.cameras.state.collectAsStateWithLifecycle()
+    val layout by container.settings.gridLayout.collectAsStateWithLifecycle(initialValue = null)
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { if (allCameras.isEmpty()) container.cameras.refresh() }
+    FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
+
+    val cameras = remember(allCameras) { allCameras.filter { it.enabled }.sortedBy { it.order } }
+
+    Scaffold(
+        topBar = {
+            if (!fullscreen) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text("Grade ao vivo")
+                            Text(
+                                "Stream secundário · ${layout?.label ?: ""}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Filled.GridView, contentDescription = "Tipo de grade")
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                GridLayout.entries.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.label) },
+                                        trailingIcon = {
+                                            if (option == layout) Icon(Icons.Filled.Check, contentDescription = "Selecionado")
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            scope.launch { container.settings.setGridLayout(option) }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(onClick = { fullscreen = true }) {
+                            Icon(Icons.Filled.Fullscreen, contentDescription = "Tela cheia")
+                        }
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        val current = layout
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (fullscreen) Modifier else Modifier.padding(padding))
+                .background(Color.Black),
+        ) {
+            if (cameras.isEmpty() || current == null) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            } else {
+                CameraPages(
+                    cameras = cameras,
+                    layout = current,
+                    initialCamera = initialCamera,
+                    onOpenLive = onOpenLive,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraPages(
+    cameras: List<Camera>,
+    layout: GridLayout,
+    initialCamera: String?,
+    onOpenLive: (String) -> Unit,
+) {
+    val perPage = layout.perPage ?: cameras.size
+    val pages = remember(cameras, perPage) { cameras.chunked(perPage.coerceAtLeast(1)) }
+    // Recria o pager ao trocar de layout, abrindo na página da câmera de origem.
+    val startPage = remember(pages, initialCamera) {
+        pages.indexOfFirst { page -> page.any { it.name == initialCamera } }.coerceAtLeast(0)
+    }
+    val pagerState = key(layout) {
+        rememberPagerState(initialPage = startPage) { pages.size }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            key = { page -> "${layout.name}-$page" },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { page ->
+            CameraGridPage(cameras = pages[page], onOpenLive = onOpenLive)
+        }
+        if (pages.size > 1) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                repeat(pages.size) { index ->
+                    val selected = index == pagerState.currentPage
+                    Box(
+                        Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.35f)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraGridPage(cameras: List<Camera>, onOpenLive: (String) -> Unit) {
+    val aspect = 16f / 9f
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val w = maxWidth.value
+        val h = maxHeight.value
+        val cols = bestGridColumns(cameras.size, w, h, aspect)
+        val rows = (cameras.size + cols - 1) / cols
+        val cellWidth = minOf(w / cols, h / rows * aspect).dp
+        val cellHeight = cellWidth / aspect
+        Column {
+            cameras.chunked(cols).forEach { rowCameras ->
+                Row(Modifier.align(Alignment.CenterHorizontally)) {
+                    rowCameras.forEach { camera ->
+                        CameraTile(
+                            camera = camera,
+                            onClick = { onOpenLive(camera.name) },
+                            modifier = Modifier.size(cellWidth, cellHeight).padding(1.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraTile(camera: Camera, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val api = LocalContext.current.container.api
+    val source = remember(camera.gridStream) { api.rtspUrl(camera.gridStream)?.let { VideoSource.Rtsp(it) } }
+    // Sem controles, o PlayerView não consome toques: o clique chega aqui, e o
+    // "Tentar novamente" do VideoPlayer continua funcionando por estar por cima.
+    Box(
+        modifier
+            .background(Color.Black)
+            .clickable(onClickLabel = "Abrir ao vivo", onClick = onClick),
+    ) {
+        if (source != null) {
+            VideoPlayer(source = source, muted = true, modifier = Modifier.fillMaxSize())
+        }
+        Text(
+            camera.displayName,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp)
+                .background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.extraSmall)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}

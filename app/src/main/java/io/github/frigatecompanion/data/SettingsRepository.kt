@@ -54,6 +54,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val RTSP_PASSWORD = stringPreferencesKey("rtsp_password")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        val MULTI_LAYOUT = stringPreferencesKey("multi_view_layout")
     }
 
     // null = ainda carregando do disco
@@ -63,6 +64,15 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
     val current: ConnectionSettings get() = _state.value ?: ConnectionSettings()
 
     val gridColumns: Flow<Int> = context.dataStore.data.map { it[Keys.GRID_COLUMNS] ?: 2 }
+
+    /** Layout da grade ao vivo com várias câmeras. */
+    val gridLayout: Flow<GridLayout> = context.dataStore.data.map { p ->
+        GridLayout.entries.firstOrNull { it.name == p[Keys.MULTI_LAYOUT] } ?: GridLayout.FOUR
+    }
+
+    suspend fun setGridLayout(layout: GridLayout) {
+        context.dataStore.edit { it[Keys.MULTI_LAYOUT] = layout.name }
+    }
 
     init {
         scope.launch {

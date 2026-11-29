@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +75,7 @@ fun LiveScreen(
     onBack: () -> Unit,
     onOpenPlayback: () -> Unit,
     onOpenEvent: (String) -> Unit,
+    onOpenGrid: () -> Unit,
 ) {
     val context = LocalContext.current
     val container = context.container
@@ -154,6 +156,11 @@ fun LiveScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onOpenGrid) {
+                            Icon(Icons.Filled.GridView, contentDescription = "Grade com todas as câmeras")
                         }
                     },
                 )

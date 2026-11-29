@@ -45,6 +45,7 @@ import io.github.frigatecompanion.container
 import io.github.frigatecompanion.ui.cameras.CamerasScreen
 import io.github.frigatecompanion.ui.events.EventsScreen
 import io.github.frigatecompanion.ui.live.LiveScreen
+import io.github.frigatecompanion.ui.live.MultiLiveScreen
 import io.github.frigatecompanion.ui.player.EventPlayerScreen
 import io.github.frigatecompanion.ui.player.PlaybackScreen
 import io.github.frigatecompanion.ui.setup.SetupScreen
@@ -61,10 +62,12 @@ private object Routes {
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
     const val EVENT = "event/{id}"
+    const val GRID = "grid?from={from}"
 
     fun live(camera: String) = "live/$camera"
     fun playback(camera: String) = "playback/$camera"
     fun event(id: String) = "event/$id"
+    fun grid(from: String) = "grid?from=$from"
     fun search(similarTo: String? = null) = if (similarTo == null) "search" else "search?similar=$similarTo"
 }
 
@@ -177,6 +180,26 @@ fun AppNavigation() {
                     onBack = { navController.popBackStack() },
                     onOpenPlayback = { navController.navigate(Routes.playback(camera)) },
                     onOpenEvent = { navController.navigate(Routes.event(it)) },
+                    // Grade e ao vivo se substituem: voltar sempre leva às câmeras.
+                    onOpenGrid = {
+                        navController.navigate(Routes.grid(camera)) {
+                            popUpTo(Routes.LIVE) { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable(
+                Routes.GRID,
+                arguments = listOf(navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                MultiLiveScreen(
+                    initialCamera = entry.arguments?.getString("from"),
+                    onBack = { navController.popBackStack() },
+                    onOpenLive = {
+                        navController.navigate(Routes.live(it)) {
+                            popUpTo(Routes.GRID) { inclusive = true }
+                        }
+                    },
                 )
             }
             composable(Routes.PLAYBACK) { entry ->

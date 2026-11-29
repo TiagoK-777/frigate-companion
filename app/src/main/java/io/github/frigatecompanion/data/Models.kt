@@ -21,6 +21,50 @@ data class Camera(
 ) {
     val displayName: String get() = prettyCameraName(name)
     val aspectRatio: Float get() = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(0.5f, 3f)
+
+    /** Stream mais leve para a grade (sub), se houver; senão o único que existe. */
+    val gridStream: String get() = pickSubStream(streams) ?: name
+}
+
+/**
+ * Escolhe o stream secundário (sub): primeiro pelo rótulo ou nome contendo "sub",
+ * "low" ou "baixa"; com mais de um stream e nenhum assim, usa o último
+ * (no Frigate o principal costuma vir primeiro).
+ */
+fun pickSubStream(streams: Map<String, String>): String? {
+    if (streams.isEmpty()) return null
+    val hints = listOf("sub", "low", "baixa", "lq", "sd")
+    fun String.looksSub() = lowercase().let { s -> hints.any { s.contains(it) } }
+    return streams.entries.firstOrNull { it.key.looksSub() }?.value
+        ?: streams.values.firstOrNull { it.looksSub() }
+        ?: streams.values.last()
+}
+
+/** Quantas câmeras a grade mostra por página. */
+enum class GridLayout(val perPage: Int?, val label: String) {
+    ALL(null, "Todas"),
+    TWO(2, "2 por tela"),
+    FOUR(4, "4 por tela"),
+    NINE(9, "9 por tela"),
+}
+
+/**
+ * Colunas que deixam cada célula (proporção [aspect] largura/altura) o maior possível
+ * dentro de [width] x [height]. Serve para retrato e paisagem.
+ */
+fun bestGridColumns(count: Int, width: Float, height: Float, aspect: Float = 16f / 9f): Int {
+    if (count <= 1) return 1
+    var best = 1
+    var bestWidth = 0f
+    for (cols in 1..count) {
+        val rows = (count + cols - 1) / cols
+        val cell = minOf(width / cols, height / rows * aspect)
+        if (cell > bestWidth + 0.5f) {
+            bestWidth = cell
+            best = cols
+        }
+    }
+    return best
 }
 
 fun prettyCameraName(name: String): String =
