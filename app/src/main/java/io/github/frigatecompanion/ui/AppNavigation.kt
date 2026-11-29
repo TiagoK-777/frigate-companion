@@ -1,0 +1,153 @@
+package io.github.frigatecompanion.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import io.github.frigatecompanion.container
+import io.github.frigatecompanion.ui.cameras.CamerasScreen
+import io.github.frigatecompanion.ui.events.EventsScreen
+import io.github.frigatecompanion.ui.live.LiveScreen
+import io.github.frigatecompanion.ui.player.EventPlayerScreen
+import io.github.frigatecompanion.ui.player.PlaybackScreen
+import io.github.frigatecompanion.ui.setup.SetupScreen
+
+private object Routes {
+    const val SETUP = "setup"
+    const val CAMERAS = "cameras"
+    const val EVENTS = "events"
+    const val SETTINGS = "settings"
+    const val LIVE = "live/{camera}"
+    const val PLAYBACK = "playback/{camera}"
+    const val EVENT = "event/{id}"
+
+    fun live(camera: String) = "live/$camera"
+    fun playback(camera: String) = "playback/$camera"
+    fun event(id: String) = "event/$id"
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.CAMERAS, "Câmeras", Icons.Filled.Videocam),
+    Tab(Routes.EVENTS, "Eventos", Icons.Filled.Notifications),
+    Tab(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
+)
+
+@Composable
+fun AppNavigation() {
+    val container = LocalContext.current.container
+    val settings by container.settings.state.collectAsStateWithLifecycle()
+
+    val loaded = settings
+    if (loaded == null) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+
+    val startDestination = remember { if (loaded.isConfigured) Routes.CAMERAS else Routes.SETUP }
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+
+    Scaffold(
+        // Cada tela cuida dos próprios insets; aqui só reservamos espaço para a barra inferior.
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (tabs.any { it.route == currentRoute }) {
+                NavigationBar {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.route,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+        ) {
+            composable(Routes.SETUP) {
+                SetupScreen(firstRun = true, onDone = {
+                    navController.navigate(Routes.CAMERAS) {
+                        popUpTo(Routes.SETUP) { inclusive = true }
+                    }
+                })
+            }
+            composable(Routes.CAMERAS) {
+                CamerasScreen(
+                    onOpenLive = { navController.navigate(Routes.live(it)) },
+                    onOpenPlayback = { navController.navigate(Routes.playback(it)) },
+                )
+            }
+            composable(Routes.EVENTS) {
+                EventsScreen(onOpenEvent = { navController.navigate(Routes.event(it)) })
+            }
+            composable(Routes.SETTINGS) {
+                SetupScreen(firstRun = false, onDone = {
+                    navController.navigate(Routes.CAMERAS) {
+                        popUpTo(navController.graph.findStartDestination().id)
+                        launchSingleTop = true
+                    }
+                })
+            }
+            composable(Routes.LIVE) { entry ->
+                val camera = entry.arguments?.getString("camera").orEmpty()
+                LiveScreen(
+                    cameraName = camera,
+                    onBack = { navController.popBackStack() },
+                    onOpenPlayback = { navController.navigate(Routes.playback(camera)) },
+                    onOpenEvent = { navController.navigate(Routes.event(it)) },
+                )
+            }
+            composable(Routes.PLAYBACK) { entry ->
+                PlaybackScreen(
+                    cameraName = entry.arguments?.getString("camera").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.EVENT) { entry ->
+                EventPlayerScreen(
+                    eventId = entry.arguments?.getString("id").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
+            }
+        }
+    }
+}

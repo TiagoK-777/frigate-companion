@@ -1,0 +1,235 @@
+package io.github.frigatecompanion.ui.components
+
+import android.content.Context
+import android.view.ViewGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.rtsp.RtspMediaSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import io.github.frigatecompanion.container
+import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
+
+sealed interface VideoSource {
+    /** Ao vivo via restream RTSP do go2rtc. */
+    data class Rtsp(val url: String) : VideoSource
+
+    /** Clipe MP4 ou HLS servido pela API do Frigate (usa a autenticação do app). */
+    data class Http(val url: String) : VideoSource
+}
+
+/**
+ * Dá acesso ao player para controles que ficam fora do vídeo
+ * (avançar, voltar, velocidade, barra de progresso).
+ */
+@Stable
+class PlayerHandle {
+    var player by mutableStateOf<Player?>(null)
+        internal set
+
+    fun seekTo(positionMs: Long) {
+        player?.seekTo(positionMs.coerceAtLeast(0))
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val p = player ?: return
+        val duration = p.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+        p.seekTo((p.currentPosition + deltaMs).coerceIn(0, duration))
+    }
+
+    fun setSpeed(speed: Float) {
+        player?.setPlaybackSpeed(speed)
+    }
+}
+
+@Composable
+fun rememberPlayerHandle(): PlayerHandle = remember { PlayerHandle() }
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSource): ExoPlayer {
+    val player = when (source) {
+        is VideoSource.Rtsp -> {
+            // Buffer mínimo: prioriza latência baixa em vez de suavidade.
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(500, 2_000, 250, 500)
+                .build()
+            ExoPlayer.Builder(context).setLoadControl(loadControl).build().apply {
+                setMediaSource(
+                    RtspMediaSource.Factory()
+                        .setForceUseRtpTcp(true) // TCP evita perda de pacotes no Wi-Fi
+                        .setTimeoutMs(8_000)
+                        .createMediaSource(MediaItem.fromUri(source.url)),
+                )
+            }
+        }
+        is VideoSource.Http -> {
+            ExoPlayer.Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(client)))
+                .setSeekBackIncrementMs(10_000)
+                .setSeekForwardIncrementMs(10_000)
+                .build()
+                .apply { setMediaItem(MediaItem.fromUri(source.url)) }
+        }
+    }
+    player.playWhenReady = true
+    player.prepare()
+    return player
+}
+
+private fun PlaybackException.friendly(): String = when (errorCode) {
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+    -> "Sem conexão com a câmera"
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Sem gravação neste horário"
+    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "Vídeo não encontrado"
+    PlaybackException.ERROR_CODE_DECODING_FAILED,
+    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+    -> "Formato de vídeo não suportado pelo aparelho"
+    else -> "Falha ao reproduzir ($errorCodeName)"
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+fun VideoPlayer(
+    source: VideoSource,
+    modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    paused: Boolean = false,
+    useController: Boolean = false,
+    handle: PlayerHandle? = null,
+    /** Chamado a cada ~250 ms com a posição e a duração (0 se desconhecida), em ms. */
+    onProgress: ((positionMs: Long, durationMs: Long) -> Unit)? = null,
+    /** Chamado quando o vídeo chega ao fim. */
+    onEnded: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val client = remember { context.container.api.client }
+    var error by remember(source) { mutableStateOf<String?>(null) }
+    var retryKey by remember(source) { mutableIntStateOf(0) }
+    val currentOnEnded by rememberUpdatedState(onEnded)
+    val currentPaused by rememberUpdatedState(paused)
+
+    val player = remember(source, retryKey) {
+        buildPlayer(context.applicationContext, client, source)
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(e: PlaybackException) {
+                error = e.friendly()
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) error = null
+                if (state == Player.STATE_ENDED) currentOnEnded?.invoke()
+            }
+        }
+        player.addListener(listener)
+        handle?.player = player
+        onDispose {
+            if (handle != null && handle.player === player) handle.player = null
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(player, muted) {
+        player.volume = if (muted) 0f else 1f
+    }
+
+    LaunchedEffect(player, paused) {
+        player.playWhenReady = !paused
+    }
+
+    if (onProgress != null) {
+        val callback by rememberUpdatedState(onProgress)
+        LaunchedEffect(player) {
+            while (true) {
+                val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+                callback(player.currentPosition, duration)
+                delay(250)
+            }
+        }
+    }
+
+    // Libera a rede e o decodificador quando o app vai para segundo plano.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP ->
+                    if (source is VideoSource.Rtsp) player.stop() else player.pause()
+                Lifecycle.Event.ON_START -> {
+                    player.prepare() // não faz nada se já estiver preparado
+                    if (!currentPaused) player.play()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Box(modifier.background(Color.Black)) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    this.useController = useController
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                }
+            },
+            update = { it.player = player },
+            onRelease = { it.player = null },
+            modifier = Modifier.fillMaxSize(),
+        )
+        error?.let { message ->
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(message, color = Color.White, textAlign = TextAlign.Center)
+                TextButton(onClick = { retryKey++ }) { Text("Tentar novamente") }
+            }
+        }
+    }
+}

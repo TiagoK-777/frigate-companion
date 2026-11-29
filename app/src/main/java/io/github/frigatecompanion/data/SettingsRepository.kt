@@ -1,0 +1,97 @@
+package io.github.frigatecompanion.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+private val Context.dataStore by preferencesDataStore(name = "connection")
+
+data class ConnectionSettings(
+    val baseUrl: String = "",
+    val username: String = "",
+    val password: String = "",
+    val rtspPort: Int = DEFAULT_RTSP_PORT,
+    val rtspUsername: String = "",
+    val rtspPassword: String = "",
+) {
+    val isConfigured: Boolean get() = baseUrl.isNotBlank()
+    val hasCredentials: Boolean get() = username.isNotBlank()
+    val host: String? get() = baseUrl.toHttpUrlOrNull()?.host
+
+    companion object {
+        const val DEFAULT_RTSP_PORT = 8554
+
+        /** "192.168.1.10:5000" -> "http://192.168.1.10:5000" */
+        fun normalizeUrl(raw: String): String {
+            var url = raw.trim().trimEnd('/')
+            if (url.isEmpty()) return url
+            if (!url.contains("://")) url = "http://$url"
+            return url
+        }
+    }
+}
+
+class SettingsRepository(private val context: Context, scope: CoroutineScope) {
+
+    private object Keys {
+        val BASE_URL = stringPreferencesKey("base_url")
+        val USERNAME = stringPreferencesKey("username")
+        val PASSWORD = stringPreferencesKey("password")
+        val RTSP_PORT = intPreferencesKey("rtsp_port")
+        val RTSP_USERNAME = stringPreferencesKey("rtsp_username")
+        val RTSP_PASSWORD = stringPreferencesKey("rtsp_password")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
+    }
+
+    // null = ainda carregando do disco
+    private val _state = MutableStateFlow<ConnectionSettings?>(null)
+    val state: StateFlow<ConnectionSettings?> = _state.asStateFlow()
+
+    val current: ConnectionSettings get() = _state.value ?: ConnectionSettings()
+
+    val gridColumns: Flow<Int> = context.dataStore.data.map { it[Keys.GRID_COLUMNS] ?: 2 }
+
+    init {
+        scope.launch {
+            _state.value = context.dataStore.data.first().toSettings()
+        }
+    }
+
+    suspend fun save(settings: ConnectionSettings) {
+        // Atualiza a memória antes do disco, para a próxima requisição já usar os dados novos.
+        _state.value = settings
+        context.dataStore.edit { p ->
+            p[Keys.BASE_URL] = settings.baseUrl
+            p[Keys.USERNAME] = settings.username
+            p[Keys.PASSWORD] = settings.password
+            p[Keys.RTSP_PORT] = settings.rtspPort
+            p[Keys.RTSP_USERNAME] = settings.rtspUsername
+            p[Keys.RTSP_PASSWORD] = settings.rtspPassword
+        }
+    }
+
+    suspend fun setGridColumns(columns: Int) {
+        context.dataStore.edit { it[Keys.GRID_COLUMNS] = columns }
+    }
+
+    private fun Preferences.toSettings() = ConnectionSettings(
+        baseUrl = this[Keys.BASE_URL] ?: "",
+        username = this[Keys.USERNAME] ?: "",
+        password = this[Keys.PASSWORD] ?: "",
+        rtspPort = this[Keys.RTSP_PORT] ?: ConnectionSettings.DEFAULT_RTSP_PORT,
+        rtspUsername = this[Keys.RTSP_USERNAME] ?: "",
+        rtspPassword = this[Keys.RTSP_PASSWORD] ?: "",
+    )
+}

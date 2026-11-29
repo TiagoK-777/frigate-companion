@@ -1,0 +1,245 @@
+package io.github.frigatecompanion.ui.live
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.frigatecompanion.container
+import io.github.frigatecompanion.data.FrigateEvent
+import io.github.frigatecompanion.data.prettyCameraName
+import io.github.frigatecompanion.ui.components.ControlBar
+import io.github.frigatecompanion.ui.components.EventRow
+import io.github.frigatecompanion.ui.components.FullscreenEffect
+import io.github.frigatecompanion.ui.components.VideoPlayer
+import io.github.frigatecompanion.ui.components.VideoSource
+import io.github.frigatecompanion.ui.components.saveSnapshot
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiveScreen(
+    cameraName: String,
+    onBack: () -> Unit,
+    onOpenPlayback: () -> Unit,
+    onOpenEvent: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val container = context.container
+    val api = container.api
+    val scope = rememberCoroutineScope()
+    val cameras by container.cameras.state.collectAsStateWithLifecycle()
+    val camera = cameras.firstOrNull { it.name == cameraName }
+
+    LaunchedEffect(cameraName) { if (camera == null) container.cameras.refresh() }
+
+    val streams = camera?.streams?.toList() ?: listOf("Principal" to cameraName)
+    var streamIndex by rememberSaveable { mutableIntStateOf(0) }
+    val stream = streams[streamIndex.coerceIn(0, streams.lastIndex)]
+    var muted by rememberSaveable { mutableStateOf(true) }
+    var paused by rememberSaveable { mutableStateOf(false) }
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
+
+    // Em tela cheia, os controles somem depois de alguns segundos.
+    LaunchedEffect(fullscreen, controlsVisible) {
+        if (fullscreen && controlsVisible) {
+            delay(4_000)
+            controlsVisible = false
+        }
+    }
+
+    var events by remember(cameraName) { mutableStateOf<List<FrigateEvent>>(emptyList()) }
+    LaunchedEffect(cameraName) {
+        events = try {
+            api.getEvents(camera = cameraName, limit = 20)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    val source = remember(stream.second) { api.rtspUrl(stream.second)?.let { VideoSource.Rtsp(it) } }
+
+    val onSnapshot: () -> Unit = {
+        scope.launch {
+            val ok = saveSnapshot(context, api, cameraName)
+            Toast.makeText(
+                context,
+                if (ok) "Foto salva em Imagens/Frigate Companion" else "Não foi possível salvar a foto",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+    val onSwitchStream: (() -> Unit)? =
+        if (streams.size > 1) ({ streamIndex = (streamIndex + 1) % streams.size }) else null
+
+    Scaffold(
+        topBar = {
+            if (!fullscreen) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Voltar")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text(camera?.displayName ?: prettyCameraName(cameraName))
+                            Text(
+                                "Ao vivo · ${stream.first}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(if (fullscreen) PaddingValues(0.dp) else padding)) {
+            // O player fica sempre na mesma posição da árvore para não ser recriado
+            // ao entrar/sair da tela cheia (só o tamanho muda).
+            Box(
+                modifier = if (fullscreen) {
+                    Modifier.fillMaxSize().background(Color.Black)
+                } else {
+                    Modifier.fillMaxWidth().aspectRatio(camera?.aspectRatio ?: (16f / 9f))
+                },
+            ) {
+                if (source != null) {
+                    VideoPlayer(
+                        source = source,
+                        muted = muted,
+                        paused = paused,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        "Endereço do Frigate inválido",
+                        color = Color.White,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                if (fullscreen) {
+                    // Camada transparente que mostra/esconde os controles ao tocar.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { controlsVisible = !controlsVisible },
+                    )
+                    if (controlsVisible) {
+                        ControlBar(
+                            paused = paused,
+                            onTogglePause = { paused = !paused },
+                            muted = muted,
+                            onToggleMute = { muted = !muted },
+                            onSnapshot = onSnapshot,
+                            streamLabel = stream.first,
+                            onSwitchStream = onSwitchStream,
+                            fullscreen = true,
+                            onToggleFullscreen = { fullscreen = false },
+                            contentColor = Color.White,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .background(Color.Black.copy(alpha = 0.5f)),
+                        )
+                    }
+                }
+            }
+
+            if (!fullscreen) {
+                ControlBar(
+                    paused = paused,
+                    onTogglePause = { paused = !paused },
+                    muted = muted,
+                    onToggleMute = { muted = !muted },
+                    onSnapshot = onSnapshot,
+                    streamLabel = stream.first,
+                    onSwitchStream = onSwitchStream,
+                    fullscreen = false,
+                    onToggleFullscreen = {
+                        fullscreen = true
+                        controlsVisible = true
+                    },
+                )
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    FilledTonalButton(onClick = onOpenPlayback, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Filled.History, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Reprodução")
+                    }
+                }
+                Text(
+                    "Eventos recentes",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Spacer(Modifier.height(4.dp))
+                LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
+                    items(events, key = { it.id }) { event ->
+                        EventRow(
+                            event = event,
+                            thumbnailUrl = api.eventThumbnailUrl(event.id),
+                            onClick = { onOpenEvent(event.id) },
+                            showCamera = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,68 @@
+# Instruções para agentes
+
+App Android **nativo** (Kotlin + Jetpack Compose) e open source, companion não oficial
+do Frigate NVR. Idioma da interface e da documentação: **português do Brasil**.
+
+## Regras importantes
+
+- **Não copiar o app da Reolink.** Os prints `Screenshot_*_com.mcu.reolink.jpg`
+  (na pasta `.images/`) servem só como referência de **fluxo e funcionalidade**.
+  Nunca descompilar o APK deles nem reproduzir ícones, imagens, cores, textos ou
+  layouts idênticos. Criar sempre visual próprio. Esses prints nunca devem ir para o
+  repositório (já estão no `.gitignore`).
+- **Desempenho em primeiro lugar**: evitar abrir vários streams de vídeo ao mesmo tempo
+  (a grade usa `latest.jpg`); liberar o player em `ON_STOP`; decodificar imagens em
+  `RGB_565`; nada de rede ou decodificação na thread principal.
+- **Sem frameworks pesados**: DI manual em `AppContainer` (sem Hilt/Koin), sem Retrofit
+  (OkHttp + kotlinx.serialization bastam).
+- Toda a mídia autenticada passa pelo `FrigateApi.client` (que injeta o JWT).
+  Coil e ExoPlayer já usam esse cliente. Não criar outros `OkHttpClient`.
+- As APIs do Media3 marcadas com `@UnstableApi` exigem `@androidx.annotation.OptIn(UnstableApi::class)`;
+  sem isso o `lintVitalRelease` quebra o build de release.
+
+## Estrutura
+
+```
+app/src/main/java/io/github/frigatecompanion/
+  CompanionApp.kt        Application + AppContainer (DI) + ImageLoader do Coil
+  MainActivity.kt
+  data/
+    FrigateApi.kt        cliente HTTP, login/JWT, URLs (RTSP, VOD, mídia de eventos)
+    Models.kt            Camera, FrigateEvent
+    SettingsRepository   DataStore com a conexão
+    CameraStore.kt       cache das câmeras compartilhado entre telas
+  ui/
+    AppNavigation.kt     rotas + barra inferior
+    cameras/             início (cards das câmeras)
+    live/                ao vivo + barra de controles
+    player/              PlaybackScreen (linha do tempo 24h) e EventPlayerScreen
+    events/              lista de eventos + ViewModel (paginação e filtros)
+    setup/               conexão e ajustes
+    components/          VideoPlayer, LiveThumbnail, DayTimeline, EventRow, ...
+```
+
+## API do Frigate
+
+- Mirar na versão estável mais recente (0.17 em nov/2026), mantendo compatibilidade
+  com a 0.14 ou mais nova quando der (ex.: `live.streams` vs. o antigo `live.stream_name`).
+- Docs: https://docs.frigate.video/integrations/api. Um servidor rodando expõe `/api/docs`.
+- Porta 5000 = sem autenticação. Porta 8971 = `POST /api/login` → cookie `frigate_token`.
+- Ao vivo vem do go2rtc via RTSP (porta 8554), com nomes de stream vindos de `cameras.*.live.streams`.
+
+## Build e verificação
+
+- JDK 17 a 23 (o Gradle 8.11 **não** roda no JDK 25 do Android Studio novo). Nesta máquina use
+  `JAVA_HOME=~/.jdks/jbr-21.0.11`. Android SDK Platform 35, Gradle 8.11, AGP 8.7, Kotlin 2.1.
+- Ainda não há `gradlew` no projeto. Sem ele, use o Gradle baixado pelo Android Studio:
+  `$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1)/bin/gradle :app:assembleDebug`
+- Celular de testes: Mi A2 (Android 13) via `adb install -r app/build/outputs/apk/release/app-release.apk`.
+- `./gradlew assembleDebug` para compilar e `./gradlew lint` antes de abrir um PR.
+- Ainda não há testes automatizados. Ao adicionar lógica (parse de config, formatação
+  de tempo), criar testes unitários em `app/src/test`.
+- Testar contra um Frigate real na rede local. Não há servidor de mock.
+
+## Estilo
+
+- Kotlin oficial (`kotlin.code.style=official`), comentários em português.
+- Compose: estado elevado, `collectAsStateWithLifecycle`, `remember` com chaves corretas.
+- Textos da interface hoje estão direto no código. Ao internacionalizar, mover para `strings.xml`.

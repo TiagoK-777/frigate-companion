@@ -1,0 +1,39 @@
+package io.github.frigatecompanion
+
+import android.app.Application
+import android.content.Context
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import io.github.frigatecompanion.data.CameraStore
+import io.github.frigatecompanion.data.FrigateApi
+import io.github.frigatecompanion.data.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/** Injeção de dependências manual: sem frameworks, inicialização mais rápida. */
+class AppContainer(context: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val settings = SettingsRepository(context, scope)
+    val api = FrigateApi { settings.current }
+    val cameras = CameraStore(api)
+}
+
+class CompanionApp : Application(), ImageLoaderFactory {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .okHttpClient(container.api.client)
+            .crossfade(true)
+            .build()
+}
+
+val Context.container: AppContainer
+    get() = (applicationContext as CompanionApp).container

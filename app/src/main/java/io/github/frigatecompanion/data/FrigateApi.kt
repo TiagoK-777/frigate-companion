@@ -1,0 +1,294 @@
+package io.github.frigatecompanion.data
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.URLEncoder
+import java.net.UnknownHostException
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/**
+ * Cliente da API HTTP do Frigate (0.14+).
+ *
+ * - Porta 5000: API interna, sem autenticação (rede local).
+ * - Porta 8971: API autenticada; o login devolve um JWT no cookie `frigate_token`.
+ */
+class FrigateApi(private val settings: () -> ConnectionSettings) {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        explicitNulls = false
+    }
+
+    @Volatile
+    private var token: String? = null
+    private val loginLock = Any()
+
+    private val baseClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    /** Cliente compartilhado (API, imagens do Coil e vídeos do ExoPlayer). */
+    val client: OkHttpClient = baseClient.newBuilder()
+        .addInterceptor { chain -> authIntercept(chain) }
+        .build()
+
+    // ---------- Autenticação ----------
+
+    private fun Request.withToken(): Request {
+        val t = token ?: return this
+        return newBuilder()
+            .header("Authorization", "Bearer $t")
+            .header("Cookie", "$COOKIE_NAME=$t")
+            .build()
+    }
+
+    private fun authIntercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request.withToken())
+        val s = settings()
+        if (response.code == 401 && s.hasCredentials) {
+            response.close()
+            synchronized(loginLock) { loginBlocking(s) }
+            return chain.proceed(request.withToken())
+        }
+        return response
+    }
+
+    private fun loginBlocking(s: ConnectionSettings): Boolean {
+        if (!s.hasCredentials) {
+            token = null
+            return true
+        }
+        val body = buildJsonObject {
+            put("user", s.username)
+            put("password", s.password)
+        }.toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url("${s.baseUrl}/api/login").post(body).build()
+        baseClient.newCall(request).execute().use { r ->
+            if (!r.isSuccessful) throw FrigateException(r.code, "Falha no login (HTTP ${r.code})")
+            val newToken = r.headers("Set-Cookie")
+                .firstOrNull { it.startsWith("$COOKIE_NAME=") }
+                ?.substringAfter("=")
+                ?.substringBefore(";")
+            token = newToken
+            return newToken != null
+        }
+    }
+
+    /** Testa uma configuração (sem salvar). Retorna o número de câmeras encontradas. */
+    suspend fun testConnection(s: ConnectionSettings): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            synchronized(loginLock) { loginBlocking(s) }
+            val config = getString("${s.baseUrl}/api/config")
+            Result.success(parseCameras(json.parseToJsonElement(config).jsonObject).size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // ---------- Endpoints ----------
+
+    suspend fun getCameras(): List<Camera> = withContext(Dispatchers.IO) {
+        val config = getString(url("/api/config"))
+        parseCameras(json.parseToJsonElement(config).jsonObject)
+    }
+
+    suspend fun getEvents(
+        camera: String? = null,
+        label: String? = null,
+        before: Double? = null,
+        after: Double? = null,
+        limit: Int = 40,
+    ): List<FrigateEvent> = withContext(Dispatchers.IO) {
+        val builder = url("/api/events").toHttpUrl().newBuilder()
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("include_thumbnails", "0")
+        camera?.let { builder.addQueryParameter("cameras", it) }
+        label?.let { builder.addQueryParameter("labels", it) }
+        before?.let { builder.addQueryParameter("before", String.format(Locale.US, "%.3f", it)) }
+        after?.let { builder.addQueryParameter("after", String.format(Locale.US, "%.3f", it)) }
+        val body = getString(builder.build().toString())
+        json.decodeFromString(ListSerializer(FrigateEvent.serializer()), body)
+    }
+
+    suspend fun getEvent(id: String): FrigateEvent = withContext(Dispatchers.IO) {
+        json.decodeFromString(FrigateEvent.serializer(), getString(url("/api/events/$id")))
+    }
+
+    /**
+     * Dias que têm gravação, para marcar no calendário.
+     * Aceita os dois formatos que o Frigate já usou em `/recordings/summary`:
+     * uma lista `[{"day": "2026-11-28", ...}]` ou um objeto `{"2026-11-28": true}`.
+     */
+    suspend fun getRecordingDays(camera: String): Set<LocalDate> = withContext(Dispatchers.IO) {
+        val url = url("/api/$camera/recordings/summary").toHttpUrl().newBuilder()
+            .addQueryParameter("timezone", ZoneId.systemDefault().id)
+            .build()
+            .toString()
+        val days = mutableSetOf<LocalDate>()
+        when (val root = json.parseToJsonElement(getString(url))) {
+            is JsonArray -> root.forEach { item ->
+                ((item as? JsonObject)?.get("day") as? JsonPrimitive)?.contentOrNull
+                    ?.let(::parseDay)?.let(days::add)
+            }
+            is JsonObject -> root.forEach { (key, value) ->
+                if ((value as? JsonPrimitive)?.booleanOrNull != false) parseDay(key)?.let(days::add)
+            }
+            else -> Unit
+        }
+        days
+    }
+
+    private fun parseDay(text: String): LocalDate? =
+        runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
+
+    suspend fun fetchBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                if (r.isSuccessful) r.body?.bytes() else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Baixa e decodifica uma imagem (RGB_565 usa metade da memória). */
+    suspend fun fetchBitmap(url: String): ImageBitmap? {
+        val bytes = fetchBytes(url) ?: return null
+        return withContext(Dispatchers.Default) {
+            val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+        }
+    }
+
+    // ---------- URLs ----------
+
+    private fun url(path: String) = settings().baseUrl + path
+
+    fun latestImageUrl(camera: String, height: Int? = null): String =
+        url("/api/$camera/latest.jpg") + (height?.let { "?h=$it" } ?: "")
+
+    fun eventThumbnailUrl(id: String) = url("/api/events/$id/thumbnail.jpg")
+    fun eventSnapshotUrl(id: String) = url("/api/events/$id/snapshot.jpg?bbox=1")
+    fun eventClipUrl(id: String) = url("/api/events/$id/clip.mp4")
+
+    /** Gravação contínua em HLS (VOD) entre dois instantes, em segundos Unix. */
+    fun vodUrl(camera: String, start: Long, end: Long) =
+        url("/vod/$camera/start/$start/end/$end/index.m3u8")
+
+    /** Quadro da gravação em um instante (segundos Unix). */
+    fun recordingSnapshotUrl(camera: String, time: Double) =
+        url("/api/$camera/recordings/${String.format(Locale.US, "%.3f", time)}/snapshot.png")
+
+    /** Stream ao vivo pelo restream RTSP do go2rtc embutido no Frigate. */
+    fun rtspUrl(stream: String): String? {
+        val s = settings()
+        val host = s.host ?: return null
+        val auth = if (s.rtspUsername.isNotBlank()) {
+            "${enc(s.rtspUsername)}:${enc(s.rtspPassword)}@"
+        } else {
+            ""
+        }
+        return "rtsp://$auth$host:${s.rtspPort}/$stream"
+    }
+
+    // ---------- Internos ----------
+
+    private fun getString(url: String): String {
+        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) throw FrigateException(r.code, "HTTP ${r.code}")
+            return r.body?.string().orEmpty()
+        }
+    }
+
+    private fun parseCameras(root: JsonObject): List<Camera> {
+        val cameras = root["cameras"] as? JsonObject ?: return emptyList()
+        return cameras.mapNotNull { (name, element) ->
+            val o = element as? JsonObject ?: return@mapNotNull null
+            val live = o["live"] as? JsonObject
+
+            // 0.16+: live.streams = { "Principal": "garagem", "Sub": "garagem_sub" }
+            // Versões antigas: live.stream_name = "garagem"
+            val streams = linkedMapOf<String, String>()
+            (live?.get("streams") as? JsonObject)?.forEach { (label, value) ->
+                (value as? JsonPrimitive)?.contentOrNull?.let { streams[label] = it }
+            }
+            if (streams.isEmpty()) {
+                val legacy = (live?.get("stream_name") as? JsonPrimitive)?.contentOrNull
+                streams["Principal"] = legacy ?: name
+            }
+
+            val detect = o["detect"] as? JsonObject
+            val objects = o["objects"] as? JsonObject
+            val ui = o["ui"] as? JsonObject
+            Camera(
+                name = name,
+                enabled = (o["enabled"] as? JsonPrimitive)?.booleanOrNull ?: true,
+                streams = streams,
+                width = (detect?.get("width") as? JsonPrimitive)?.intOrNull ?: 16,
+                height = (detect?.get("height") as? JsonPrimitive)?.intOrNull ?: 9,
+                trackedObjects = (objects?.get("track") as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    ?: emptyList(),
+                order = (ui?.get("order") as? JsonPrimitive)?.intOrNull ?: 0,
+            )
+        }.sortedWith(compareBy({ it.order }, { it.name }))
+    }
+
+    private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
+
+    private companion object {
+        const val COOKIE_NAME = "frigate_token"
+    }
+}
+
+/** Mensagem de erro amigável para mostrar na interface. */
+fun Throwable.friendlyMessage(): String = when (this) {
+    is FrigateException -> when (code) {
+        401, 403 -> "Acesso negado. Verifique usuário e senha."
+        404 -> "Não encontrado no servidor (404)."
+        else -> message ?: "Erro do servidor (HTTP $code)."
+    }
+    is UnknownHostException -> "Endereço não encontrado."
+    is ConnectException -> "Não foi possível conectar. Verifique o IP e a porta."
+    is SocketTimeoutException -> "O servidor demorou demais para responder."
+    is SerializationException -> "Resposta inesperada do servidor."
+    is IllegalArgumentException -> "Endereço inválido."
+    else -> message ?: javaClass.simpleName
+}

@@ -1,0 +1,601 @@
+package io.github.frigatecompanion.ui.player
+
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import io.github.frigatecompanion.container
+import io.github.frigatecompanion.data.FrigateEvent
+import io.github.frigatecompanion.data.friendlyMessage
+import io.github.frigatecompanion.data.prettyCameraName
+import io.github.frigatecompanion.ui.components.DayStrip
+import io.github.frigatecompanion.ui.components.DayTimeline
+import io.github.frigatecompanion.ui.components.FullscreenEffect
+import io.github.frigatecompanion.ui.components.Labels
+import io.github.frigatecompanion.ui.components.MonthCalendar
+import io.github.frigatecompanion.ui.components.VideoPlayer
+import io.github.frigatecompanion.ui.components.VideoSource
+import io.github.frigatecompanion.ui.components.formatDuration
+import io.github.frigatecompanion.ui.components.formatMonth
+import io.github.frigatecompanion.ui.components.formatTime
+import io.github.frigatecompanion.ui.components.rememberPlayerHandle
+import io.github.frigatecompanion.ui.components.saveImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+
+private const val WINDOW_SECONDS = 3_600L // cada trecho reproduzido tem até 1h
+private const val PRE_ROLL_SECONDS = 5L // começa um pouco antes do evento
+private val SPEEDS = listOf(1f, 2f, 4f, 8f)
+
+/**
+ * Reprodução da gravação contínua de uma câmera:
+ * controles fora do vídeo, seleção de dia (faixa + calendário com dias gravados),
+ * filtro por objeto, cards dos eventos e linha do tempo de 24h com agulha arrastável.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val container = context.container
+    val api = container.api
+    val scope = rememberCoroutineScope()
+    val zone = remember { ZoneId.systemDefault() }
+    val cameras by container.cameras.state.collectAsStateWithLifecycle()
+    val camera = cameras.firstOrNull { it.name == cameraName }
+
+    // ----- Dia selecionado -----
+    var selectedDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    val day = LocalDate.ofEpochDay(selectedDay)
+    val dayStart = day.atStartOfDay(zone).toEpochSecond().toDouble()
+    val dayEnd = day.plusDays(1).atStartOfDay(zone).toEpochSecond().toDouble()
+    var showCalendar by remember { mutableStateOf(false) }
+    var recordingDays by remember { mutableStateOf<Set<LocalDate>>(emptySet()) }
+
+    // ----- Eventos e filtro -----
+    var events by remember { mutableStateOf<List<FrigateEvent>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var labelFilter by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
+    val availableLabels = (camera?.trackedObjects.orEmpty() + events.map { it.label }).distinct()
+    val visibleEvents = if (labelFilter.isEmpty()) events else events.filter { it.label in labelFilter }
+
+    // ----- Player -----
+    val handle = rememberPlayerHandle()
+    var playStart by rememberSaveable { mutableStateOf<Long?>(null) } // início do trecho, em segundos Unix
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var paused by rememberSaveable { mutableStateOf(false) }
+    var muted by rememberSaveable { mutableStateOf(false) }
+    var speed by rememberSaveable { mutableFloatStateOf(1f) }
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    fun playFrom(start: Long) {
+        playStart = start
+        positionMs = 0
+        durationMs = 0
+        paused = false
+    }
+
+    LaunchedEffect(cameraName) {
+        if (camera == null) container.cameras.refresh()
+        recordingDays = try {
+            api.getRecordingDays(cameraName)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet()
+        }
+    }
+
+    LaunchedEffect(selectedDay) {
+        loading = true
+        error = null
+        try {
+            events = api.getEvents(camera = cameraName, after = dayStart, before = dayEnd, limit = 500)
+                .sortedBy { it.startTime }
+            // Ao trocar de dia, começa pelo evento mais recente daquele dia.
+            val current = playStart
+            if (current == null || current < dayStart || current >= dayEnd) {
+                val latest = events.lastOrNull()
+                selectedEventId = latest?.id
+                if (latest != null) playFrom(latest.startTime.toLong() - PRE_ROLL_SECONDS) else playStart = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.friendlyMessage()
+        }
+        loading = false
+    }
+
+    LaunchedEffect(handle.player, speed) { handle.setSpeed(speed) }
+
+    FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
+    LaunchedEffect(fullscreen, controlsVisible) {
+        if (fullscreen && controlsVisible) {
+            delay(4_000)
+            controlsVisible = false
+        }
+    }
+
+    val source = playStart?.let { start ->
+        val end = minOf(start + WINDOW_SECONDS, Instant.now().epochSecond)
+        if (end - start > 2) VideoSource.Http(api.vodUrl(cameraName, start, end)) else null
+    }
+    val playhead = playStart?.let { it + positionMs / 1000.0 }
+
+    val onSnapshot: () -> Unit = {
+        val time = playhead
+        if (time != null) {
+            scope.launch {
+                val ok = saveImage(
+                    context, api,
+                    url = api.recordingSnapshotUrl(cameraName, time),
+                    fileName = "${cameraName}_${time.toLong()}.png",
+                    mimeType = "image/png",
+                )
+                Toast.makeText(
+                    context,
+                    if (ok) "Foto salva em Imagens/Frigate Companion" else "Não foi possível salvar a foto",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    @Composable
+    fun Controls(contentColor: Color, modifier: Modifier = Modifier) {
+        PlaybackControls(
+            windowStart = playStart,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            onSeekTo = { ms ->
+                handle.seekTo(ms)
+                positionMs = ms
+            },
+            paused = paused,
+            onTogglePause = { paused = !paused },
+            muted = muted,
+            onToggleMute = { muted = !muted },
+            speed = speed,
+            onCycleSpeed = { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size] },
+            onSkip = { handle.seekBy(it) },
+            onSnapshot = onSnapshot,
+            fullscreen = fullscreen,
+            onToggleFullscreen = {
+                fullscreen = !fullscreen
+                controlsVisible = true
+            },
+            contentColor = contentColor,
+            modifier = modifier,
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            if (!fullscreen) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Voltar")
+                        }
+                    },
+                    title = {
+                        Column {
+                            Text(camera?.displayName ?: prettyCameraName(cameraName))
+                            Text(
+                                "Reprodução",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(if (fullscreen) PaddingValues(0.dp) else padding)
+                .then(
+                    if (fullscreen) Modifier else Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
+                ),
+        ) {
+            // O player fica sempre na mesma posição da árvore para não ser recriado na tela cheia.
+            Box(
+                if (fullscreen) {
+                    Modifier.fillMaxSize().background(Color.Black)
+                } else {
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)
+                },
+            ) {
+                if (source != null) {
+                    VideoPlayer(
+                        source = source,
+                        muted = muted,
+                        paused = paused,
+                        handle = handle,
+                        onProgress = { p, d ->
+                            positionMs = p
+                            durationMs = d
+                        },
+                        onEnded = {
+                            // Emenda o próximo trecho automaticamente, como uma gravação contínua.
+                            val next = (playStart ?: return@VideoPlayer) + WINDOW_SECONDS
+                            if (next < Instant.now().epochSecond - 5) playFrom(next)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        if (loading) "Carregando…" else "Escolha um horário na linha do tempo ou um evento",
+                        color = Color.White,
+                        modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                    )
+                }
+                if (fullscreen) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { controlsVisible = !controlsVisible },
+                    )
+                    if (controlsVisible) {
+                        Controls(
+                            contentColor = Color.White,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                        )
+                    }
+                }
+            }
+
+            if (!fullscreen) {
+                Controls(contentColor = MaterialTheme.colorScheme.onSurface)
+                HorizontalDivider()
+
+                // Cabeçalho: "Reprodução" + mês (abre o calendário)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
+                ) {
+                    Text(
+                        "Reprodução",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { showCalendar = true }) {
+                        Text(formatMonth(YearMonth.from(day)), style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "Abrir calendário")
+                    }
+                }
+
+                DayStrip(
+                    selected = day,
+                    markedDays = recordingDays,
+                    onSelect = { selectedDay = it.toEpochDay() },
+                )
+
+                // Filtro por objeto (seleção múltipla)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        FilterChip(
+                            selected = labelFilter.isEmpty(),
+                            onClick = { labelFilter = emptySet() },
+                            label = { Text("Todos (${events.size})") },
+                        )
+                    }
+                    items(availableLabels, key = { it }) { label ->
+                        val count = events.count { it.label == label }
+                        FilterChip(
+                            selected = label in labelFilter,
+                            onClick = {
+                                labelFilter = if (label in labelFilter) labelFilter - label else labelFilter + label
+                            },
+                            label = { Text("${Labels.name(label)} ($count)") },
+                            leadingIcon = {
+                                Icon(
+                                    Labels.icon(label),
+                                    contentDescription = null,
+                                    tint = Labels.color(label),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                        )
+                    }
+                }
+
+                // Cards dos eventos do dia
+                val listState = rememberLazyListState()
+                LaunchedEffect(visibleEvents.size) {
+                    if (visibleEvents.isNotEmpty()) listState.scrollToItem(visibleEvents.lastIndex)
+                }
+                when {
+                    loading -> Box(Modifier.fillMaxWidth().height(130.dp), Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    error != null -> Text(
+                        error.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                    visibleEvents.isEmpty() -> Text(
+                        if (events.isEmpty()) "Nenhum evento neste dia." else "Nenhum evento com esse filtro.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                    else -> LazyRow(
+                        state = listState,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(visibleEvents, key = { it.id }) { event ->
+                            EventCard(
+                                event = event,
+                                thumbnailUrl = api.eventThumbnailUrl(event.id),
+                                selected = event.id == selectedEventId,
+                                onClick = {
+                                    selectedEventId = event.id
+                                    playFrom(event.startTime.toLong() - PRE_ROLL_SECONDS)
+                                },
+                            )
+                        }
+                    }
+                }
+
+                DayTimeline(
+                    dayStart = dayStart,
+                    events = visibleEvents,
+                    playhead = playhead,
+                    onSeek = { t ->
+                        selectedEventId = null
+                        playFrom(t.toLong())
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                )
+            }
+        }
+    }
+
+    if (showCalendar) {
+        ModalBottomSheet(onDismissRequest = { showCalendar = false }) {
+            MonthCalendar(
+                selected = day,
+                markedDays = recordingDays,
+                onSelect = {
+                    selectedDay = it.toEpochDay()
+                    showCalendar = false
+                },
+                modifier = Modifier.navigationBarsPadding(),
+            )
+        }
+    }
+}
+
+/** Controles fora do vídeo: barra de progresso do trecho + botões. */
+@Composable
+private fun PlaybackControls(
+    windowStart: Long?,
+    positionMs: Long,
+    durationMs: Long,
+    onSeekTo: (Long) -> Unit,
+    paused: Boolean,
+    onTogglePause: () -> Unit,
+    muted: Boolean,
+    onToggleMute: () -> Unit,
+    speed: Float,
+    onCycleSpeed: () -> Unit,
+    onSkip: (Long) -> Unit,
+    onSnapshot: () -> Unit,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    // Valor enquanto o usuário arrasta a barra (null = acompanha o vídeo).
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val fraction = dragging ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+    Column(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val shownMs = if (dragging != null) (fraction * durationMs).toLong() else positionMs
+            Text(
+                windowStart?.let { formatTime(it + shownMs / 1000.0) } ?: "--:--:--",
+                color = contentColor,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Slider(
+                value = fraction,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { onSeekTo((it * durationMs).toLong()) }
+                    dragging = null
+                },
+                enabled = durationMs > 0,
+                colors = SliderDefaults.colors(inactiveTrackColor = contentColor.copy(alpha = 0.25f)),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                windowStart?.takeIf { durationMs > 0 }?.let { formatTime(it + durationMs / 1000.0) } ?: "--:--:--",
+                color = contentColor.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            IconButton(onClick = { onSkip(-10_000) }) {
+                Icon(Icons.Filled.Replay10, contentDescription = "Voltar 10 segundos", tint = contentColor)
+            }
+            IconButton(onClick = onTogglePause) {
+                Icon(
+                    if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    contentDescription = if (paused) "Continuar" else "Pausar",
+                    tint = contentColor,
+                )
+            }
+            IconButton(onClick = { onSkip(10_000) }) {
+                Icon(Icons.Filled.Forward10, contentDescription = "Avançar 10 segundos", tint = contentColor)
+            }
+            IconButton(onClick = onToggleMute) {
+                Icon(
+                    if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = if (muted) "Ativar som" else "Silenciar",
+                    tint = contentColor,
+                )
+            }
+            IconButton(onClick = onSnapshot) {
+                Icon(Icons.Filled.PhotoCamera, contentDescription = "Salvar foto", tint = contentColor)
+            }
+            TextButton(onClick = onCycleSpeed) {
+                Text("${speed.toInt()}x", color = contentColor, fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = onToggleFullscreen) {
+                Icon(
+                    if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                    contentDescription = "Tela cheia",
+                    tint = contentColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventCard(
+    event: FrigateEvent,
+    thumbnailUrl: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.width(150.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Icon(
+                Labels.icon(event.label),
+                contentDescription = Labels.name(event.label),
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Labels.color(event.label).copy(alpha = 0.85f))
+                    .padding(3.dp)
+                    .size(14.dp),
+            )
+            Text(
+                formatDuration(event.startTime, event.endTime),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp),
+            )
+        }
+        Text(
+            "${formatTime(event.startTime)} · ${Labels.name(event.label)}",
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(8.dp),
+        )
+    }
+}
