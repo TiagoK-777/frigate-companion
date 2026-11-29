@@ -1,84 +1,88 @@
 # Frigate Companion
 
-App Android nativo e open source para o [Frigate NVR](https://frigate.video):
-câmeras ao vivo, eventos e reprodução da gravação contínua, com uma experiência
-pensada para o celular.
+**English** | [Português (Brasil)](README.pt-BR.md)
 
-> **Projeto não oficial.** Não tem ligação com o projeto Frigate nem com seus mantenedores.
-> "Frigate" é usado apenas para indicar compatibilidade.
+A native, open source Android app for [Frigate NVR](https://frigate.video):
+live cameras, events and continuous recording playback, built for the phone.
 
-## Funcionalidades (v0.1)
+> **Unofficial project.** Not affiliated with the Frigate project or its maintainers.
+> "Frigate" is used only to indicate compatibility.
 
-- **Câmeras**: cards grandes com imagem quase ao vivo e "há Xs" desde a última
-  atualização; alterna entre 1 e 2 colunas.
-- **Ao vivo**: stream RTSP do go2rtc (latência baixa, decodificação por hardware),
-  barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia).
-- **Reprodução**: faixa dos últimos 14 dias + calendário, cards dos eventos do dia,
-  linha do tempo de 24h com marcadores coloridos por objeto. Toque para assistir
-  à gravação contínua (HLS) a partir daquele horário.
-- **Eventos**: lista com filtros por câmera e por objeto, rolagem infinita e
-  "puxar para atualizar".
-- **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
-  de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
-  Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.
-- **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
-- **Login**: funciona na porta 5000 (sem autenticação) ou na 8971 (com usuário e senha / JWT).
+> The app interface is currently in Brazilian Portuguese only. Translations are planned.
 
-## Requisitos
+## Features (v0.1)
 
-- Android 10 (API 29) ou mais novo
-- Frigate 0.14 ou mais novo (testado com a 0.18.2)
-- Gravação (`record`) habilitada no Frigate para os clipes e a reprodução
+- **Cameras**: large cards with a near-live image and "Xs ago" since the last
+  update; switch between 1 and 2 columns.
+- **Live**: RTSP stream from go2rtc (low latency, hardware decoding), with a control
+  bar (pause, sound, snapshot, main/sub stream switch, fullscreen).
+- **Playback**: strip of the last 14 days + calendar, cards for the day's events and
+  a 24h timeline with markers colored by object. Tap to watch the continuous
+  recording (HLS) from that moment.
+- **Events**: list with camera and object filters, infinite scroll and
+  pull to refresh.
+- **Search**: semantic text search (e.g. "white car") and "find similar" from an
+  event, with filters for time range, cameras, objects, license plates (LPR) and
+  recognized names. Requires `semantic_search` enabled in Frigate. Without text,
+  it searches by filters only.
+- **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
+- **Login**: works on port 5000 (no authentication) or 8971 (username and password / JWT).
 
-## Como compilar
+## Requirements
 
-1. Instale o [Android Studio](https://developer.android.com/studio). Ele já traz o JDK 21 e o SDK.
-2. No SDK Manager, instale **Android SDK Platform 35** e **Build-Tools 35.x**.
-3. Abra esta pasta no Android Studio e aguarde o Gradle sincronizar.
-4. Rode em um aparelho (USB ou depuração por Wi-Fi) com ▶️.
+- Android 10 (API 29) or newer
+- Frigate 0.14 or newer (tested with 0.18.2)
+- Recording (`record`) enabled in Frigate for clips and playback
 
-Pela linha de comando, depois de gerar o wrapper (`gradle wrapper`, ou deixar o Android Studio gerar):
+## Building
+
+1. Install [Android Studio](https://developer.android.com/studio). It ships with JDK 21 and the SDK.
+2. In the SDK Manager, install **Android SDK Platform 35** and **Build-Tools 35.x**.
+3. Open this folder in Android Studio and wait for Gradle to sync.
+4. Run it on a device (USB or Wi-Fi debugging) with ▶️.
+
+From the command line, after generating the wrapper (`gradle wrapper`, or let Android Studio generate it):
 
 ```bash
 ./gradlew assembleDebug
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Arquitetura
+## Architecture
 
-| Camada | Tecnologia |
+| Layer | Technology |
 |---|---|
 | UI | Jetpack Compose + Material 3 |
-| Vídeo | Media3 / ExoPlayer (RTSP ao vivo, HLS e MP4 para gravações) |
-| Rede | OkHttp + kotlinx.serialization |
-| Imagens | Coil (eventos) e um carregador próprio para as miniaturas ao vivo |
-| Armazenamento | DataStore Preferences |
+| Video | Media3 / ExoPlayer (RTSP for live, HLS and MP4 for recordings) |
+| Network | OkHttp + kotlinx.serialization |
+| Images | Coil (events) and a custom loader for live thumbnails |
+| Storage | DataStore Preferences |
 | DI | Manual (`AppContainer`) |
 
-Endpoints do Frigate usados:
+Frigate endpoints used:
 
-| Uso | Endpoint |
+| Purpose | Endpoint |
 |---|---|
-| Câmeras e streams | `GET /api/config` |
-| Miniatura ao vivo | `GET /api/{camera}/latest.jpg?h=` |
-| Eventos | `GET /api/events`, `GET /api/events/{id}` |
-| Mídia do evento | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
-| Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
-| Ao vivo | `rtsp://{host}:8554/{stream}` (go2rtc) |
-| Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
-| PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
-| Login | `POST /api/login` → cookie `frigate_token` |
+| Cameras and streams | `GET /api/config` |
+| Live thumbnail | `GET /api/{camera}/latest.jpg?h=` |
+| Events | `GET /api/events`, `GET /api/events/{id}` |
+| Event media | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
+| Continuous recording | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
+| Live | `rtsp://{host}:8554/{stream}` (go2rtc) |
+| Search | `GET /api/events/search` (text or `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
+| PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
+| Login | `POST /api/login` → `frigate_token` cookie |
 
-## Próximos passos
+## Roadmap
 
-- [ ] Notificações push de eventos (MQTT ou o web push do Frigate)
-- [ ] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
-- [ ] Áudio bidirecional (backchannel do go2rtc)
-- [ ] Download de clipes
-- [ ] Acesso remoto (Tailscale / proxy reverso com HTTPS)
-- [ ] Guardar a senha com criptografia (Android Keystore)
-- [ ] Traduções (strings para `strings.xml`)
+- [ ] Push notifications for events (MQTT or Frigate's web push)
+- [ ] Live grid with several cameras at once (using the substream)
+- [ ] Two-way audio (go2rtc backchannel)
+- [ ] Clip download
+- [ ] Remote access (Tailscale / reverse proxy with HTTPS)
+- [ ] Encrypted password storage (Android Keystore)
+- [ ] Translations (move strings to `strings.xml`)
 
-## Licença
+## License
 
 MIT

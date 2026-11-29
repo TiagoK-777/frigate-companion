@@ -1,7 +1,9 @@
 # Instruções para agentes
 
 App Android **nativo** (Kotlin + Jetpack Compose) e open source, companion não oficial
-do Frigate NVR. Idioma da interface e da documentação: **português do Brasil**.
+do Frigate NVR. Idioma da interface e dos comentários: **português do Brasil**.
+O `README.md` é em inglês (padrão no GitHub) e o `README.pt-BR.md` em português;
+ao mudar um, atualizar o outro.
 
 ## Regras importantes
 
