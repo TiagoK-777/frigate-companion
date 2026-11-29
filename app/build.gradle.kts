@@ -1,3 +1,12 @@
+import java.util.Properties
+
+/** "1.2.3" -> 10203. Cada parte vai de 0 a 99; sufixos como "-beta" são ignorados. */
+fun versionCodeFrom(name: String): Int {
+    val parts = name.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+    val (major, minor, patch) = (parts + listOf(0, 0, 0)).take(3)
+    return maxOf(1, major * 10_000 + minor * 100 + patch)
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,8 +22,30 @@ android {
         applicationId = "io.github.frigatecompanion"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // O workflow de release passa -PappVersionName=1.2.3 a partir da tag v1.2.3.
+        val appVersionName = providers.gradleProperty("appVersionName").getOrElse("0.1.0")
+        versionName = appVersionName
+        versionCode = versionCodeFrom(appVersionName)
+    }
+
+    // Chave de release: vem de variáveis de ambiente (secrets do GitHub Actions)
+    // ou do keystore.properties local, que nunca vai para o Git.
+    val keystoreProps = Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+    }
+    fun signingValue(env: String, prop: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)
+    val releaseStoreFile = signingValue("RELEASE_KEYSTORE_FILE", "storeFile")
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue("RELEASE_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("RELEASE_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("RELEASE_KEY_PASSWORD", "keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -25,8 +56,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Para testes locais. Troque por uma chave própria antes de publicar.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sem chave de release configurada, assina com a de debug (só para testes locais).
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

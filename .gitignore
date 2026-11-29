@@ -16,3 +16,6 @@
 # Prints de referência de outros apps: uso local, nunca publicar
 referencias/
 Screenshot_*.jpg
+
+# Chave de assinatura de release: nunca publicar
+keystore.properties

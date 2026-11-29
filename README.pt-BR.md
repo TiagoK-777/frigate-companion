@@ -26,6 +26,10 @@ pensada para o celular.
 - **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
 - **Login**: funciona na porta 5000 (sem autenticação) ou na 8971 (com usuário e senha / JWT).
 
+## Download
+
+Baixe o APK assinado mais recente em [Releases](https://github.com/TiagoK-777/frigate-companion/releases/latest).
+
 ## Requisitos
 
 - Android 10 (API 29) ou mais novo
@@ -39,7 +43,7 @@ pensada para o celular.
 3. Abra esta pasta no Android Studio e aguarde o Gradle sincronizar.
 4. Rode em um aparelho (USB ou depuração por Wi-Fi) com ▶️.
 
-Pela linha de comando, depois de gerar o wrapper (`gradle wrapper`, ou deixar o Android Studio gerar):
+Pela linha de comando (JDK 17 a 23):
 
 ```bash
 ./gradlew assembleDebug

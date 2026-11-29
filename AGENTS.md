@@ -55,13 +55,23 @@ app/src/main/java/io/github/frigatecompanion/
 
 - JDK 17 a 23 (o Gradle 8.11 **não** roda no JDK 25 do Android Studio novo). Nesta máquina use
   `JAVA_HOME=~/.jdks/jbr-21.0.11`. Android SDK Platform 35, Gradle 8.11, AGP 8.7, Kotlin 2.1.
-- Ainda não há `gradlew` no projeto. Sem ele, use o Gradle baixado pelo Android Studio:
-  `$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1)/bin/gradle :app:assembleDebug`
 - Celular de testes: Mi A2 (Android 13) via `adb install -r app/build/outputs/apk/release/app-release.apk`.
 - `./gradlew assembleDebug` para compilar e `./gradlew lint` antes de abrir um PR.
 - Ainda não há testes automatizados. Ao adicionar lógica (parse de config, formatação
   de tempo), criar testes unitários em `app/src/test`.
 - Testar contra um Frigate real na rede local. Não há servidor de mock.
+
+## Release
+
+- `.github/workflows/release.yml` roda quando uma tag `vX.Y.Z` é enviada: compila
+  `assembleRelease` com `-PappVersionName=X.Y.Z`, assina e publica
+  `frigate-companion-X.Y.Z.apk` em Releases. Tags com sufixo (`v0.3.0-beta1`) viram pré-release.
+- `versionCode` é derivado do nome (`1.2.3` → `10203`); cada parte vai de 0 a 99.
+- Para lançar: `git tag v0.2.0 && git push origin v0.2.0`.
+- Assinatura: secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`,
+  `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD`. Localmente, as mesmas variáveis de ambiente
+  ou um `keystore.properties` na raiz (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`,
+  fora do Git). Sem chave, o release cai na chave de debug. O `.jks` nunca entra no repositório.
 
 ## Padrões de interface
 

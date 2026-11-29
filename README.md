@@ -28,6 +28,10 @@ live cameras, events and continuous recording playback, built for the phone.
 - **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
 - **Login**: works on port 5000 (no authentication) or 8971 (username and password / JWT).
 
+## Download
+
+Grab the latest signed APK from [Releases](https://github.com/TiagoK-777/frigate-companion/releases/latest).
+
 ## Requirements
 
 - Android 10 (API 29) or newer
@@ -41,7 +45,7 @@ live cameras, events and continuous recording playback, built for the phone.
 3. Open this folder in Android Studio and wait for Gradle to sync.
 4. Run it on a device (USB or Wi-Fi debugging) with ▶️.
 
-From the command line, after generating the wrapper (`gradle wrapper`, or let Android Studio generate it):
+From the command line (JDK 17 to 23):
 
 ```bash
 ./gradlew assembleDebug
