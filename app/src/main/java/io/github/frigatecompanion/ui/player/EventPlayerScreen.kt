@@ -1,6 +1,29 @@
 package io.github.frigatecompanion.ui.player
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,12 +31,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.FrigateEvent
@@ -65,6 +90,17 @@ fun EventPlayerScreen(
         }
     }
     val event = result?.getOrNull()
+    // "Buscar parecidos" só aparece se a busca semântica estiver ligada no Frigate.
+    var semanticSearch by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        semanticSearch = try {
+            api.getServerFeatures().semanticSearch
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -75,20 +111,15 @@ fun EventPlayerScreen(
                     }
                 },
                 title = { Text(event?.let { Labels.name(it.label) } ?: "Evento") },
-                actions = {
-                    if (event != null) {
-                        IconButton(onClick = { onFindSimilar(event.id) }) {
-                            Icon(Icons.Filled.ImageSearch, contentDescription = "Buscar eventos parecidos")
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
         Column(
             Modifier
-                .padding(padding)
                 .fillMaxSize()
+                // Só o topo: o conteúdo rola por trás da barra do sistema e o espaço dela
+                // fica no fim (navigationBarsPadding dentro da rolagem).
+                .padding(top = padding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding(),
         ) {
@@ -96,79 +127,161 @@ fun EventPlayerScreen(
                 result == null -> Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                event == null -> Text(
-                    result?.exceptionOrNull()?.friendlyMessage() ?: "Erro",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp),
-                )
-                else -> {
-                    if (event.hasClip) {
-                        VideoPlayer(
-                            source = VideoSource.Http(api.eventClipUrl(event.id)),
-                            useController = true,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-                        )
-                    } else if (event.hasSnapshot) {
-                        AsyncImage(
-                            model = api.eventSnapshotUrl(event.id),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    ListItem(
-                        headlineContent = { Text(prettyCameraName(event.camera)) },
-                        overlineContent = { Text("Câmera") },
+                event == null -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(48.dp),
                     )
-                    ListItem(
-                        headlineContent = { Text(formatDateTime(event.startTime)) },
-                        overlineContent = { Text("Início") },
+                    Text(
+                        result?.exceptionOrNull()?.friendlyMessage() ?: "Não foi possível abrir o evento",
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    ListItem(
-                        headlineContent = { Text(formatDuration(event.startTime, event.endTime)) },
-                        overlineContent = { Text("Duração") },
-                    )
-                    event.licensePlate?.let {
-                        ListItem(
-                            headlineContent = { Text(it) },
-                            overlineContent = { Text("Placa") },
-                        )
-                    }
-                    event.subLabel?.let {
-                        ListItem(
-                            headlineContent = { Text(it) },
-                            overlineContent = { Text("Identificado como") },
-                        )
-                    }
-                    formatScore(event.score)?.let {
-                        ListItem(
-                            headlineContent = { Text(it) },
-                            overlineContent = { Text("Confiança") },
-                        )
-                    }
-                    if (event.zones.isNotEmpty()) {
-                        ListItem(
-                            headlineContent = { Text(event.zones.joinToString { prettyCameraName(it) }) },
-                            overlineContent = { Text("Zonas") },
-                        )
-                    }
-                    if (event.hasClip && event.hasSnapshot) {
-                        Text(
-                            "Imagem do evento",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                        AsyncImage(
-                            model = api.eventSnapshotUrl(event.id),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp)),
-                        )
-                    }
                 }
+                else -> EventDetails(
+                    event = event,
+                    onFindSimilar = if (semanticSearch) ({ onFindSimilar(event.id) }) else null,
+                )
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
+    val container = LocalContext.current.container
+    val api = container.api
+    // Proporção real da câmera (evita faixas pretas em câmeras 4:3).
+    val cameras by container.cameras.state.collectAsStateWithLifecycle()
+    val aspect = cameras.firstOrNull { it.name == event.camera }?.aspectRatio ?: (16f / 9f)
+
+    // Mídia principal: o clipe, ou a imagem quando não houver gravação.
+    if (event.hasClip) {
+        VideoPlayer(
+            source = VideoSource.Http(api.eventClipUrl(event.id)),
+            useController = true,
+            modifier = Modifier.fillMaxWidth().aspectRatio(aspect).background(Color.Black),
+        )
+    } else if (event.hasSnapshot) {
+        AsyncImage(
+            model = api.eventSnapshotUrl(event.id),
+            contentDescription = "Imagem do evento",
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    // Resumo: o que foi detectado, onde e quando.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Labels.color(event.label).copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Labels.icon(event.label), contentDescription = null, tint = Labels.color(event.label))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                event.subLabel ?: event.licensePlate ?: Labels.name(event.label),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                "${prettyCameraName(event.camera)} · ${formatDateTime(event.startTime)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (onFindSimilar != null) {
+        FilledTonalButton(
+            onClick = onFindSimilar,
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        ) {
+            Icon(Icons.Filled.ImageSearch, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text("Buscar parecidos")
+        }
+    }
+
+    // Zonas como chips (informação curta e repetível).
+    if (event.zones.isNotEmpty()) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) {
+            event.zones.forEach { zone ->
+                SuggestionChip(
+                    onClick = {},
+                    enabled = false,
+                    label = { Text(prettyCameraName(zone)) },
+                    icon = { Icon(Icons.Outlined.Place, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) },
+                    colors = SuggestionChipDefaults.suggestionChipColors(
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurface,
+                        disabledIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    border = SuggestionChipDefaults.suggestionChipBorder(
+                        enabled = false,
+                        disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                )
+            }
+        }
+    }
+
+    SectionHeader("Detalhes")
+    DetailItem(Icons.Outlined.Videocam, "Câmera", prettyCameraName(event.camera))
+    DetailItem(Icons.Outlined.Schedule, "Início", formatDateTime(event.startTime))
+    DetailItem(Icons.Outlined.Timer, "Duração", formatDuration(event.startTime, event.endTime))
+    DetailItem(Labels.icon(event.label), "Objeto", Labels.name(event.label))
+    event.subLabel?.let { DetailItem(Icons.Outlined.Face, "Identificado como", it) }
+    event.licensePlate?.let { DetailItem(Icons.Outlined.Badge, "Placa", it) }
+    formatScore(event.score)?.let { DetailItem(Icons.Outlined.Verified, "Confiança", it) }
+
+    if (event.hasClip && event.hasSnapshot) {
+        SectionHeader("Imagem do evento")
+        AsyncImage(
+            model = api.eventSnapshotUrl(event.id),
+            contentDescription = "Imagem do evento",
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium),
+        )
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+/** Subtítulo de seção no estilo das listas do Material 3. */
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+    )
+}
+
+/** Linha de detalhe: ícone, valor em destaque e o nome do campo embaixo. */
+@Composable
+private fun DetailItem(icon: ImageVector, label: String, value: String) {
+    ListItem(
+        leadingContent = { Icon(icon, contentDescription = null) },
+        headlineContent = { Text(value) },
+        supportingContent = { Text(label) },
+    )
 }

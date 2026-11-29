@@ -51,8 +51,8 @@ data class SearchUiState(
         get() = cameras.isNotEmpty() || labels.isNotEmpty() || plates.isNotEmpty() ||
             subLabels.isNotEmpty() || period != SearchPeriod.ALL
 
-    /** Há algo para buscar: texto, evento de referência ou ao menos um filtro. */
-    val isActive: Boolean get() = !query.isNullOrBlank() || similarTo != null || hasFilters
+    /** Há uma busca por texto ou por parecidos (sem ela, a grade mostra os eventos mais recentes). */
+    val hasSearch: Boolean get() = !query.isNullOrBlank() || similarTo != null
 }
 
 class SearchViewModel(private val container: AppContainer) : ViewModel() {
@@ -64,6 +64,8 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
     private var job: Job? = null
 
     init {
+        // Sem busca, a tela já abre com os eventos mais recentes.
+        run()
         viewModelScope.launch {
             if (container.cameras.state.value.isEmpty()) container.cameras.refresh()
         }
@@ -114,7 +116,7 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
         _state.update {
             it.copy(input = "", query = null, similarTo = null, results = emptyList(), error = null, loading = false)
         }
-        if (_state.value.hasFilters) run()
+        run()
     }
 
     fun setCameras(v: Set<String>) = updateFilters { it.copy(cameras = v) }
@@ -129,7 +131,7 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun updateFilters(change: (SearchUiState) -> SearchUiState) {
         _state.update(change)
-        if (_state.value.isActive) run() else _state.update { it.copy(results = emptyList()) }
+        run()
     }
 
     private fun SearchUiState.filters() = SearchFilters(
@@ -168,7 +170,7 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
 
     fun loadMore() {
         val s = _state.value
-        if (!s.isActive || s.loading || s.loadingMore || s.endReached || s.results.isEmpty()) return
+        if (s.loading || s.loadingMore || s.endReached || s.results.isEmpty()) return
         job = viewModelScope.launch {
             _state.update { it.copy(loadingMore = true) }
             try {

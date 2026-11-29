@@ -1,5 +1,12 @@
 package io.github.frigatecompanion.ui.search
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.History
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import androidx.compose.foundation.background
@@ -7,8 +14,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,15 +35,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -88,17 +90,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private enum class SearchSheet { CAMERAS, LABELS, PLATES, SUB_LABELS }
 
-/** Exemplos de busca. O modelo do Frigate (Jina) entende melhor inglês. */
-private val EXAMPLES = listOf(
-    "Pessoa de camiseta vermelha" to "person wearing a red shirt",
-    "Pessoa com mochila" to "person carrying a backpack",
-    "Carro branco" to "white car",
-    "Caminhonete" to "pickup truck",
-    "Cachorro" to "dog",
-    "Pessoa à noite" to "person at night",
-)
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     similarToEventId: String?,
@@ -112,6 +104,9 @@ fun SearchScreen(
     val focus = LocalFocusManager.current
     var openSheet by remember { mutableStateOf<SearchSheet?>(null) }
     var periodMenu by remember { mutableStateOf(false) }
+    // Com o campo em foco, as buscas recentes tomam o lugar da grade (se houver alguma).
+    var fieldFocused by remember { mutableStateOf(false) }
+    BackHandler(enabled = fieldFocused) { focus.clearFocus() }
     val gridState = rememberLazyGridState()
 
     LaunchedEffect(similarToEventId) { similarToEventId?.let(vm::findSimilar) }
@@ -134,14 +129,14 @@ fun SearchScreen(
 
     CollapsingHeaderScaffold(
         header = {
-            TopAppBar(windowInsets = WindowInsets(0), title = { Text("Pesquisa", fontWeight = FontWeight.Bold) })
+            TopAppBar(windowInsets = WindowInsets(0), title = { Text("Pesquisa") })
             OutlinedTextField(
                 value = state.input,
                 onValueChange = vm::onInputChange,
                 placeholder = { Text("Descreva o que procura…") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (state.input.isNotEmpty() || state.query != null || state.similarTo != null) {
+                    if (state.input.isNotEmpty() || state.hasSearch) {
                         IconButton(onClick = vm::clearSearch) {
                             Icon(Icons.Filled.Close, contentDescription = "Limpar busca")
                         }
@@ -154,7 +149,10 @@ fun SearchScreen(
                     focus.clearFocus()
                     vm.submit()
                 }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .onFocusChanged { fieldFocused = it.isFocused },
             )
 
             // Filtros
@@ -171,6 +169,7 @@ fun SearchScreen(
                         selected = state.period != SearchPeriod.ALL,
                         onClick = { periodMenu = true },
                         label = { Text("Período: ${state.period.label}") },
+                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
                     )
                     DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
                         SearchPeriod.entries.forEach { p ->
@@ -207,19 +206,18 @@ fun SearchScreen(
         },
     ) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-                state.error != null && state.results.isEmpty() -> MessageState(
-                    icon = Icons.Filled.SearchOff,
-                    message = state.error.orEmpty(),
-                )
-                !state.isActive -> Suggestions(
-                    semanticEnabled = state.features.semanticSearch,
+                fieldFocused && recent.isNotEmpty() -> RecentSearches(
                     recent = recent,
                     onPick = { text ->
                         focus.clearFocus()
                         vm.submit(text)
                     },
-                    onClearRecent = vm::clearRecentSearches,
+                    onClear = vm::clearRecentSearches,
+                )
+                state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+                state.error != null && state.results.isEmpty() -> MessageState(
+                    icon = Icons.Filled.SearchOff,
+                    message = state.error.orEmpty(),
                 )
                 state.results.isEmpty() -> MessageState(
                     icon = Icons.Filled.SearchOff,
@@ -237,8 +235,8 @@ fun SearchScreen(
                         ResultCard(
                             event = event,
                             thumbnailUrl = container.api.eventThumbnailUrl(event.id),
+                            // Os detalhes do evento têm o botão "Buscar parecidos".
                             onClick = { onOpenEvent(event.id) },
-                            onFindSimilar = if (state.features.semanticSearch) ({ vm.findSimilar(event) }) else null,
                         )
                     }
                     if (state.loadingMore) {
@@ -280,58 +278,28 @@ private data class SheetSpec(
     val apply: (Set<String>) -> Unit,
 )
 
+/** Buscas recentes: toque repete a busca. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Suggestions(
-    semanticEnabled: Boolean,
+private fun RecentSearches(
     recent: List<String>,
     onPick: (String) -> Unit,
-    onClearRecent: () -> Unit,
+    onClear: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (!semanticEnabled) {
-            Text(
-                "A busca semântica está desligada no Frigate (semantic_search). " +
-                    "Ainda dá para pesquisar usando os filtros acima.",
-                color = MaterialTheme.colorScheme.error,
-            )
-            return
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Recentes", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClear) { Text("Limpar") }
         }
-        if (recent.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Recentes", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClearRecent) { Text("Limpar") }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                recent.forEach { q ->
-                    AssistChip(
-                        onClick = { onPick(q) },
-                        label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, Modifier.size(18.dp)) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        Text("Experimente", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EXAMPLES.forEach { (label, query) ->
-                AssistChip(onClick = { onPick(query) }, label = { Text(label) })
+            recent.forEach { q ->
+                AssistChip(
+                    onClick = { onPick(q) },
+                    label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Dica: a busca compara o texto com as imagens dos eventos. Descrições em inglês " +
-                "costumam funcionar melhor (ex.: \"person with umbrella\"). Toque no ícone de imagem " +
-                "em um resultado para achar eventos parecidos.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -366,7 +334,6 @@ private fun ResultCard(
     event: FrigateEvent,
     thumbnailUrl: String,
     onClick: () -> Unit,
-    onFindSimilar: (() -> Unit)?,
 ) {
     Card(
         onClick = onClick,
@@ -392,18 +359,6 @@ private fun ResultCard(
                     .padding(4.dp)
                     .size(14.dp),
             )
-            if (onFindSimilar != null) {
-                IconButton(
-                    onClick = onFindSimilar,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(34.dp)
-                        .background(Color.Black.copy(alpha = 0.5f), CircleShape),
-                ) {
-                    Icon(Icons.Filled.ImageSearch, contentDescription = "Buscar parecidos", tint = Color.White)
-                }
-            }
             (event.licensePlate ?: event.subLabel)?.let { tag ->
                 Text(
                     tag,
