@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -198,6 +199,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         if (end - start > 2) VideoSource.Http(api.vodUrl(cameraName, start, end)) else null
     }
     val playhead = playStart?.let { it + positionMs / 1000.0 }
+
+    // Os cards acompanham a agulha: o instante sob o dedo ao arrastar, senão o da reprodução.
+    var scrubTime by remember { mutableStateOf<Double?>(null) }
+    val focusIndex = (scrubTime ?: playhead)?.let { nearestEventIndex(visibleEvents, it) } ?: -1
+    val cardsState = rememberLazyListState()
+    LaunchedEffect(focusIndex, visibleEvents) {
+        if (focusIndex >= 0) cardsState.animateScrollToItem((focusIndex - 1).coerceAtLeast(0))
+    }
 
     val onSnapshot: () -> Unit = {
         val time = playhead
@@ -389,10 +398,6 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 }
 
                 // Cards dos eventos do dia
-                val listState = rememberLazyListState()
-                LaunchedEffect(visibleEvents.size) {
-                    if (visibleEvents.isNotEmpty()) listState.scrollToItem(visibleEvents.lastIndex)
-                }
                 when {
                     loading -> Box(Modifier.fillMaxWidth().height(130.dp), Alignment.Center) {
                         CircularProgressIndicator()
@@ -408,15 +413,15 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         modifier = Modifier.padding(16.dp),
                     )
                     else -> LazyRow(
-                        state = listState,
+                        state = cardsState,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(visibleEvents, key = { it.id }) { event ->
+                        itemsIndexed(visibleEvents, key = { _, e -> e.id }) { index, event ->
                             EventCard(
                                 event = event,
                                 thumbnailUrl = api.eventThumbnailUrl(event.id),
-                                selected = event.id == selectedEventId,
+                                selected = index == focusIndex,
                                 onClick = {
                                     selectedEventId = event.id
                                     playFrom(event.startTime.toLong() - PRE_ROLL_SECONDS)
@@ -434,6 +439,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         selectedEventId = null
                         playFrom(t.toLong())
                     },
+                    onScrub = { scrubTime = it },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
                 )
             }
@@ -598,4 +604,15 @@ private fun EventCard(
             modifier = Modifier.padding(8.dp),
         )
     }
+}
+
+/**
+ * Evento que contém o instante [t]; se nenhum contiver, o de início mais próximo.
+ * Retorna -1 se a lista estiver vazia.
+ */
+private fun nearestEventIndex(events: List<FrigateEvent>, t: Double): Int {
+    if (events.isEmpty()) return -1
+    val containing = events.indexOfLast { t >= it.startTime - PRE_ROLL_SECONDS && t <= (it.endTime ?: (it.startTime + 30)) }
+    if (containing >= 0) return containing
+    return events.indices.minBy { kotlin.math.abs(events[it].startTime - t) }
 }

@@ -38,6 +38,7 @@ private const val DAY_SECONDS = 86_400.0
  * @param dayStart início do dia, em segundos Unix (meia-noite local)
  * @param playhead instante em reprodução, em segundos Unix (null = nenhum)
  * @param onSeek recebe o instante escolhido, em segundos Unix
+ * @param onScrub recebe o instante sob o dedo enquanto arrasta (null ao soltar)
  */
 @Composable
 fun DayTimeline(
@@ -46,14 +47,20 @@ fun DayTimeline(
     playhead: Double?,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    onScrub: ((Double?) -> Unit)? = null,
 ) {
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
     val needleColor = MaterialTheme.colorScheme.error
     val seek by rememberUpdatedState(onSeek)
+    val scrubCallback by rememberUpdatedState(onScrub)
 
     // Horário sob o dedo enquanto arrasta (null = não está arrastando).
     var scrub by remember { mutableStateOf<Double?>(null) }
+    fun updateScrub(value: Double?) {
+        scrub = value
+        scrubCallback?.invoke(value)
+    }
     val needle = scrub ?: playhead
 
     Column(modifier) {
@@ -81,15 +88,15 @@ fun DayTimeline(
                 .pointerInput(dayStart) {
                     fun timeAt(x: Float) = dayStart + (x / size.width).coerceIn(0f, 1f) * DAY_SECONDS
                     detectHorizontalDragGestures(
-                        onDragStart = { offset -> scrub = timeAt(offset.x) },
+                        onDragStart = { offset -> updateScrub(timeAt(offset.x)) },
                         onDragEnd = {
                             scrub?.let(seek)
-                            scrub = null
+                            updateScrub(null)
                         },
-                        onDragCancel = { scrub = null },
+                        onDragCancel = { updateScrub(null) },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            scrub = timeAt(change.position.x)
+                            updateScrub(timeAt(change.position.x))
                         },
                     )
                 },

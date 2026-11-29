@@ -12,6 +12,8 @@ data class Camera(
     val height: Int,
     val trackedObjects: List<String>,
     val order: Int,
+    /** Tem ONVIF configurado no Frigate (pré-requisito para PTZ). */
+    val onvifConfigured: Boolean = false,
 ) {
     val displayName: String get() = prettyCameraName(name)
     val aspectRatio: Float get() = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(0.5f, 3f)
@@ -40,5 +42,18 @@ data class FrigateEvent(
 data class EventData(
     @SerialName("top_score") val topScore: Double? = null,
 )
+
+/** Resposta de `GET /api/{camera}/ptz/info`. */
+@Serializable
+data class PtzInfo(
+    val name: String = "",
+    /** Ex.: "pt", "zoom", "pt-r", "zoom-r", "zoom-a", "focus". */
+    val features: List<String> = emptyList(),
+    val presets: List<String> = emptyList(),
+) {
+    val canPanTilt: Boolean get() = features.any { it == "pt" || it.startsWith("pt-") }
+    val canZoom: Boolean get() = features.any { it == "zoom" || it.startsWith("zoom-") }
+    val hasControls: Boolean get() = canPanTilt || canZoom || presets.isNotEmpty()
+}
 
 class FrigateException(val code: Int, message: String) : Exception(message)

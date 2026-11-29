@@ -58,6 +58,12 @@ import io.github.frigatecompanion.ui.components.VideoSource
 import io.github.frigatecompanion.ui.components.saveSnapshot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.DisposableEffect
+import io.github.frigatecompanion.data.PtzController
+import io.github.frigatecompanion.data.PtzInfo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +89,7 @@ fun LiveScreen(
     var paused by rememberSaveable { mutableStateOf(false) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
+    var showPtz by rememberSaveable { mutableStateOf(true) }
 
     FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
 
@@ -106,6 +113,14 @@ fun LiveScreen(
     }
 
     val source = remember(stream.second) { api.rtspUrl(stream.second)?.let { VideoSource.Rtsp(it) } }
+
+    // PTZ: só consulta o Frigate se a câmera tiver ONVIF configurado.
+    var ptzInfo by remember(cameraName) { mutableStateOf<PtzInfo?>(null) }
+    LaunchedEffect(cameraName, camera?.onvifConfigured) {
+        if (camera?.onvifConfigured == true) ptzInfo = api.getPtzInfo(cameraName)
+    }
+    val ptz = remember(cameraName) { PtzController(api, cameraName) }
+    DisposableEffect(ptz) { onDispose { ptz.close() } }
 
     val onSnapshot: () -> Unit = {
         scope.launch {
@@ -177,6 +192,15 @@ fun LiveScreen(
                                 indication = null,
                             ) { controlsVisible = !controlsVisible },
                     )
+                    // PTZ fica sempre visível em tela cheia (não some com os outros controles).
+                    ptzInfo?.let { info ->
+                        PtzPanel(
+                            info = info,
+                            controller = ptz,
+                            compact = true,
+                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 24.dp),
+                        )
+                    }
                     if (controlsVisible) {
                         ControlBar(
                             paused = paused,
@@ -223,20 +247,46 @@ fun LiveScreen(
                         Text("Reprodução")
                     }
                 }
-                Text(
-                    "Eventos recentes",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                val info = ptzInfo
+                if (info != null) {
+                    // Câmera PTZ: alterna entre os controles e a lista de eventos.
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        SegmentedButton(
+                            selected = showPtz,
+                            onClick = { showPtz = true },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        ) { Text("PTZ") }
+                        SegmentedButton(
+                            selected = !showPtz,
+                            onClick = { showPtz = false },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        ) { Text("Eventos recentes") }
+                    }
+                } else {
+                    Text(
+                        "Eventos recentes",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
-                LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
-                    items(events, key = { it.id }) { event ->
-                        EventRow(
-                            event = event,
-                            thumbnailUrl = api.eventThumbnailUrl(event.id),
-                            onClick = { onOpenEvent(event.id) },
-                            showCamera = false,
-                        )
+                if (info != null && showPtz) {
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PtzPanel(info = info, controller = ptz)
+                    }
+                } else {
+                    LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
+                        items(events, key = { it.id }) { event ->
+                            EventRow(
+                                event = event,
+                                thumbnailUrl = api.eventThumbnailUrl(event.id),
+                                onClick = { onOpenEvent(event.id) },
+                                showCamera = false,
+                            )
+                        }
                     }
                 }
             }

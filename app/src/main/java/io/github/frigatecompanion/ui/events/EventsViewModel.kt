@@ -15,8 +15,10 @@ import kotlinx.coroutines.launch
 
 data class EventsUiState(
     val events: List<FrigateEvent> = emptyList(),
-    val camera: String? = null,
-    val label: String? = null,
+    /** Vazio = todas. */
+    val cameras: Set<String> = emptySet(),
+    /** Vazio = todos. */
+    val labels: Set<String> = emptySet(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val endReached: Boolean = false,
@@ -34,15 +36,24 @@ class EventsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { if (container.cameras.state.value.isEmpty()) container.cameras.refresh() }
     }
 
-    fun setCamera(camera: String?) {
-        _state.update { it.copy(camera = camera) }
+    fun setCameras(cameras: Set<String>) {
+        _state.update { it.copy(cameras = cameras) }
         refresh()
     }
 
-    fun setLabel(label: String?) {
-        _state.update { it.copy(label = label) }
+    fun setLabels(labels: Set<String>) {
+        _state.update { it.copy(labels = labels) }
         refresh()
     }
+
+    fun clearFilters() {
+        _state.update { it.copy(cameras = emptySet(), labels = emptySet()) }
+        refresh()
+    }
+
+    // A API do Frigate aceita listas separadas por vírgula.
+    private val EventsUiState.cameraParam get() = cameras.takeIf { it.isNotEmpty() }?.joinToString(",")
+    private val EventsUiState.labelParam get() = labels.takeIf { it.isNotEmpty() }?.joinToString(",")
 
     fun refresh() {
         job?.cancel()
@@ -50,7 +61,7 @@ class EventsViewModel(private val container: AppContainer) : ViewModel() {
             _state.update { it.copy(loading = true, error = null) }
             val s = _state.value
             try {
-                val list = container.api.getEvents(camera = s.camera, label = s.label, limit = PAGE_SIZE)
+                val list = container.api.getEvents(camera = s.cameraParam, label = s.labelParam, limit = PAGE_SIZE)
                 _state.update {
                     it.copy(events = list, loading = false, endReached = list.size < PAGE_SIZE)
                 }
@@ -69,8 +80,8 @@ class EventsViewModel(private val container: AppContainer) : ViewModel() {
             _state.update { it.copy(loadingMore = true) }
             try {
                 val more = container.api.getEvents(
-                    camera = s.camera,
-                    label = s.label,
+                    camera = s.cameraParam,
+                    label = s.labelParam,
                     before = s.events.last().startTime,
                     limit = PAGE_SIZE,
                 )

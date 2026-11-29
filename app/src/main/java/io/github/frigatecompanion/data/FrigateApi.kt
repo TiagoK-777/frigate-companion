@@ -149,6 +149,24 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         json.decodeFromString(FrigateEvent.serializer(), getString(url("/api/events/$id")))
     }
 
+    /** Recursos PTZ da câmera, ou null se ela não suporta PTZ. */
+    suspend fun getPtzInfo(camera: String): PtzInfo? = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString(PtzInfo.serializer(), getString(url("/api/$camera/ptz/info")))
+                .takeIf { it.hasControls }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** URL do WebSocket do Frigate (o mesmo que a interface web usa para comandos). */
+    fun webSocketUrl(): String {
+        val base = settings().baseUrl
+        return base.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/ws"
+    }
+
     /**
      * Dias que têm gravação, para marcar no calendário.
      * Aceita os dois formatos que o Frigate já usou em `/recordings/summary`:
@@ -267,6 +285,8 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
                     ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
                     ?: emptyList(),
                 order = (ui?.get("order") as? JsonPrimitive)?.intOrNull ?: 0,
+                onvifConfigured = ((o["onvif"] as? JsonObject)?.get("host") as? JsonPrimitive)
+                    ?.contentOrNull?.isNotBlank() == true,
             )
         }.sortedWith(compareBy({ it.order }, { it.name }))
     }

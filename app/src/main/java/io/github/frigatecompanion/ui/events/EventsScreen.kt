@@ -39,6 +39,19 @@ import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.MessageState
 import io.github.frigatecompanion.ui.components.formatDay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.github.frigatecompanion.ui.components.FilterButton
+import io.github.frigatecompanion.ui.components.MultiSelectSheet
+import io.github.frigatecompanion.ui.components.SelectOption
+
+private enum class FilterSheet { CAMERAS, LABELS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,8 +60,39 @@ fun EventsScreen(onOpenEvent: (String) -> Unit) {
     val vm: EventsViewModel = viewModel { EventsViewModel(container) }
     val state by vm.state.collectAsStateWithLifecycle()
     val cameras by container.cameras.state.collectAsStateWithLifecycle()
-    val labels = cameras.flatMap { it.trackedObjects }.distinct().ifEmpty { listOf("person", "car") }
     val listState = rememberLazyListState()
+    var openSheet by remember { mutableStateOf<FilterSheet?>(null) }
+
+    val cameraOptions = cameras.map { SelectOption(it.name, it.displayName, Icons.Filled.Videocam) }
+    val labelOptions = cameras.flatMap { it.trackedObjects }
+        .distinct()
+        .ifEmpty { listOf("person", "car") }
+        .map { SelectOption(it, Labels.name(it), Labels.icon(it), Labels.color(it)) }
+        .sortedBy { it.label }
+
+    when (openSheet) {
+        FilterSheet.CAMERAS -> MultiSelectSheet(
+            title = "Câmeras",
+            options = cameraOptions,
+            selected = state.cameras,
+            onDismiss = { openSheet = null },
+            onApply = {
+                vm.setCameras(it)
+                openSheet = null
+            },
+        )
+        FilterSheet.LABELS -> MultiSelectSheet(
+            title = "Objetos",
+            options = labelOptions,
+            selected = state.labels,
+            onDismiss = { openSheet = null },
+            onApply = {
+                vm.setLabels(it)
+                openSheet = null
+            },
+        )
+        null -> Unit
+    }
 
     // Carrega mais quando faltam poucos itens para o fim da lista.
     LaunchedEffect(listState) {
@@ -62,42 +106,31 @@ fun EventsScreen(onOpenEvent: (String) -> Unit) {
         topBar = { TopAppBar(title = { Text("Eventos", fontWeight = FontWeight.Bold) }) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
+            // Barra de filtros compacta: cada botão abre uma lista com busca e seleção múltipla.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
             ) {
-                item {
-                    FilterChip(
-                        selected = state.camera == null,
-                        onClick = { vm.setCamera(null) },
-                        label = { Text("Todas as câmeras") },
-                    )
-                }
-                items(cameras, key = { it.name }) { camera ->
-                    FilterChip(
-                        selected = state.camera == camera.name,
-                        onClick = { vm.setCamera(camera.name) },
-                        label = { Text(camera.displayName) },
-                    )
-                }
-            }
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item {
-                    FilterChip(
-                        selected = state.label == null,
-                        onClick = { vm.setLabel(null) },
-                        label = { Text("Todos") },
-                    )
-                }
-                items(labels, key = { it }) { label ->
-                    FilterChip(
-                        selected = state.label == label,
-                        onClick = { vm.setLabel(label) },
-                        label = { Text(Labels.name(label)) },
-                    )
+                FilterButton(
+                    title = "Câmeras",
+                    allLabel = "Todas",
+                    options = cameraOptions,
+                    selected = state.cameras,
+                    onClick = { openSheet = FilterSheet.CAMERAS },
+                )
+                FilterButton(
+                    title = "Objetos",
+                    allLabel = "Todos",
+                    options = labelOptions,
+                    selected = state.labels,
+                    onClick = { openSheet = FilterSheet.LABELS },
+                )
+                if (state.cameras.isNotEmpty() || state.labels.isNotEmpty()) {
+                    TextButton(onClick = vm::clearFilters) { Text("Limpar") }
                 }
             }
 
