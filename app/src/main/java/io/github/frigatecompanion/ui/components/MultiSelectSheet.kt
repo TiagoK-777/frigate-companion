@@ -1,6 +1,8 @@
 package io.github.frigatecompanion.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -142,7 +144,11 @@ fun MultiSelectSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { draft = if (checked) draft - option.value else draft + option.value }
+                            .heightIn(min = 56.dp)
+                            // toggleable + Role.Checkbox: o leitor de tela anuncia a linha toda como caixa de seleção.
+                            .toggleable(value = checked, role = Role.Checkbox) {
+                                draft = if (checked) draft - option.value else draft + option.value
+                            }
                             .padding(horizontal = 8.dp),
                     ) {
                         Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))

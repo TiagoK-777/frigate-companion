@@ -10,7 +10,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import io.github.frigatecompanion.ui.components.BottomBarScrollState
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -127,6 +131,9 @@ fun AppNavigation() {
             modifier = Modifier
                 .padding(padding)
                 .consumeWindowInsets(padding)
+                // Em paisagem a barra do sistema (e o recorte da câmera) ficam nas laterais:
+                // nenhuma tela desenha por baixo delas. Em tela cheia as barras somem e isto vale 0.
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 // Recebe a rolagem de qualquer lista das telas para esconder/mostrar a barra.
                 .nestedScroll(bottomBar.connection),
         ) {

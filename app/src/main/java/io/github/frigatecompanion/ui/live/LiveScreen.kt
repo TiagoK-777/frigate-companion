@@ -7,7 +7,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -141,7 +143,7 @@ fun LiveScreen(
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                         }
                     },
                     title = {
@@ -158,7 +160,10 @@ fun LiveScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(if (fullscreen) PaddingValues(0.dp) else padding)) {
+        // Só o topo do padding: embaixo a lista rola por trás da barra do sistema (edge-to-edge)
+        // e reserva o espaço dela no contentPadding. Usar o padding inteiro + navigationBarsPadding
+        // somava o inset duas vezes e deixava uma faixa vazia acima dos botões do sistema.
+        Column(Modifier.fillMaxSize().padding(top = if (fullscreen) 0.dp else padding.calculateTopPadding())) {
             // O player fica sempre na mesma posição da árvore para não ser recriado
             // ao entrar/sair da tela cheia (só o tamanho muda).
             Box(
@@ -278,7 +283,10 @@ fun LiveScreen(
                         PtzPanel(info = info, controller = ptz)
                     }
                 } else {
-                    LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+                    ) {
                         items(events, key = { it.id }) { event ->
                             EventRow(
                                 event = event,

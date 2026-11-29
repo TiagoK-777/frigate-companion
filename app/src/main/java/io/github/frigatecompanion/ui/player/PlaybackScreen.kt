@@ -32,7 +32,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
@@ -261,7 +261,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                         }
                     },
                     title = {
@@ -281,7 +281,8 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(if (fullscreen) PaddingValues(0.dp) else padding)
+                .padding(top = if (fullscreen) 0.dp else padding.calculateTopPadding())
+                // Rola por trás da barra do sistema; o espaço dela fica no fim do conteúdo.
                 .then(
                     if (fullscreen) Modifier else Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
                 ),
@@ -342,15 +343,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 Controls(contentColor = MaterialTheme.colorScheme.onSurface)
                 HorizontalDivider()
 
-                // Cabeçalho: "Reprodução" + mês (abre o calendário)
+                // Cabeçalho: dia escolhido + mês (abre o calendário). "Reprodução" já está na barra do topo.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
                 ) {
                     Text(
-                        "Reprodução",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        dayTitle(day),
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { showCalendar = true }) {
@@ -615,4 +615,14 @@ private fun nearestEventIndex(events: List<FrigateEvent>, t: Double): Int {
     val containing = events.indexOfLast { t >= it.startTime - PRE_ROLL_SECONDS && t <= (it.endTime ?: (it.startTime + 30)) }
     if (containing >= 0) return containing
     return events.indices.minBy { kotlin.math.abs(events[it].startTime - t) }
+}
+
+/** "Hoje", "Ontem" ou o dia por extenso (ex.: "sáb., 28 de nov."). */
+private fun dayTitle(day: LocalDate): String {
+    val today = LocalDate.now()
+    return when (day) {
+        today -> "Hoje"
+        today.minusDays(1) -> "Ontem"
+        else -> day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d 'de' MMM", java.util.Locale.forLanguageTag("pt-BR")))
+    }
 }

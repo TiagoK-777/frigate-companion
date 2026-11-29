@@ -1,6 +1,7 @@
 package io.github.frigatecompanion.ui.setup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -106,10 +106,7 @@ fun SetupScreen(firstRun: Boolean, onDone: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        if (firstRun) "Conectar ao Frigate" else "Ajustes",
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Text(if (firstRun) "Conectar ao Frigate" else "Ajustes")
                 },
             )
         },
@@ -117,6 +114,8 @@ fun SetupScreen(firstRun: Boolean, onDone: () -> Unit) {
         Column(
             Modifier
                 .padding(padding)
+                // Sem isto o imePadding somaria de novo a barra do sistema já incluída no padding.
+                .consumeWindowInsets(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .imePadding()

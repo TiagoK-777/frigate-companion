@@ -61,6 +61,11 @@ app/src/main/java/io/github/frigatecompanion/
   de tempo), criar testes unitários em `app/src/test`.
 - Testar contra um Frigate real na rede local. Não há servidor de mock.
 
+## Git
+
+- Fazer **um commit ao concluir cada alteração** (depois de compilar e passar no lint), para
+  manter o histórico completo. Mensagens em português. Push só quando pedido.
+
 ## Release
 
 - `.github/workflows/release.yml` roda quando uma tag `vX.Y.Z` é enviada: compila
@@ -75,6 +80,19 @@ app/src/main/java/io/github/frigatecompanion/
 
 ## Padrões de interface
 
+- **Regra principal: seguir sempre as boas práticas do Material Design 3** (https://m3.material.io).
+  Usar os componentes do `material3` (`ListItem`, chips, `Card`, `IconButton`...) em vez de
+  imitações feitas à mão; tipografia e cores só do `MaterialTheme` (sem negrito no título do
+  `TopAppBar`, sem cores fixas fora do tema, exceto sobre vídeo/imagem); formas de
+  `MaterialTheme.shapes`; área de toque mínima de 48dp (não encolher `IconButton` com `size`);
+  linhas clicáveis com `Role` correto (`toggleable`/`selectable`) para o leitor de tela; botão
+  de voltar com `Icons.AutoMirrored.Filled.ArrowBack`; nada de títulos repetidos na mesma tela.
+- **Edge-to-edge** (`enableEdgeToEdge`): o conteúdo rolável passa por trás da barra do sistema.
+  Nunca somar o `padding` do `Scaffold` com `navigationBarsPadding()`/`imePadding()` (o inset
+  conta duas vezes e sobra uma faixa vazia acima dos botões do sistema). Ou usar só o topo do
+  padding (`padding.calculateTopPadding()`) e reservar a barra dentro da rolagem
+  (`contentPadding = WindowInsets.navigationBars.asPaddingValues()`), ou chamar
+  `consumeWindowInsets(padding)` depois do `padding(padding)`.
 - **Telas com lista** (abas): usar `CollapsingHeaderScaffold` (`ui/components/CollapsingHeader.kt`)
   com o `TopAppBar` + filtros no `header` e `windowInsets = WindowInsets(0)` no `TopAppBar`.
   Padrão *quick return*: rolar para baixo recolhe o topo; qualquer rolagem para cima o traz
