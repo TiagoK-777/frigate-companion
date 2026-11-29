@@ -128,6 +128,17 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         parseCameras(json.parseToJsonElement(config).jsonObject)
     }
 
+    /** Nomes dos streams do go2rtc embutido (`GET /api/go2rtc/streams`). Vazio se falhar. */
+    suspend fun getGo2rtcStreams(): Set<String> = withContext(Dispatchers.IO) {
+        try {
+            (json.parseToJsonElement(getString(url("/api/go2rtc/streams"))) as? JsonObject)?.keys ?: emptySet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet()
+        }
+    }
+
     suspend fun getEvents(
         camera: String? = null,
         label: String? = null,
@@ -340,6 +351,15 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
                 streams["Principal"] = legacy ?: name
             }
 
+            // Entrada do ffmpeg com papel "detect": costuma ser o sub. Se vier do restream
+            // do próprio go2rtc (rtsp://127.0.0.1:8554/nome), dá para abrir pelo mesmo nome.
+            val detectInput = ((o["ffmpeg"] as? JsonObject)?.get("inputs") as? JsonArray)
+                ?.mapNotNull { it as? JsonObject }
+                ?.firstOrNull { input ->
+                    (input["roles"] as? JsonArray)?.any { (it as? JsonPrimitive)?.contentOrNull == "detect" } == true
+                }
+                ?.let { (it["path"] as? JsonPrimitive)?.contentOrNull }
+
             val detect = o["detect"] as? JsonObject
             val objects = o["objects"] as? JsonObject
             val ui = o["ui"] as? JsonObject
@@ -347,6 +367,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
                 name = name,
                 enabled = (o["enabled"] as? JsonPrimitive)?.booleanOrNull ?: true,
                 streams = streams,
+                detectStream = detectInput?.let { restreamName(it) },
                 width = (detect?.get("width") as? JsonPrimitive)?.intOrNull ?: 16,
                 height = (detect?.get("height") as? JsonPrimitive)?.intOrNull ?: 9,
                 trackedObjects = (objects?.get("track") as? JsonArray)

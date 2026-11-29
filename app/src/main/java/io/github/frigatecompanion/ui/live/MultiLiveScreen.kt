@@ -51,6 +51,7 @@ import io.github.frigatecompanion.data.Camera
 import io.github.frigatecompanion.data.GridLayout
 import io.github.frigatecompanion.data.bestGridColumns
 import io.github.frigatecompanion.ui.components.FullscreenEffect
+import io.github.frigatecompanion.ui.components.LiveThumbnail
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
 import kotlinx.coroutines.launch
@@ -76,6 +77,10 @@ fun MultiLiveScreen(
     var menuOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { if (allCameras.isEmpty()) container.cameras.refresh() }
+    // Streams do go2rtc: ajudam a achar o sub quando ele não está em live.streams.
+    // Espera a resposta antes de abrir os players, para não abrir o principal por engano.
+    var go2rtcStreams by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(Unit) { go2rtcStreams = container.api.getGo2rtcStreams() }
     FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
 
     val cameras = remember(allCameras) { allCameras.filter { it.enabled }.sortedBy { it.order } }
@@ -134,13 +139,15 @@ fun MultiLiveScreen(
                 .then(if (fullscreen) Modifier else Modifier.padding(padding))
                 .background(Color.Black),
         ) {
-            if (cameras.isEmpty() || current == null) {
+            val go2rtc = go2rtcStreams
+            if (cameras.isEmpty() || current == null || go2rtc == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else {
                 CameraPages(
                     cameras = cameras,
                     layout = current,
                     initialCamera = initialCamera,
+                    go2rtcStreams = go2rtc,
                     onOpenLive = onOpenLive,
                 )
             }
@@ -153,6 +160,7 @@ private fun CameraPages(
     cameras: List<Camera>,
     layout: GridLayout,
     initialCamera: String?,
+    go2rtcStreams: Set<String>,
     onOpenLive: (String) -> Unit,
 ) {
     val perPage = layout.perPage ?: cameras.size
@@ -171,7 +179,7 @@ private fun CameraPages(
             key = { page -> "${layout.name}-$page" },
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) { page ->
-            CameraGridPage(cameras = pages[page], onOpenLive = onOpenLive)
+            CameraGridPage(cameras = pages[page], go2rtcStreams = go2rtcStreams, onOpenLive = onOpenLive)
         }
         if (pages.size > 1) {
             Row(
@@ -194,7 +202,7 @@ private fun CameraPages(
 }
 
 @Composable
-private fun CameraGridPage(cameras: List<Camera>, onOpenLive: (String) -> Unit) {
+private fun CameraGridPage(cameras: List<Camera>, go2rtcStreams: Set<String>, onOpenLive: (String) -> Unit) {
     val aspect = 16f / 9f
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val w = maxWidth.value
@@ -209,6 +217,7 @@ private fun CameraGridPage(cameras: List<Camera>, onOpenLive: (String) -> Unit) 
                     rowCameras.forEach { camera ->
                         CameraTile(
                             camera = camera,
+                            stream = remember(camera, go2rtcStreams) { camera.gridStream(go2rtcStreams) },
                             onClick = { onOpenLive(camera.name) },
                             modifier = Modifier.size(cellWidth, cellHeight).padding(1.dp),
                         )
@@ -220,9 +229,9 @@ private fun CameraGridPage(cameras: List<Camera>, onOpenLive: (String) -> Unit) 
 }
 
 @Composable
-private fun CameraTile(camera: Camera, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun CameraTile(camera: Camera, stream: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val api = LocalContext.current.container.api
-    val source = remember(camera.gridStream) { api.rtspUrl(camera.gridStream)?.let { VideoSource.Rtsp(it) } }
+    val source = remember(stream) { stream?.let { api.rtspUrl(it) }?.let { VideoSource.Rtsp(it) } }
     // Sem controles, o PlayerView não consome toques: o clique chega aqui, e o
     // "Tentar novamente" do VideoPlayer continua funcionando por estar por cima.
     Box(
@@ -231,7 +240,20 @@ private fun CameraTile(camera: Camera, onClick: () -> Unit, modifier: Modifier =
             .clickable(onClickLabel = "Abrir ao vivo", onClick = onClick),
     ) {
         if (source != null) {
-            VideoPlayer(source = source, muted = true, modifier = Modifier.fillMaxSize())
+            VideoPlayer(source = source, muted = true, audio = false, modifier = Modifier.fillMaxSize())
+        } else {
+            // Sem stream sub: imagem atualizada a cada segundo em vez do principal pesado.
+            LiveThumbnail(camera = camera.name, intervalMs = 1_000, modifier = Modifier.fillMaxSize())
+            Text(
+                "Sem stream sub",
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.extraSmall)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
         }
         Text(
             camera.displayName,

@@ -81,7 +81,7 @@ class PlayerHandle {
 fun rememberPlayerHandle(): PlayerHandle = remember { PlayerHandle() }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSource): ExoPlayer {
+private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSource, audio: Boolean): ExoPlayer {
     val player = when (source) {
         is VideoSource.Rtsp -> {
             // Buffer mínimo: prioriza latência baixa em vez de suavidade.
@@ -105,6 +105,12 @@ private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSou
                 .build()
                 .apply { setMediaItem(MediaItem.fromUri(source.url)) }
         }
+    }
+    if (!audio) {
+        // Sem decodificador nem saída de áudio: economiza recursos quando há vários players.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+            .build()
     }
     player.playWhenReady = true
     player.prepare()
@@ -132,6 +138,8 @@ fun VideoPlayer(
     paused: Boolean = false,
     useController: Boolean = false,
     handle: PlayerHandle? = null,
+    /** false = nem carrega a faixa de áudio (grade com várias câmeras). */
+    audio: Boolean = true,
     /** Chamado a cada ~250 ms com a posição e a duração (0 se desconhecida), em ms. */
     onProgress: ((positionMs: Long, durationMs: Long) -> Unit)? = null,
     /** Chamado quando o vídeo chega ao fim. */
@@ -145,7 +153,7 @@ fun VideoPlayer(
     val currentPaused by rememberUpdatedState(paused)
 
     val player = remember(source, retryKey) {
-        buildPlayer(context.applicationContext, client, source)
+        buildPlayer(context.applicationContext, client, source, audio)
     }
 
     DisposableEffect(player) {

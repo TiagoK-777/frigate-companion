@@ -12,6 +12,8 @@ data class Camera(
     val enabled: Boolean,
     /** Rótulo -> nome do stream no go2rtc (ex.: "Principal" -> "garagem"). */
     val streams: Map<String, String>,
+    /** Stream do go2rtc usado na detecção (geralmente o sub), se a entrada vier do restream. */
+    val detectStream: String? = null,
     val width: Int,
     val height: Int,
     val trackedObjects: List<String>,
@@ -22,22 +24,45 @@ data class Camera(
     val displayName: String get() = prettyCameraName(name)
     val aspectRatio: Float get() = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(0.5f, 3f)
 
-    /** Stream mais leve para a grade (sub), se houver; senão o único que existe. */
-    val gridStream: String get() = pickSubStream(streams) ?: name
+    /**
+     * Stream leve (sub) para a grade, ou null se a câmera não tiver um: abrir o principal
+     * de várias câmeras ao mesmo tempo sobrecarrega o decodificador do aparelho.
+     */
+    fun gridStream(go2rtcStreams: Set<String> = emptySet()): String? =
+        chooseSubStream(name, streams, detectStream, go2rtcStreams)
 }
 
+private val SUB_HINTS = listOf("sub", "low", "baixa", "lq")
+
+private fun String.looksSub() = lowercase().let { s -> SUB_HINTS.any { s.contains(it) } }
+
 /**
- * Escolhe o stream secundário (sub): primeiro pelo rótulo ou nome contendo "sub",
- * "low" ou "baixa"; com mais de um stream e nenhum assim, usa o último
- * (no Frigate o principal costuma vir primeiro).
+ * Escolhe o stream secundário, nesta ordem:
+ * 1. em `live.streams`, rótulo ou nome contendo "sub", "low", "baixa" ou "lq";
+ * 2. o stream da entrada de detecção, se for diferente do principal;
+ * 3. no go2rtc, um stream com o nome da câmera e "sub" (ex.: `garagem_sub`);
+ * 4. com mais de um stream em `live.streams`, o último (o principal costuma vir primeiro).
  */
-fun pickSubStream(streams: Map<String, String>): String? {
-    if (streams.isEmpty()) return null
-    val hints = listOf("sub", "low", "baixa", "lq", "sd")
-    fun String.looksSub() = lowercase().let { s -> hints.any { s.contains(it) } }
-    return streams.entries.firstOrNull { it.key.looksSub() }?.value
-        ?: streams.values.firstOrNull { it.looksSub() }
-        ?: streams.values.last()
+fun chooseSubStream(
+    camera: String,
+    streams: Map<String, String>,
+    detectStream: String?,
+    go2rtcStreams: Set<String>,
+): String? {
+    streams.entries.firstOrNull { it.key.looksSub() }?.let { return it.value }
+    streams.values.firstOrNull { it.looksSub() }?.let { return it }
+    val main = streams.values.firstOrNull() ?: camera
+    if (detectStream != null && detectStream != main) return detectStream
+    val lower = camera.lowercase()
+    go2rtcStreams.firstOrNull { it.lowercase().startsWith(lower) && it.looksSub() }?.let { return it }
+    if (streams.size > 1) return streams.values.last()
+    return null
+}
+
+/** "rtsp://127.0.0.1:8554/garagem_sub?video=copy" -> "garagem_sub" (só para o restream local). */
+fun restreamName(path: String): String? {
+    val m = Regex("""^rtsps?://(?:[^@/]*@)?(127\.0\.0\.1|localhost|\[::1]):8554/([^?/]+)""").find(path) ?: return null
+    return m.groupValues[2].takeIf { it.isNotBlank() }
 }
 
 /** Quantas câmeras a grade mostra por página. */

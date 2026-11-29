@@ -5,25 +5,50 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GridTest {
+    private fun sub(
+        streams: Map<String, String>,
+        detect: String? = null,
+        go2rtc: Set<String> = emptySet(),
+    ) = chooseSubStream("cam", streams, detect, go2rtc)
+
     @Test
     fun subPeloRotulo() {
-        assertEquals("cam_sub", pickSubStream(linkedMapOf("Main" to "cam", "Sub" to "cam_sub")))
+        assertEquals("cam_sub", sub(linkedMapOf("Main" to "cam", "Sub" to "cam_sub")))
     }
 
     @Test
     fun subPeloNomeDoStream() {
-        assertEquals("cam_low", pickSubStream(linkedMapOf("A" to "cam_hd", "B" to "cam_low")))
+        assertEquals("cam_low", sub(linkedMapOf("A" to "cam_hd", "B" to "cam_low")))
+    }
+
+    @Test
+    fun subPelaEntradaDeDeteccao() {
+        assertEquals("cam_detect", sub(mapOf("Principal" to "cam"), detect = "cam_detect"))
+        // Detecção no mesmo stream do principal não conta.
+        assertNull(sub(mapOf("Principal" to "cam"), detect = "cam"))
+    }
+
+    @Test
+    fun subPeloGo2rtc() {
+        assertEquals("cam_sub", sub(mapOf("Principal" to "cam"), go2rtc = setOf("cam", "cam_sub", "outra_sub")))
     }
 
     @Test
     fun semIndicioUsaOUltimo() {
-        assertEquals("b", pickSubStream(linkedMapOf("A" to "a", "B" to "b")))
+        assertEquals("b", sub(linkedMapOf("A" to "a", "B" to "b")))
     }
 
     @Test
-    fun unicoStream() {
-        assertEquals("cam", pickSubStream(mapOf("Principal" to "cam")))
-        assertNull(pickSubStream(emptyMap()))
+    fun soOPrincipalNaoTemSub() {
+        assertNull(sub(mapOf("Principal" to "cam")))
+        assertNull(sub(emptyMap()))
+    }
+
+    @Test
+    fun nomeDoRestream() {
+        assertEquals("cam_sub", restreamName("rtsp://127.0.0.1:8554/cam_sub?video=copy"))
+        assertEquals("cam", restreamName("rtsp://user:pw@localhost:8554/cam"))
+        assertNull(restreamName("rtsp://192.168.1.20:554/h264Preview_01_sub"))
     }
 
     @Test
