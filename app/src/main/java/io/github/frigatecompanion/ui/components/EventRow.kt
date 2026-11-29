@@ -92,6 +92,9 @@ fun EventRow(
             if (showCamera) {
                 Text(prettyCameraName(event.camera), style = MaterialTheme.typography.bodySmall)
             }
+            (event.licensePlate ?: event.subLabel)?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
             Text(
                 "${formatTime(event.startTime)} · ${formatDuration(event.startTime, event.endTime)}",
                 style = MaterialTheme.typography.bodySmall,

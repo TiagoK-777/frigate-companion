@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,11 +36,15 @@ import io.github.frigatecompanion.ui.live.LiveScreen
 import io.github.frigatecompanion.ui.player.EventPlayerScreen
 import io.github.frigatecompanion.ui.player.PlaybackScreen
 import io.github.frigatecompanion.ui.setup.SetupScreen
+import io.github.frigatecompanion.ui.search.SearchScreen
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 
 private object Routes {
     const val SETUP = "setup"
     const val CAMERAS = "cameras"
     const val EVENTS = "events"
+    const val SEARCH = "search?similar={similar}"
     const val SETTINGS = "settings"
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
@@ -48,13 +53,16 @@ private object Routes {
     fun live(camera: String) = "live/$camera"
     fun playback(camera: String) = "playback/$camera"
     fun event(id: String) = "event/$id"
+    fun search(similarTo: String? = null) = if (similarTo == null) "search" else "search?similar=$similarTo"
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+/** [route] = padrão registrado no NavHost; [target] = para onde a aba navega. */
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val target: String = route)
 
 private val tabs = listOf(
     Tab(Routes.CAMERAS, "Câmeras", Icons.Filled.Videocam),
     Tab(Routes.EVENTS, "Eventos", Icons.Filled.Notifications),
+    Tab(Routes.SEARCH, "Pesquisa", Icons.Filled.Search, target = Routes.search()),
     Tab(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
 )
 
@@ -84,7 +92,7 @@ fun AppNavigation() {
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
                             onClick = {
-                                navController.navigate(tab.route) {
+                                navController.navigate(tab.target) {
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
@@ -119,6 +127,15 @@ fun AppNavigation() {
             composable(Routes.EVENTS) {
                 EventsScreen(onOpenEvent = { navController.navigate(Routes.event(it)) })
             }
+            composable(
+                Routes.SEARCH,
+                arguments = listOf(navArgument("similar") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                SearchScreen(
+                    similarToEventId = entry.arguments?.getString("similar"),
+                    onOpenEvent = { navController.navigate(Routes.event(it)) },
+                )
+            }
             composable(Routes.SETTINGS) {
                 SetupScreen(firstRun = false, onDone = {
                     navController.navigate(Routes.CAMERAS) {
@@ -146,6 +163,7 @@ fun AppNavigation() {
                 EventPlayerScreen(
                     eventId = entry.arguments?.getString("id").orEmpty(),
                     onBack = { navController.popBackStack() },
+                    onFindSimilar = { navController.navigate(Routes.search(similarTo = it)) },
                 )
             }
         }

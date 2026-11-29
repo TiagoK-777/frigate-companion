@@ -53,6 +53,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val RTSP_USERNAME = stringPreferencesKey("rtsp_username")
         val RTSP_PASSWORD = stringPreferencesKey("rtsp_password")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
     }
 
     // null = ainda carregando do disco
@@ -80,6 +81,25 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             p[Keys.RTSP_USERNAME] = settings.rtspUsername
             p[Keys.RTSP_PASSWORD] = settings.rtspPassword
         }
+    }
+
+    /** Últimas buscas por texto, da mais recente para a mais antiga. */
+    val recentSearches: Flow<List<String>> = context.dataStore.data.map { p ->
+        p[Keys.RECENT_SEARCHES]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        context.dataStore.edit { p ->
+            val current = p[Keys.RECENT_SEARCHES]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+            p[Keys.RECENT_SEARCHES] = (listOf(q) + current.filterNot { it.equals(q, ignoreCase = true) })
+                .take(8).joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearches() {
+        context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
     }
 
     suspend fun setGridColumns(columns: Int) {

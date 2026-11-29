@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,7 +48,11 @@ import io.github.frigatecompanion.ui.components.formatScore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventPlayerScreen(eventId: String, onBack: () -> Unit) {
+fun EventPlayerScreen(
+    eventId: String,
+    onBack: () -> Unit,
+    onFindSimilar: (String) -> Unit,
+) {
     val api = LocalContext.current.container.api
     var result by remember(eventId) { mutableStateOf<Result<FrigateEvent>?>(null) }
     LaunchedEffect(eventId) {
@@ -70,6 +75,13 @@ fun EventPlayerScreen(eventId: String, onBack: () -> Unit) {
                     }
                 },
                 title = { Text(event?.let { Labels.name(it.label) } ?: "Evento") },
+                actions = {
+                    if (event != null) {
+                        IconButton(onClick = { onFindSimilar(event.id) }) {
+                            Icon(Icons.Filled.ImageSearch, contentDescription = "Buscar eventos parecidos")
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
@@ -116,6 +128,18 @@ fun EventPlayerScreen(eventId: String, onBack: () -> Unit) {
                         headlineContent = { Text(formatDuration(event.startTime, event.endTime)) },
                         overlineContent = { Text("Duração") },
                     )
+                    event.licensePlate?.let {
+                        ListItem(
+                            headlineContent = { Text(it) },
+                            overlineContent = { Text("Placa") },
+                        )
+                    }
+                    event.subLabel?.let {
+                        ListItem(
+                            headlineContent = { Text(it) },
+                            overlineContent = { Text("Identificado como") },
+                        )
+                    }
                     formatScore(event.score)?.let {
                         ListItem(
                             headlineContent = { Text(it) },

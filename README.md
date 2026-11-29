@@ -18,12 +18,16 @@ pensada para o celular.
   à gravação contínua (HLS) a partir daquele horário.
 - **Eventos**: lista com filtros por câmera e por objeto, rolagem infinita e
   "puxar para atualizar".
+- **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
+  de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
+  Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.
+- **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
 - **Login**: funciona na porta 5000 (sem autenticação) ou na 8971 (com usuário e senha / JWT).
 
 ## Requisitos
 
 - Android 10 (API 29) ou mais novo
-- Frigate 0.14 ou mais novo (testado contra a API da 0.17)
+- Frigate 0.14 ou mais novo (testado com a 0.18.2)
 - Gravação (`record`) habilitada no Frigate para os clipes e a reprodução
 
 ## Como compilar
@@ -61,12 +65,13 @@ Endpoints do Frigate usados:
 | Mídia do evento | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Ao vivo | `rtsp://{host}:8554/{stream}` (go2rtc) |
+| Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
+| PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
 | Login | `POST /api/login` → cookie `frigate_token` |
 
 ## Próximos passos
 
 - [ ] Notificações push de eventos (MQTT ou o web push do Frigate)
-- [ ] Controle PTZ (`/api/{camera}/ptz`)
 - [ ] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Download de clipes

@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -147,6 +148,73 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     suspend fun getEvent(id: String): FrigateEvent = withContext(Dispatchers.IO) {
         json.decodeFromString(FrigateEvent.serializer(), getString(url("/api/events/$id")))
+    }
+
+    /**
+     * Busca de eventos.
+     * - [query]: busca semântica por texto (compara com as imagens e, se houver GenAI, as descrições)
+     * - [similarTo]: eventos parecidos com este (por imagem)
+     * - nenhum dos dois: só os filtros (a busca semântica exige texto)
+     */
+    suspend fun searchEvents(
+        query: String?,
+        similarTo: String?,
+        filters: SearchFilters,
+        includeDescriptions: Boolean,
+        limit: Int,
+        offset: Int,
+    ): List<FrigateEvent> = withContext(Dispatchers.IO) {
+        val semantic = !query.isNullOrBlank() || similarTo != null
+        val builder = url(if (semantic) "/api/events/search" else "/api/events").toHttpUrl().newBuilder()
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("offset", offset.toString())
+            .addQueryParameter("include_thumbnails", "0")
+        when {
+            similarTo != null -> builder
+                .addQueryParameter("event_id", similarTo)
+                .addQueryParameter("search_type", "similarity")
+            !query.isNullOrBlank() -> builder
+                .addQueryParameter("query", query.trim())
+                .addQueryParameter("search_type", if (includeDescriptions) "thumbnail,description" else "thumbnail")
+        }
+        fun list(name: String, values: Set<String>) {
+            if (values.isNotEmpty()) builder.addQueryParameter(name, values.joinToString(","))
+        }
+        list("cameras", filters.cameras)
+        list("labels", filters.labels)
+        list("recognized_license_plate", filters.plates)
+        list("sub_labels", filters.subLabels)
+        filters.after?.let { builder.addQueryParameter("after", String.format(Locale.US, "%.3f", it)) }
+
+        json.decodeFromString(ListSerializer(FrigateEvent.serializer()), getString(builder.build().toString()))
+            .distinctBy { it.id } // a busca por similaridade pode repetir eventos
+    }
+
+    suspend fun getRecognizedPlates(): List<String> = getStringList("/api/recognized_license_plates")
+    suspend fun getSubLabels(): List<String> = getStringList("/api/sub_labels")
+
+    private suspend fun getStringList(path: String): List<String> = withContext(Dispatchers.IO) {
+        try {
+            json.decodeFromString(ListSerializer(String.serializer()), getString(url(path))).sorted()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun getServerFeatures(): ServerFeatures = withContext(Dispatchers.IO) {
+        val root = json.parseToJsonElement(getString(url("/api/config"))).jsonObject
+        fun enabled(key: String) = ((root[key] as? JsonObject)?.get("enabled") as? JsonPrimitive)?.booleanOrNull == true
+        val genAi = (root["genai"] as? JsonObject)?.let { g ->
+            (g["provider"] as? JsonPrimitive)?.contentOrNull?.isNotBlank() == true ||
+                (g["enabled"] as? JsonPrimitive)?.booleanOrNull == true
+        } == true
+        ServerFeatures(
+            semanticSearch = enabled("semantic_search"),
+            genAi = genAi,
+            licensePlates = enabled("lpr"),
+        )
     }
 
     /** Recursos PTZ da câmera, ou null se ela não suporta PTZ. */
