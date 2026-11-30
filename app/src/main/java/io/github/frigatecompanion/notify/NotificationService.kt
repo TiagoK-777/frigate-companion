@@ -14,7 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.frigatecompanion.container
-import io.github.frigatecompanion.data.NotificationGate
+import io.github.frigatecompanion.data.ObjectUpdate
+import io.github.frigatecompanion.data.ReviewTracker
 import io.github.frigatecompanion.data.NotificationSettings
 import io.github.frigatecompanion.data.ReviewMessage
 import kotlinx.coroutines.CoroutineScope
@@ -66,7 +67,7 @@ class NotificationService : Service() {
     // Uma thread só: conexão, reconexão e estado nunca correm em paralelo.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
-    private val gate = NotificationGate()
+    private val tracker = ReviewTracker()
 
     // Derivado do cliente compartilhado (mesmo JWT, certificado e pool de conexões): só muda o
     // ping, que detecta conexões mortas, e tira o tempo limite de leitura (o socket fica ocioso).
@@ -190,13 +191,18 @@ class NotificationService : Service() {
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
-            // O /ws também manda estatísticas e estados das câmeras: descarta tudo que não é revisão
-            // antes de interpretar o JSON inteiro.
-            if (!text.contains("\"reviews\"")) return
-            val review = ReviewMessage.fromWebSocket(text) ?: return
-            if (gate.shouldNotify(review, settings, System.currentTimeMillis())) {
-                scope.launch { notify(review) }
+            // O /ws também manda estatísticas e estados das câmeras: descarta pelo texto o que não é
+            // revisão nem objeto rastreado antes de interpretar o JSON inteiro.
+            val now = System.currentTimeMillis()
+            val toNotify = when {
+                text.contains("\"reviews\"") ->
+                    listOfNotNull(ReviewMessage.fromWebSocket(text)?.let { tracker.onReview(it, settings, now) })
+                // Objetos entrando em zonas: a revisão nem sempre é atualizada quando isso acontece.
+                text.contains("\"events\"") && text.contains("entered_zones") ->
+                    ObjectUpdate.fromWebSocket(text)?.let { tracker.onObject(it, settings, now) }.orEmpty()
+                else -> emptyList()
             }
+            toNotify.forEach { review -> scope.launch { notify(review) } }
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {

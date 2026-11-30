@@ -84,7 +84,7 @@ Endpoints do Frigate usados:
 | Ao vivo | `rtsp://{host}:8554/{stream}` ou WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
-| Notificações | WebSocket `/ws` (tópico `reviews`) + miniatura da revisão `/clips/review/...` |
+| Notificações | WebSocket `/ws` (tópicos `reviews` e `events`, para as zonas) + miniatura da revisão `/clips/review/...` |
 | Login | `POST /api/login` → cookie `frigate_token` |
 
 ## Próximos passos

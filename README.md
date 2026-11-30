@@ -86,7 +86,7 @@ Frigate endpoints used:
 | Live | `rtsp://{host}:8554/{stream}` or WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Search | `GET /api/events/search` (text or `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
-| Notifications | WebSocket `/ws` (topic `reviews`) + review thumbnail `/clips/review/...` |
+| Notifications | WebSocket `/ws` (topics `reviews` and `events`, for zones) + review thumbnail `/clips/review/...` |
 | Login | `POST /api/login` → `frigate_token` cookie |
 
 ## Roadmap

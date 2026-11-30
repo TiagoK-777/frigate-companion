@@ -183,6 +183,51 @@ class NotificationsTest {
         assertFalse(gate.shouldNotify(review(id = "b", type = "update"), s, monday(10, 20), utc))
     }
 
+    // ---------- Zonas vindas dos objetos (tópico events) ----------
+
+    private fun objectMessage(id: String, camera: String, entered: List<String>): String {
+        val inner = """{"type":"update","before":{},"after":{"id":"$id","camera":"$camera","label":"person",""" +
+            """"current_zones":${entered.joinToString(",", "[", "]") { "\"$it\"" }},""" +
+            """"entered_zones":${entered.joinToString(",", "[", "]") { "\"$it\"" }}}}"""
+        return """{"topic":"events","payload":${kotlinx.serialization.json.JsonPrimitive(inner)}}"""
+    }
+
+    /** Sequência real (Frigate 0.18): revisão já nasce alerta sem zona; a zona só chega pelo objeto. */
+    @Test
+    fun zonaQueChegaPeloObjetoLiberaAviso() {
+        val tracker = ReviewTracker()
+        val s = on.copy(zones = setOf(NotificationSettings.zoneKey("casa", "alarme")))
+        val r = review(id = "rev", camera = "casa")
+
+        assertNull(tracker.onReview(r, s, monday(10), utc))
+        val obj = ObjectUpdate.fromWebSocket(objectMessage("ev1", "casa", listOf("alarme")))!!
+        assertEquals(listOf("alarme"), obj.enteredZones)
+        val avisos = tracker.onObject(obj, s, monday(10), utc)
+        assertEquals(1, avisos.size)
+        assertEquals(listOf("alarme"), avisos[0].zones)
+        // Mais atualizações do mesmo objeto não repetem o aviso.
+        assertTrue(tracker.onObject(obj, s, monday(10), utc).isEmpty())
+        assertNull(tracker.onReview(r.copy(type = "end", zones = listOf("alarme")), s, monday(10, 1), utc))
+    }
+
+    @Test
+    fun objetoAntesDaRevisaoTambemConta() {
+        val tracker = ReviewTracker()
+        val s = on.copy(zones = setOf(NotificationSettings.zoneKey("casa", "alarme")))
+        tracker.onObject(ObjectUpdate("ev1", "casa", "person", listOf("alarme")), s, monday(10), utc)
+        assertNotNull(tracker.onReview(review(id = "rev", camera = "casa"), s, monday(10), utc))
+    }
+
+    @Test
+    fun zonaDeOutraRevisaoNaoLibera() {
+        val tracker = ReviewTracker()
+        val s = on.copy(zones = setOf(NotificationSettings.zoneKey("casa", "alarme")))
+        assertNull(tracker.onReview(review(id = "rev", camera = "casa"), s, monday(10), utc))
+        // Objeto que não pertence à revisão (ev2) entrando na zona.
+        assertTrue(tracker.onObject(ObjectUpdate("ev2", "casa", "person", listOf("alarme")), s, monday(10), utc).isEmpty())
+        assertTrue(tracker.onObject(ObjectUpdate("ev1", "casa", "person", listOf("calcada")), s, monday(10), utc).isEmpty())
+    }
+
     // ---------- Mensagens do WebSocket ----------
 
     @Test

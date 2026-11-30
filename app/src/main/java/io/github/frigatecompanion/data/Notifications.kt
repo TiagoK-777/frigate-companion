@@ -232,3 +232,102 @@ class NotificationGate(private val maxRemembered: Int = 300) {
         if (handled.size > maxRemembered) handled.remove(handled.first())
     }
 }
+
+/**
+ * Atualização de um objeto rastreado, do tópico `events` (`{"type", "before", "after"}`).
+ * Serve para saber em que zonas o objeto entrou: o Frigate nem sempre manda um `update`
+ * da revisão quando isso acontece (se ela já começou como alerta, a zona só aparece no `end`).
+ */
+data class ObjectUpdate(
+    val id: String,
+    val camera: String,
+    val label: String?,
+    val enteredZones: List<String>,
+) {
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        fun fromWebSocket(text: String): ObjectUpdate? {
+            val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+            if ((root["topic"] as? JsonPrimitive)?.contentOrNull != "events") return null
+            val payload = when (val p = root["payload"]) {
+                is JsonObject -> p
+                is JsonPrimitive -> p.contentOrNull
+                    ?.let { runCatching { json.parseToJsonElement(it) }.getOrNull() as? JsonObject }
+                else -> null
+            } ?: return null
+            val after = payload["after"] as? JsonObject ?: return null
+            fun text(key: String) = (after[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+            return ObjectUpdate(
+                id = text("id") ?: return null,
+                camera = text("camera") ?: return null,
+                label = text("label"),
+                enteredZones = (after["entered_zones"] as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    ?: emptyList(),
+            )
+        }
+    }
+}
+
+/**
+ * Acompanha as revisões em andamento e junta a elas as zonas que os objetos delas visitaram
+ * (tópico `events`). Cada mensagem pode liberar uma notificação que antes não passava no
+ * filtro de zonas. A decisão final continua no [NotificationGate].
+ */
+class ReviewTracker(private val gate: NotificationGate = NotificationGate()) {
+    private val active = LinkedHashMap<String, ReviewMessage>()
+    private val zonesByObject = LinkedHashMap<String, MutableSet<String>>()
+
+    /** Revisão nova, atualizada ou terminada. Devolve a revisão (com as zonas somadas) se for para avisar. */
+    @Synchronized
+    fun onReview(
+        review: ReviewMessage,
+        settings: NotificationSettings,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): ReviewMessage? {
+        if (review.type == "end") {
+            active.remove(review.id)
+            review.detections.forEach { zonesByObject.remove(it) }
+            return null
+        }
+        active.remove(review.id)
+        active[review.id] = review
+        while (active.size > MAX_ACTIVE) active.remove(active.keys.first())
+        return evaluate(review, settings, nowMillis, zone)
+    }
+
+    /** Objeto rastreado mudou. Devolve as revisões dele que passaram a valer um aviso. */
+    @Synchronized
+    fun onObject(
+        update: ObjectUpdate,
+        settings: NotificationSettings,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<ReviewMessage> {
+        if (update.enteredZones.isEmpty()) return emptyList()
+        val known = zonesByObject.getOrPut(update.id) { mutableSetOf() }
+        if (!known.addAll(update.enteredZones)) return emptyList() // nenhuma zona nova
+        while (zonesByObject.size > MAX_OBJECTS) zonesByObject.remove(zonesByObject.keys.first())
+        return active.values
+            .filter { it.camera == update.camera && update.id in it.detections }
+            .mapNotNull { evaluate(it.copy(type = "update"), settings, nowMillis, zone) }
+    }
+
+    private fun evaluate(
+        review: ReviewMessage,
+        settings: NotificationSettings,
+        nowMillis: Long,
+        zone: ZoneId,
+    ): ReviewMessage? {
+        val extra = review.detections.flatMap { zonesByObject[it].orEmpty() }
+        val merged = if (extra.all { it in review.zones }) review else review.copy(zones = (review.zones + extra).distinct())
+        return merged.takeIf { gate.shouldNotify(it, settings, nowMillis, zone) }
+    }
+
+    private companion object {
+        const val MAX_ACTIVE = 100
+        const val MAX_OBJECTS = 500
+    }
+}
