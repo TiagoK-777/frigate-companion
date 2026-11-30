@@ -1,20 +1,59 @@
 package io.github.frigatecompanion
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableStateOf
+import io.github.frigatecompanion.notify.NotificationController
 import io.github.frigatecompanion.ui.AppNavigation
+import io.github.frigatecompanion.ui.OpenRequest
 import io.github.frigatecompanion.ui.theme.CompanionTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    /** Tela pedida por uma notificação; a navegação consome e zera. */
+    private val openRequest = mutableStateOf<OpenRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openRequest.value = intent.toOpenRequest()
         setContent {
             CompanionTheme {
-                AppNavigation()
+                AppNavigation(
+                    openRequest = openRequest.value,
+                    onOpenRequestHandled = { openRequest.value = null },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.toOpenRequest()?.let { openRequest.value = it }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Com o app aberto o Android sempre deixa iniciar o serviço: religa se ele tiver sido parado.
+        container.scope.launch { NotificationController.sync(this@MainActivity) }
+    }
+
+    private fun Intent.toOpenRequest(): OpenRequest? = when (getStringExtra(EXTRA_OPEN)) {
+        OPEN_EVENT -> getStringExtra(EXTRA_EVENT_ID)?.let { OpenRequest.Event(it) } ?: OpenRequest.Events
+        OPEN_EVENTS -> OpenRequest.Events
+        OPEN_NOTIFICATION_SETTINGS -> OpenRequest.NotificationSettings
+        else -> null
+    }
+
+    companion object {
+        const val EXTRA_OPEN = "open"
+        const val EXTRA_EVENT_ID = "event_id"
+        const val OPEN_EVENT = "event"
+        const val OPEN_EVENTS = "events"
+        const val OPEN_NOTIFICATION_SETTINGS = "notification_settings"
     }
 }

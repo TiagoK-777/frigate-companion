@@ -6,10 +6,13 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.FrigateApi
+import io.github.frigatecompanion.data.NotificationSettingsRepository
 import io.github.frigatecompanion.data.SettingsRepository
+import io.github.frigatecompanion.notify.MonitorStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Injeção de dependências manual: sem frameworks, inicialização mais rápida. */
 class AppContainer(context: Context) {
@@ -17,6 +20,10 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context, scope)
     val api = FrigateApi { settings.current }
     val cameras = CameraStore(api)
+    val notificationSettings = NotificationSettingsRepository(context)
+
+    /** Estado da conexão do serviço de notificações (atualizado pelo próprio serviço). */
+    val notificationStatus = MutableStateFlow(MonitorStatus.STOPPED)
 }
 
 class CompanionApp : Application(), ImageLoaderFactory {

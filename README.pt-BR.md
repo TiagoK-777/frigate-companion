@@ -25,6 +25,12 @@ pensada para o celular.
 - **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
   de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
   Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.
+- **Notificações**: alertas e detecções em tempo real, com imagem, mesmo com o app
+  fechado. O app mantém aberto o WebSocket do próprio Frigate (`/ws`) num serviço em
+  primeiro plano, então não é preciso ativar nada no Frigate (nem MQTT, nem Web Push,
+  nem Firebase). Filtros por câmera, objeto e zona, agenda semanal hora a hora,
+  intervalo mínimo por câmera e "pausar por um tempo". Dica: libere o app da otimização
+  de bateria para o Android não derrubar a conexão com a tela desligada.
 - **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
   senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
@@ -77,11 +83,13 @@ Endpoints do Frigate usados:
 | Ao vivo | `rtsp://{host}:8554/{stream}` ou WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
+| Notificações | WebSocket `/ws` (tópico `reviews`) + miniatura da revisão `/clips/review/...` |
 | Login | `POST /api/login` → cookie `frigate_token` |
 
 ## Próximos passos
 
-- [ ] Notificações push de eventos (MQTT ou o web push do Frigate)
+- [x] Notificações de eventos (WebSocket do Frigate, sem push de terceiros)
+- [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
 - [ ] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Download de clipes

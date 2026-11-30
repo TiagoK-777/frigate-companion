@@ -1,0 +1,191 @@
+package io.github.frigatecompanion.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+class NotificationsTest {
+
+    private val utc = ZoneOffset.UTC
+
+    /** Segunda-feira, 30/11/2026, às [hour]:[minute] (UTC). */
+    private fun monday(hour: Int, minute: Int = 0): Long =
+        LocalDateTime.of(2026, 11, 30, hour, minute).toInstant(utc).toEpochMilli()
+
+    private fun review(
+        type: String = "new",
+        id: String = "r1",
+        camera: String = "garagem",
+        severity: String = ReviewMessage.ALERT,
+        objects: List<String> = listOf("person"),
+        zones: List<String> = emptyList(),
+    ) = ReviewMessage(type, id, camera, severity, 0.0, objects, emptyList(), zones, listOf("ev1"), null)
+
+    private val on = NotificationSettings(enabled = true)
+
+    // ---------- Agenda ----------
+
+    @Test
+    fun agendaPadraoESempre() {
+        val s = NotificationSchedule()
+        assertTrue(s.isAlways)
+        DayOfWeek.entries.forEach { d -> (0 until 24).forEach { h -> assertTrue(s.isActive(d, h)) } }
+    }
+
+    @Test
+    fun agendaAtravessandoMeiaNoite() {
+        val s = NotificationSchedule.everyDay(22, 6)
+        assertTrue(s.isActive(DayOfWeek.MONDAY, 22))
+        assertTrue(s.isActive(DayOfWeek.MONDAY, 23))
+        assertTrue(s.isActive(DayOfWeek.TUESDAY, 0))
+        assertTrue(s.isActive(DayOfWeek.TUESDAY, 5))
+        assertFalse(s.isActive(DayOfWeek.TUESDAY, 6))
+        assertFalse(s.isActive(DayOfWeek.TUESDAY, 12))
+        assertEquals(8 * 7, s.activeHours)
+    }
+
+    @Test
+    fun agendaDiasUteis() {
+        val s = NotificationSchedule.weekdays(8, 18)
+        assertTrue(s.isActive(DayOfWeek.FRIDAY, 8))
+        assertTrue(s.isActive(DayOfWeek.FRIDAY, 17))
+        assertFalse(s.isActive(DayOfWeek.FRIDAY, 18))
+        assertFalse(s.isActive(DayOfWeek.SATURDAY, 10))
+    }
+
+    @Test
+    fun agendaMarcarEDesmarcar() {
+        val s = NotificationSchedule.NEVER.with(DayOfWeek.SUNDAY, 3, true)
+        assertTrue(s.isActive(DayOfWeek.SUNDAY, 3))
+        assertEquals(1, s.activeHours)
+        assertTrue(s.with(DayOfWeek.SUNDAY, 3, false).isNever)
+        // Sem mudança devolve a mesma instância (evita recomposição à toa durante o arrasto).
+        assertTrue(s.with(DayOfWeek.SUNDAY, 3, true) === s)
+    }
+
+    @Test
+    fun agendaGuardaELe() {
+        val s = NotificationSchedule.weekdays(8, 18).with(DayOfWeek.SUNDAY, 23, true)
+        assertEquals(s, NotificationSchedule.decode(s.encode()))
+        assertEquals(NotificationSchedule.ALWAYS, NotificationSchedule.decode(null))
+        assertEquals(NotificationSchedule.ALWAYS, NotificationSchedule.decode("lixo"))
+    }
+
+    // ---------- Filtros ----------
+
+    @Test
+    fun desligadoOuPausadoNaoAvisa() {
+        assertFalse(NotificationSettings().accepts(review(), monday(10), utc))
+        assertFalse(on.copy(pausedUntil = monday(11)).accepts(review(), monday(10), utc))
+        assertTrue(on.copy(pausedUntil = monday(9)).accepts(review(), monday(10), utc))
+    }
+
+    @Test
+    fun filtraPorSeveridade() {
+        assertTrue(on.accepts(review(), monday(10), utc))
+        assertFalse(on.accepts(review(severity = ReviewMessage.DETECTION), monday(10), utc))
+        assertTrue(on.copy(detections = true).accepts(review(severity = ReviewMessage.DETECTION), monday(10), utc))
+        assertFalse(on.copy(alerts = false).accepts(review(), monday(10), utc))
+    }
+
+    @Test
+    fun filtraPorCameraObjetoEZona() {
+        assertFalse(on.copy(cameras = setOf("quintal")).accepts(review(), monday(10), utc))
+        assertTrue(on.copy(cameras = setOf("garagem")).accepts(review(), monday(10), utc))
+
+        assertFalse(on.copy(labels = setOf("car")).accepts(review(), monday(10), utc))
+        assertTrue(on.copy(labels = setOf("car")).accepts(review(objects = listOf("person", "car")), monday(10), utc))
+        // "-verified" (objeto reconhecido) conta como o próprio objeto.
+        assertTrue(on.copy(labels = setOf("person")).accepts(review(objects = listOf("person-verified")), monday(10), utc))
+
+        assertFalse(on.copy(zones = setOf("portao")).accepts(review(), monday(10), utc))
+        assertTrue(on.copy(zones = setOf("portao")).accepts(review(zones = listOf("portao")), monday(10), utc))
+    }
+
+    @Test
+    fun respeitaAgenda() {
+        val noite = on.copy(schedule = NotificationSchedule.everyDay(22, 6))
+        assertFalse(noite.accepts(review(), monday(10), utc))
+        assertTrue(noite.accepts(review(), monday(23, 30), utc))
+        assertTrue(noite.accepts(review(), monday(2), utc))
+    }
+
+    // ---------- Repetição e intervalo ----------
+
+    @Test
+    fun cadaRevisaoAvisaUmaVez() {
+        val gate = NotificationGate()
+        assertTrue(gate.shouldNotify(review(), on, monday(10), utc))
+        assertFalse(gate.shouldNotify(review(type = "update"), on, monday(10, 1), utc))
+        assertFalse(gate.shouldNotify(review(type = "end", id = "r2"), on, monday(10, 2), utc))
+    }
+
+    @Test
+    fun atualizacaoQuePassaNoFiltroAvisa() {
+        val gate = NotificationGate()
+        val carros = on.copy(labels = setOf("car"))
+        assertFalse(gate.shouldNotify(review(), carros, monday(10), utc))
+        // O carro apareceu depois: agora avisa.
+        assertTrue(gate.shouldNotify(review(type = "update", objects = listOf("person", "car")), carros, monday(10), utc))
+    }
+
+    @Test
+    fun intervaloPorCamera() {
+        val gate = NotificationGate()
+        val s = on.copy(cooldownMinutes = 5)
+        assertTrue(gate.shouldNotify(review(id = "a"), s, monday(10), utc))
+        assertFalse(gate.shouldNotify(review(id = "b"), s, monday(10, 2), utc))
+        assertTrue(gate.shouldNotify(review(id = "c", camera = "quintal"), s, monday(10, 2), utc))
+        assertTrue(gate.shouldNotify(review(id = "d"), s, monday(10, 6), utc))
+        // A revisão silenciada pelo intervalo não avisa depois.
+        assertFalse(gate.shouldNotify(review(id = "b", type = "update"), s, monday(10, 20), utc))
+    }
+
+    // ---------- Mensagens do WebSocket ----------
+
+    @Test
+    fun leMensagemDoWebSocket() {
+        val inner = """
+            {"type":"new","before":{},"after":{"id":"1700000000.0-abc","camera":"garagem",
+            "start_time":1700000000.5,"end_time":null,"severity":"alert",
+            "thumb_path":"/media/frigate/clips/review/thumb-garagem-1700000000.0-abc.webp",
+            "data":{"detections":["1700000000.0-ev"],"objects":["person","car-verified"],
+            "sub_labels":["Joao"],"zones":["portao"],"audio":[]}}}
+        """.trimIndent()
+        val text = """{"topic":"reviews","payload":${kotlinx.serialization.json.JsonPrimitive(inner)}}"""
+        val r = ReviewMessage.fromWebSocket(text)
+        assertNotNull(r)
+        r!!
+        assertEquals("new", r.type)
+        assertEquals("garagem", r.camera)
+        assertEquals(ReviewMessage.ALERT, r.severity)
+        assertEquals(listOf("person", "car"), r.labels)
+        assertEquals(listOf("Joao"), r.subLabels)
+        assertEquals(listOf("portao"), r.zones)
+        assertEquals(listOf("1700000000.0-ev"), r.detections)
+        assertEquals(1700000000.5, r.startTime, 0.0001)
+    }
+
+    @Test
+    fun aceitaPayloadComoObjetoESubLabelComScore() {
+        val text = """{"topic":"reviews","payload":{"type":"update","after":{"id":"x","camera":"c",
+            "severity":"detection","data":{"objects":["dog"],"sub_labels":[["Rex",0.9]]}}}}"""
+        val r = ReviewMessage.fromWebSocket(text)!!
+        assertEquals("update", r.type)
+        assertEquals(listOf("Rex"), r.subLabels)
+        assertEquals(emptyList<String>(), r.zones)
+    }
+
+    @Test
+    fun ignoraOutrosTopicos() {
+        assertNull(ReviewMessage.fromWebSocket("""{"topic":"stats","payload":"{}"}"""))
+        assertNull(ReviewMessage.fromWebSocket("não é json"))
+        assertNull(ReviewMessage.fromWebSocket("""{"topic":"reviews","payload":"{\"type\":\"new\"}"}"""))
+    }
+}

@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -25,9 +26,11 @@ import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 /** Aba Ajustes: menu com uma entrada para cada grupo de configurações. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onOpenConnection: () -> Unit) {
+fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
+    val notifications by context.container.notificationSettings.settings.collectAsStateWithLifecycle(null)
+    val status by context.container.notificationStatus.collectAsStateWithLifecycle()
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
@@ -47,6 +50,19 @@ fun SettingsScreen(onOpenConnection: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = onOpenConnection),
+                )
+            }
+            item(key = "notifications") {
+                ListItem(
+                    headlineContent = { Text("Notificações") },
+                    supportingContent = {
+                        Text(if (notifications?.enabled == true) status.text else "Desligadas")
+                    },
+                    leadingContent = { Icon(Icons.Filled.NotificationsActive, contentDescription = null) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenNotifications),
                 )
             }
             item(key = "about") {

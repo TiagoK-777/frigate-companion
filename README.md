@@ -27,6 +27,12 @@ live cameras, events and continuous recording playback, built for the phone.
   event, with filters for time range, cameras, objects, license plates (LPR) and
   recognized names. Requires `semantic_search` enabled in Frigate. Without text,
   it searches by filters only.
+- **Notifications**: alerts and detections in real time, with a snapshot, even with the
+  app closed. The app keeps Frigate's own WebSocket (`/ws`) open in a foreground
+  service, so nothing has to be enabled in Frigate (no MQTT, Web Push or Firebase).
+  Filters by camera, object and zone, a weekly hour-by-hour schedule, a per-camera
+  cooldown and "pause for a while". Tip: let the app ignore battery optimization so
+  Android doesn't drop the connection while the screen is off.
 - **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
   password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
@@ -79,11 +85,13 @@ Frigate endpoints used:
 | Live | `rtsp://{host}:8554/{stream}` or WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Search | `GET /api/events/search` (text or `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
+| Notifications | WebSocket `/ws` (topic `reviews`) + review thumbnail `/clips/review/...` |
 | Login | `POST /api/login` → `frigate_token` cookie |
 
 ## Roadmap
 
-- [ ] Push notifications for events (MQTT or Frigate's web push)
+- [x] Event notifications (Frigate WebSocket, no third-party push)
+- [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
 - [ ] Live grid with several cameras at once (using the substream)
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Clip download

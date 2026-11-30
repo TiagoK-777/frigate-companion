@@ -49,6 +49,8 @@ import io.github.frigatecompanion.ui.live.MultiLiveScreen
 import io.github.frigatecompanion.ui.player.EventPlayerScreen
 import io.github.frigatecompanion.ui.player.PlaybackScreen
 import io.github.frigatecompanion.ui.setup.ConnectionScreen
+import io.github.frigatecompanion.ui.setup.NotificationSettingsScreen
+import io.github.frigatecompanion.ui.setup.ScheduleScreen
 import io.github.frigatecompanion.ui.setup.SettingsScreen
 import io.github.frigatecompanion.ui.search.SearchScreen
 import androidx.navigation.NavType
@@ -61,6 +63,8 @@ private object Routes {
     const val SEARCH = "search?similar={similar}"
     const val SETTINGS = "settings"
     const val SETTINGS_CONNECTION = "settings/connection"
+    const val SETTINGS_NOTIFICATIONS = "settings/notifications"
+    const val SETTINGS_SCHEDULE = "settings/notifications/schedule"
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
     const val EVENT = "event/{id}"
@@ -71,6 +75,13 @@ private object Routes {
     fun event(id: String) = "event/$id"
     fun grid(from: String) = "grid?from=$from"
     fun search(similarTo: String? = null) = if (similarTo == null) "search" else "search?similar=$similarTo"
+}
+
+/** Tela que uma notificação pediu para abrir. */
+sealed interface OpenRequest {
+    data class Event(val id: String) : OpenRequest
+    data object Events : OpenRequest
+    data object NotificationSettings : OpenRequest
 }
 
 /** [route] = padrão registrado no NavHost; [target] = para onde a aba navega. */
@@ -84,7 +95,7 @@ private val tabs = listOf(
 )
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> Unit = {}) {
     val container = LocalContext.current.container
     val settings by container.settings.state.collectAsStateWithLifecycle()
 
@@ -101,6 +112,25 @@ fun AppNavigation() {
     val bottomBar = remember { BottomBarScrollState() }
     // Ao trocar de tela a barra sempre reaparece.
     LaunchedEffect(currentRoute) { bottomBar.visible = true }
+
+    // Toque numa notificação: abre a tela pedida por cima da atual (sem conexão, fica na configuração).
+    LaunchedEffect(openRequest) {
+        val request = openRequest ?: return@LaunchedEffect
+        if (startDestination != Routes.SETUP) {
+            when (request) {
+                is OpenRequest.Event -> navController.navigate(Routes.event(request.id))
+                OpenRequest.Events -> navController.navigate(Routes.EVENTS) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                OpenRequest.NotificationSettings -> navController.navigate(Routes.SETTINGS_NOTIFICATIONS) {
+                    launchSingleTop = true
+                }
+            }
+        }
+        onOpenRequestHandled()
+    }
 
     Scaffold(
         // Cada tela cuida dos próprios insets; aqui só reservamos espaço para a barra inferior.
@@ -168,7 +198,19 @@ fun AppNavigation() {
                 )
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(onOpenConnection = { navController.navigate(Routes.SETTINGS_CONNECTION) })
+                SettingsScreen(
+                    onOpenConnection = { navController.navigate(Routes.SETTINGS_CONNECTION) },
+                    onOpenNotifications = { navController.navigate(Routes.SETTINGS_NOTIFICATIONS) },
+                )
+            }
+            composable(Routes.SETTINGS_NOTIFICATIONS) {
+                NotificationSettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSchedule = { navController.navigate(Routes.SETTINGS_SCHEDULE) },
+                )
+            }
+            composable(Routes.SETTINGS_SCHEDULE) {
+                ScheduleScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS_CONNECTION) {
                 ConnectionScreen(

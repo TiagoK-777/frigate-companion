@@ -1,0 +1,213 @@
+package io.github.frigatecompanion.data
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * Agenda semanal das notificações, hora a hora: [hours] tem 7 máscaras de 24 bits
+ * (índice 0 = segunda, como `DayOfWeek.value - 1`); o bit `h` ligado = avisa das h:00 às h:59.
+ */
+data class NotificationSchedule(val hours: List<Int> = List(7) { ALL_DAY }) {
+    init {
+        require(hours.size == 7)
+    }
+
+    fun isActive(day: DayOfWeek, hour: Int): Boolean = hours[day.value - 1] and (1 shl hour) != 0
+
+    fun with(day: DayOfWeek, hour: Int, active: Boolean): NotificationSchedule {
+        val i = day.value - 1
+        val bit = 1 shl hour
+        val mask = if (active) hours[i] or bit else hours[i] and bit.inv()
+        return if (mask == hours[i]) this else NotificationSchedule(hours.toMutableList().also { it[i] = mask })
+    }
+
+    val isAlways: Boolean get() = hours.all { it == ALL_DAY }
+    val isNever: Boolean get() = hours.all { it == 0 }
+    val activeHours: Int get() = hours.sumOf { Integer.bitCount(it) }
+
+    /** Texto para guardar no DataStore: "16777215,16777215,...". */
+    fun encode(): String = hours.joinToString(",")
+
+    companion object {
+        const val ALL_DAY = (1 shl 24) - 1
+
+        val ALWAYS = NotificationSchedule()
+        val NEVER = NotificationSchedule(List(7) { 0 })
+
+        /** Mesmo intervalo de horas em todos os dias; [from] > [to] atravessa a meia-noite. */
+        fun everyDay(from: Int, to: Int): NotificationSchedule {
+            var mask = 0
+            var h = from
+            while (h != to) {
+                mask = mask or (1 shl h)
+                h = (h + 1) % 24
+            }
+            return NotificationSchedule(List(7) { mask })
+        }
+
+        /** Segunda a sexta das [from] às [to]; fim de semana inteiro de fora. */
+        fun weekdays(from: Int, to: Int): NotificationSchedule {
+            val day = everyDay(from, to).hours[0]
+            return NotificationSchedule(List(7) { if (it < 5) day else 0 })
+        }
+
+        fun decode(text: String?): NotificationSchedule {
+            val parts = text?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+            if (parts == null || parts.size != 7) return ALWAYS
+            return NotificationSchedule(parts.map { it and ALL_DAY })
+        }
+    }
+}
+
+/** Ajustes das notificações. Conjuntos vazios = sem filtro. */
+data class NotificationSettings(
+    val enabled: Boolean = false,
+    val alerts: Boolean = true,
+    val detections: Boolean = false,
+    val cameras: Set<String> = emptySet(),
+    val labels: Set<String> = emptySet(),
+    val zones: Set<String> = emptySet(),
+    val schedule: NotificationSchedule = NotificationSchedule(),
+    /** Tempo mínimo entre duas notificações da mesma câmera. */
+    val cooldownMinutes: Int = 0,
+    val showImage: Boolean = true,
+    /** Pausadas até este instante (milissegundos Unix); 0 = não pausadas. */
+    val pausedUntil: Long = 0,
+) {
+    fun isPaused(nowMillis: Long): Boolean = pausedUntil > nowMillis
+
+    /** Se a revisão passa pelos filtros (sem contar repetição e intervalo entre avisos). */
+    fun accepts(review: ReviewMessage, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        if (!enabled || isPaused(nowMillis)) return false
+        val severityOk = when (review.severity) {
+            ReviewMessage.ALERT -> alerts
+            ReviewMessage.DETECTION -> detections
+            else -> false
+        }
+        if (!severityOk) return false
+        if (cameras.isNotEmpty() && review.camera !in cameras) return false
+        if (labels.isNotEmpty() && review.labels.none { it in labels }) return false
+        if (zones.isNotEmpty() && review.zones.none { it in zones }) return false
+        val now = Instant.ofEpochMilli(nowMillis).atZone(zone)
+        return schedule.isActive(now.dayOfWeek, now.hour)
+    }
+}
+
+/**
+ * Item de revisão publicado pelo Frigate no tópico `reviews` (WebSocket `/ws` ou MQTT).
+ * O Frigate manda `{"type": "new|update|end", "before": {...}, "after": {...}}`; aqui fica o `after`.
+ */
+data class ReviewMessage(
+    val type: String,
+    val id: String,
+    val camera: String,
+    val severity: String,
+    val startTime: Double,
+    val objects: List<String>,
+    val subLabels: List<String>,
+    val zones: List<String>,
+    /** IDs dos objetos rastreados (eventos) que fazem parte da revisão. */
+    val detections: List<String>,
+    val thumbPath: String?,
+) {
+    /** Objetos sem o sufixo "-verified" que o Frigate põe quando reconhece (ex.: "person-verified"). */
+    val labels: List<String> get() = objects.map { it.removeSuffix("-verified") }.distinct()
+
+    companion object {
+        const val ALERT = "alert"
+        const val DETECTION = "detection"
+
+        private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        /**
+         * Lê uma mensagem do WebSocket do Frigate (`{"topic": ..., "payload": ...}`).
+         * Devolve null se não for do tópico `reviews` ou se vier num formato desconhecido.
+         */
+        fun fromWebSocket(text: String): ReviewMessage? {
+            val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+            if (root.string("topic") != "reviews") return null
+            return when (val payload = root["payload"]) {
+                is JsonObject -> parse(payload)
+                is JsonPrimitive -> payload.contentOrNull?.let(::parse)
+                else -> null
+            }
+        }
+
+        fun parse(payload: String): ReviewMessage? =
+            (runCatching { json.parseToJsonElement(payload) }.getOrNull() as? JsonObject)?.let(::parse)
+
+        private fun parse(root: JsonObject): ReviewMessage? {
+            val after = root["after"] as? JsonObject ?: return null
+            val data = after["data"] as? JsonObject
+            return ReviewMessage(
+                type = root.string("type") ?: "new",
+                id = after.string("id") ?: return null,
+                camera = after.string("camera") ?: return null,
+                severity = after.string("severity") ?: ALERT,
+                startTime = (after["start_time"] as? JsonPrimitive)?.doubleOrNull ?: 0.0,
+                objects = data.strings("objects"),
+                subLabels = data.strings("sub_labels"),
+                zones = data.strings("zones"),
+                detections = data.strings("detections"),
+                thumbPath = after.string("thumb_path"),
+            )
+        }
+
+        private fun JsonObject.string(key: String): String? =
+            (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+        /** Lista de textos; aceita também `[nome, score]` (formato de sub_labels em algumas versões). */
+        private fun JsonObject?.strings(key: String): List<String> =
+            (this?.get(key) as? JsonArray)?.mapNotNull { it.firstText() }?.distinct() ?: emptyList()
+
+        private fun JsonElement.firstText(): String? = when (this) {
+            is JsonPrimitive -> contentOrNull?.takeIf { it.isNotBlank() }
+            is JsonArray -> firstOrNull()?.firstText()
+            else -> null
+        }
+    }
+}
+
+/**
+ * Decide quais revisões viram notificação: cada revisão avisa uma vez só (mesmo que mude
+ * depois) e cada câmera respeita o intervalo mínimo entre avisos.
+ * Só `new` e `update` contam: a revisão pode passar a ser alerta ou ganhar um objeto ou
+ * uma zona no meio do caminho. O `end` chega tarde demais para ser útil.
+ */
+class NotificationGate(private val maxRemembered: Int = 300) {
+    private val handled = LinkedHashSet<String>()
+    private val lastByCamera = HashMap<String, Long>()
+
+    @Synchronized
+    fun shouldNotify(
+        review: ReviewMessage,
+        settings: NotificationSettings,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean {
+        if (review.type != "new" && review.type != "update") return false
+        if (review.id in handled) return false
+        if (!settings.accepts(review, nowMillis, zone)) return false
+
+        // A partir daqui a revisão está decidida: não avisa depois, nem se o intervalo acabar.
+        remember(review.id)
+        val last = lastByCamera[review.camera]
+        val cooldown = settings.cooldownMinutes * 60_000L
+        if (cooldown > 0 && last != null && nowMillis - last < cooldown) return false
+        lastByCamera[review.camera] = nowMillis
+        return true
+    }
+
+    private fun remember(id: String) {
+        handled += id
+        if (handled.size > maxRemembered) handled.remove(handled.first())
+    }
+}

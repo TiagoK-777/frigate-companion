@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone monocromático da barra de status: câmera de segurança com sinal de alerta. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- corpo da câmera -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,6.5C3,5.67 3.67,5 4.5,5H14.5C15.33,5 16,5.67 16,6.5V7.6L20.3,5.4C20.63,5.23 21,5.47 21,5.84V12.16C21,12.53 20.63,12.77 20.3,12.6L16,10.4V11.5C16,12.33 15.33,13 14.5,13H4.5C3.67,13 3,12.33 3,11.5Z" />
+    <!-- suporte -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8,14H10.5V17H14V19H5V17H8Z" />
+    <!-- ponto de alerta -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19,15.5m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+</vector>

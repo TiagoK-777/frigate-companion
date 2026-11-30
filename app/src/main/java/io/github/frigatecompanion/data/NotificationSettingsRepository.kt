@@ -1,0 +1,73 @@
+package io.github.frigatecompanion.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.notificationStore by preferencesDataStore(name = "notifications")
+
+/** Ajustes das notificações, num arquivo separado do da conexão. */
+class NotificationSettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val ENABLED = booleanPreferencesKey("enabled")
+        val ALERTS = booleanPreferencesKey("alerts")
+        val DETECTIONS = booleanPreferencesKey("detections")
+        val CAMERAS = stringSetPreferencesKey("cameras")
+        val LABELS = stringSetPreferencesKey("labels")
+        val ZONES = stringSetPreferencesKey("zones")
+        val SCHEDULE = stringPreferencesKey("schedule")
+        val COOLDOWN = intPreferencesKey("cooldown_minutes")
+        val SHOW_IMAGE = booleanPreferencesKey("show_image")
+        val PAUSED_UNTIL = longPreferencesKey("paused_until")
+    }
+
+    val settings: Flow<NotificationSettings> =
+        context.notificationStore.data.map { it.toSettings() }.distinctUntilChanged()
+
+    suspend fun current(): NotificationSettings = settings.first()
+
+    suspend fun update(transform: (NotificationSettings) -> NotificationSettings) {
+        context.notificationStore.edit { p -> p.write(transform(p.toSettings())) }
+    }
+
+    private fun Preferences.toSettings(): NotificationSettings {
+        val defaults = NotificationSettings()
+        return NotificationSettings(
+            enabled = this[Keys.ENABLED] ?: defaults.enabled,
+            alerts = this[Keys.ALERTS] ?: defaults.alerts,
+            detections = this[Keys.DETECTIONS] ?: defaults.detections,
+            cameras = this[Keys.CAMERAS] ?: emptySet(),
+            labels = this[Keys.LABELS] ?: emptySet(),
+            zones = this[Keys.ZONES] ?: emptySet(),
+            schedule = NotificationSchedule.decode(this[Keys.SCHEDULE]),
+            cooldownMinutes = this[Keys.COOLDOWN] ?: defaults.cooldownMinutes,
+            showImage = this[Keys.SHOW_IMAGE] ?: defaults.showImage,
+            pausedUntil = this[Keys.PAUSED_UNTIL] ?: 0L,
+        )
+    }
+
+    private fun MutablePreferences.write(s: NotificationSettings) {
+        this[Keys.ENABLED] = s.enabled
+        this[Keys.ALERTS] = s.alerts
+        this[Keys.DETECTIONS] = s.detections
+        this[Keys.CAMERAS] = s.cameras
+        this[Keys.LABELS] = s.labels
+        this[Keys.ZONES] = s.zones
+        this[Keys.SCHEDULE] = s.schedule.encode()
+        this[Keys.COOLDOWN] = s.cooldownMinutes
+        this[Keys.SHOW_IMAGE] = s.showImage
+        this[Keys.PAUSED_UNTIL] = s.pausedUntil
+    }
+}

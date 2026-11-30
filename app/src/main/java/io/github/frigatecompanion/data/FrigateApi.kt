@@ -348,6 +348,8 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     fun eventThumbnailUrl(id: String) = url("/api/events/$id/thumbnail.jpg")
     fun eventSnapshotUrl(id: String) = url("/api/events/$id/snapshot.jpg?bbox=1")
+    /** Miniatura da revisão: `thumb_path` vem como caminho local do Frigate (/media/frigate/clips/...). */
+    fun reviewThumbnailUrl(thumbPath: String) = url("/" + thumbPath.substringAfter("/media/frigate/").trimStart('/'))
     fun eventClipUrl(id: String) = url("/api/events/$id/clip.mp4")
 
     /** Gravação contínua em HLS (VOD) entre dois instantes, em segundos Unix. */
@@ -433,6 +435,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
                 order = (ui?.get("order") as? JsonPrimitive)?.intOrNull ?: 0,
                 onvifConfigured = ((o["onvif"] as? JsonObject)?.get("host") as? JsonPrimitive)
                     ?.contentOrNull?.isNotBlank() == true,
+                zones = (o["zones"] as? JsonObject)?.keys?.toList() ?: emptyList(),
             )
         }.sortedWith(compareBy({ it.order }, { it.name }))
     }

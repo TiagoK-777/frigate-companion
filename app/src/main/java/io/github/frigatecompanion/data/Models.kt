@@ -20,6 +20,8 @@ data class Camera(
     val order: Int,
     /** Tem ONVIF configurado no Frigate (pré-requisito para PTZ). */
     val onvifConfigured: Boolean = false,
+    /** Zonas configuradas na câmera (`cameras.*.zones`). */
+    val zones: List<String> = emptyList(),
 ) {
     val displayName: String get() = prettyCameraName(name)
     val aspectRatio: Float get() = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(0.5f, 3f)
