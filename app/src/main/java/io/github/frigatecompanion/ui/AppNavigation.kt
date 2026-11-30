@@ -64,7 +64,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val SETTINGS_CONNECTION = "settings/connection"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
-    const val SETTINGS_SCHEDULE = "settings/notifications/schedule"
+    const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}"
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
     const val EVENT = "event/{id}"
@@ -73,6 +73,7 @@ private object Routes {
     fun live(camera: String) = "live/$camera"
     fun playback(camera: String) = "playback/$camera"
     fun event(id: String) = "event/$id"
+    fun schedule(camera: String?) = if (camera == null) "settings/notifications/schedule" else "settings/notifications/schedule?camera=$camera"
     fun grid(from: String) = "grid?from=$from"
     fun search(similarTo: String? = null) = if (similarTo == null) "search" else "search?similar=$similarTo"
 }
@@ -206,11 +207,17 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
             composable(Routes.SETTINGS_NOTIFICATIONS) {
                 NotificationSettingsScreen(
                     onBack = { navController.popBackStack() },
-                    onOpenSchedule = { navController.navigate(Routes.SETTINGS_SCHEDULE) },
+                    onOpenSchedule = { navController.navigate(Routes.schedule(it)) },
                 )
             }
-            composable(Routes.SETTINGS_SCHEDULE) {
-                ScheduleScreen(onBack = { navController.popBackStack() })
+            composable(
+                Routes.SETTINGS_SCHEDULE,
+                arguments = listOf(navArgument("camera") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                ScheduleScreen(
+                    camera = entry.arguments?.getString("camera"),
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Routes.SETTINGS_CONNECTION) {
                 ConnectionScreen(

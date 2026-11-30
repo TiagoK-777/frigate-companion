@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -103,7 +105,7 @@ private enum class Sheet { CAMERAS, LABELS, ZONES }
 /** Ajustes das notificações: o que avisar, quando e como. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: () -> Unit) {
+fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: String?) -> Unit) {
     val context = LocalContext.current
     val container = context.container
     val scope = rememberCoroutineScope()
@@ -260,7 +262,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: () -> Unit) {
                 NavRow(
                     title = "Zonas",
                     subtitle = if (hasZones) {
-                        summary(s.zones, "Qualquer lugar") { prettyCameraName(it) }
+                        summary(s.zones, "Qualquer lugar", ::zoneLabel)
                     } else {
                         "Nenhuma zona configurada no Frigate"
                     },
@@ -274,10 +276,23 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: () -> Unit) {
             item(key = "h-when") { SectionHeader("Quando") }
             item(key = "schedule") {
                 NavRow(
-                    title = "Horários",
+                    title = "Horário padrão",
                     subtitle = describeSchedule(s.schedule),
                     icon = Icons.Filled.CalendarMonth,
-                    onClick = onOpenSchedule,
+                    onClick = { onOpenSchedule(null) },
+                )
+            }
+            // Câmeras que podem avisar (as do filtro) e as que já têm horário próprio.
+            val scheduleCameras = cameras.map { it.name }
+                .filter { s.cameras.isEmpty() || it in s.cameras || it in s.cameraSchedules }
+                .ifEmpty { s.cameraSchedules.keys.sorted() }
+            items(scheduleCameras, key = { "schedule-$it" }) { camera ->
+                val own = s.cameraSchedules[camera]
+                NavRow(
+                    title = prettyCameraName(camera),
+                    subtitle = own?.let(::describeSchedule) ?: "Segue o horário padrão",
+                    icon = if (own != null) Icons.Filled.EditCalendar else Icons.Filled.Videocam,
+                    onClick = { onOpenSchedule(camera) },
                 )
             }
             item(key = "pause") {
@@ -375,8 +390,9 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: () -> Unit) {
             )
             Sheet.ZONES -> MultiSelectSheet(
                 title = "Zonas",
-                options = (cameras.flatMap { it.zones } + s.zones).distinct().sorted()
-                    .map { SelectOption(it, prettyCameraName(it)) },
+                options = (cameras.flatMap { c -> c.zones.map { NotificationSettings.zoneKey(c.name, it) } } + s.zones)
+                    .distinct()
+                    .map { SelectOption(it, zoneLabel(it)) },
                 selected = s.zones,
                 onDismiss = { sheet = null },
                 onApply = { v -> update { it.copy(zones = v) }; sheet = null },
@@ -545,6 +561,10 @@ private fun summary(values: Set<String>, all: String, name: (String) -> String):
     values.size <= 3 -> values.sorted().joinToString(", ", transform = name)
     else -> "${values.size} selecionados"
 }
+
+/** "jardim/portao" -> "Jardim · Portao". */
+private fun zoneLabel(key: String): String =
+    prettyCameraName(key.substringBefore('/')) + " · " + prettyCameraName(key.substringAfter('/'))
 
 private fun cooldownLabel(minutes: Int) = if (minutes == 0) "Sem intervalo" else "${durationLabel(minutes)} entre avisos"
 

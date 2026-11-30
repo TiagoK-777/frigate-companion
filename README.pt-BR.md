@@ -28,7 +28,8 @@ pensada para o celular.
 - **Notificações**: alertas e detecções em tempo real, com imagem, mesmo com o app
   fechado. O app mantém aberto o WebSocket do próprio Frigate (`/ws`) num serviço em
   primeiro plano, então não é preciso ativar nada no Frigate (nem MQTT, nem Web Push,
-  nem Firebase). Filtros por câmera, objeto e zona, agenda semanal hora a hora,
+  nem Firebase). Filtros por câmera, objeto e zona (câmera com zona marcada só avisa dentro dela),
+  agenda semanal hora a hora (padrão e por câmera),
   intervalo mínimo por câmera e "pausar por um tempo". Dica: libere o app da otimização
   de bateria para o Android não derrubar a conexão com a tela desligada.
 - **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.

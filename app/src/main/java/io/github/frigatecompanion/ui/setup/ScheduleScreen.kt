@@ -27,6 +27,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.alpha
+import io.github.frigatecompanion.data.prettyCameraName
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,22 +67,44 @@ import java.time.DayOfWeek
 /**
  * Agenda semanal das notificações: grade de 7 dias x 24 horas. Tocar ou arrastar marca as horas;
  * se o primeiro quadrado tocado já estava marcado, o gesto desmarca. Tocar no dia alterna o dia todo.
+ * [camera] null = horário padrão; com câmera, ela pode seguir o padrão ou ter um horário próprio.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScheduleScreen(onBack: () -> Unit) {
+fun ScheduleScreen(camera: String?, onBack: () -> Unit) {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf<NotificationSchedule?>(null) }
+    var defaultSchedule by remember { mutableStateOf(NotificationSchedule.ALWAYS) }
+    // Só para câmera: true = horário próprio; false = segue o padrão.
+    var own by remember { mutableStateOf(camera == null) }
 
     LaunchedEffect(Unit) {
-        if (draft == null) draft = container.notificationSettings.settings.first().schedule
+        if (draft != null) return@LaunchedEffect
+        val settings = container.notificationSettings.settings.first()
+        defaultSchedule = settings.schedule
+        val cameraSchedule = camera?.let { settings.cameraSchedules[it] }
+        own = camera == null || cameraSchedule != null
+        draft = cameraSchedule ?: settings.schedule
+    }
+
+    fun save(schedule: NotificationSchedule) {
+        scope.launch {
+            container.notificationSettings.update {
+                when {
+                    camera == null -> it.copy(schedule = schedule)
+                    own -> it.copy(cameraSchedules = it.cameraSchedules + (camera to schedule))
+                    else -> it.copy(cameraSchedules = it.cameraSchedules - camera)
+                }
+            }
+            onBack()
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Horários") },
+                title = { Text(if (camera == null) "Horário padrão" else prettyCameraName(camera)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.Close, contentDescription = "Descartar")
@@ -87,13 +113,7 @@ fun ScheduleScreen(onBack: () -> Unit) {
                 actions = {
                     TextButton(
                         enabled = draft != null,
-                        onClick = {
-                            val schedule = draft ?: return@TextButton
-                            scope.launch {
-                                container.notificationSettings.update { it.copy(schedule = schedule) }
-                                onBack()
-                            }
-                        },
+                        onClick = { draft?.let(::save) },
                     ) { Text("Salvar") }
                 },
             )
@@ -110,29 +130,61 @@ fun ScheduleScreen(onBack: () -> Unit) {
                 .padding(padding)
                 .consumeWindowInsets(padding),
         ) {
-            Text(
-                describeSchedule(schedule),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            if (camera != null) {
+                ListItem(
+                    headlineContent = { Text("Horário próprio") },
+                    supportingContent = {
+                        Text(
+                            if (own) {
+                                "Esta câmera ignora o horário padrão"
+                            } else {
+                                "Segue o horário padrão: ${describeSchedule(defaultSchedule).replaceFirstChar { it.lowercase() }}"
+                            },
+                        )
+                    },
+                    trailingContent = { Switch(checked = own, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(value = own, role = Role.Switch) { on ->
+                        own = on
+                        // Ao desligar, a grade volta a mostrar o padrão (que é o que vai valer).
+                        if (!on) draft = defaultSchedule
+                    },
+                )
+            } else {
+                Text(
+                    "Vale para as câmeras sem horário próprio. ${describeSchedule(schedule)}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
 
-            // Atalhos para os casos mais comuns.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Preset("Sempre", schedule, NotificationSchedule.ALWAYS) { draft = it }
-                Preset("Noite (22h às 6h)", schedule, NotificationSchedule.everyDay(22, 6)) { draft = it }
-                Preset("Fora do expediente", schedule, offHours()) { draft = it }
-                Preset("Limpar", schedule, NotificationSchedule.NEVER) { draft = it }
+            if (own) {
+                if (camera != null) {
+                    Text(
+                        describeSchedule(schedule),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                // Atalhos para os casos mais comuns.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Preset("Sempre", schedule, NotificationSchedule.ALWAYS) { draft = it }
+                    Preset("Noite (22h às 6h)", schedule, NotificationSchedule.everyDay(22, 6)) { draft = it }
+                    Preset("Fora do expediente", schedule, offHours()) { draft = it }
+                    Preset("Limpar", schedule, NotificationSchedule.NEVER) { draft = it }
+                }
             }
 
             WeekGrid(
                 schedule = schedule,
+                enabled = own,
                 onChange = { draft = it },
                 modifier = Modifier
                     .weight(1f)
@@ -168,6 +220,7 @@ private val LABEL_WIDTH = 40.dp
 @Composable
 private fun WeekGrid(
     schedule: NotificationSchedule,
+    enabled: Boolean,
     onChange: (NotificationSchedule) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -181,7 +234,8 @@ private fun WeekGrid(
     val current by rememberUpdatedState(schedule)
     val change by rememberUpdatedState(onChange)
 
-    Column(modifier) {
+    // Desligada (câmera seguindo o padrão), a grade só mostra o horário que vale.
+    Column(modifier.alpha(if (enabled) 1f else 0.38f)) {
         // Cabeçalho: cada dia alterna o dia inteiro.
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(LABEL_WIDTH))
@@ -193,7 +247,7 @@ private fun WeekGrid(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clip(MaterialTheme.shapes.small)
-                        .toggleable(value = full, role = Role.Checkbox) { on ->
+                        .toggleable(value = full, enabled = enabled, role = Role.Checkbox) { on ->
                             var s = current
                             for (h in 0 until 24) s = s.with(day, h, on)
                             change(s)
@@ -231,7 +285,8 @@ private fun WeekGrid(
                     .weight(1f)
                     .fillMaxHeight()
                     .semantics { contentDescription = "Grade de horários. ${describeSchedule(schedule)}" }
-                    .pointerInput(Unit) {
+                    .pointerInput(enabled) {
+                        if (!enabled) return@pointerInput
                         fun cellAt(o: Offset, size: IntSize): Pair<DayOfWeek, Int>? {
                             if (o.x < 0 || o.y < 0 || o.x >= size.width || o.y >= size.height) return null
                             val col = (o.x / (size.width / 7f)).toInt().coerceIn(0, 6)

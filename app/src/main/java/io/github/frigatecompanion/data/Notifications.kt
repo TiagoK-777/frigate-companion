@@ -74,8 +74,16 @@ data class NotificationSettings(
     val detections: Boolean = false,
     val cameras: Set<String> = emptySet(),
     val labels: Set<String> = emptySet(),
+    /**
+     * Zonas exigidas, como "camera/zona" (ver [zoneKey]). Vale por câmera: uma câmera com zona
+     * marcada só avisa quando a revisão passa por uma das zonas marcadas dela; câmeras sem
+     * nenhuma zona marcada (ou sem zonas no Frigate) avisam normalmente.
+     */
     val zones: Set<String> = emptySet(),
+    /** Agenda padrão, usada pelas câmeras sem agenda própria. */
     val schedule: NotificationSchedule = NotificationSchedule(),
+    /** Agenda própria de cada câmera; substitui a padrão. */
+    val cameraSchedules: Map<String, NotificationSchedule> = emptyMap(),
     /** Tempo mínimo entre duas notificações da mesma câmera. */
     val cooldownMinutes: Int = 0,
     val showImage: Boolean = true,
@@ -83,6 +91,14 @@ data class NotificationSettings(
     val pausedUntil: Long = 0,
 ) {
     fun isPaused(nowMillis: Long): Boolean = pausedUntil > nowMillis
+
+    fun scheduleFor(camera: String): NotificationSchedule = cameraSchedules[camera] ?: schedule
+
+    /** Zonas marcadas de uma câmera (só os nomes). */
+    fun zonesFor(camera: String): Set<String> {
+        val prefix = "$camera/"
+        return zones.filterTo(mutableSetOf()) { it.startsWith(prefix) }.mapTo(mutableSetOf()) { it.removePrefix(prefix) }
+    }
 
     /** Se a revisão passa pelos filtros (sem contar repetição e intervalo entre avisos). */
     fun accepts(review: ReviewMessage, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
@@ -95,9 +111,14 @@ data class NotificationSettings(
         if (!severityOk) return false
         if (cameras.isNotEmpty() && review.camera !in cameras) return false
         if (labels.isNotEmpty() && review.labels.none { it in labels }) return false
-        if (zones.isNotEmpty() && review.zones.none { it in zones }) return false
+        val requiredZones = zonesFor(review.camera)
+        if (requiredZones.isNotEmpty() && review.zones.none { it in requiredZones }) return false
         val now = Instant.ofEpochMilli(nowMillis).atZone(zone)
-        return schedule.isActive(now.dayOfWeek, now.hour)
+        return scheduleFor(review.camera).isActive(now.dayOfWeek, now.hour)
+    }
+
+    companion object {
+        fun zoneKey(camera: String, zone: String) = "$camera/$zone"
     }
 }
 

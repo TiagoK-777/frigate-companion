@@ -26,8 +26,10 @@ class NotificationSettingsRepository(private val context: Context) {
         val DETECTIONS = booleanPreferencesKey("detections")
         val CAMERAS = stringSetPreferencesKey("cameras")
         val LABELS = stringSetPreferencesKey("labels")
-        val ZONES = stringSetPreferencesKey("zones")
+        // "camera/zona". A chave antiga "zones" guardava só o nome da zona e é ignorada.
+        val ZONES = stringSetPreferencesKey("zone_filters")
         val SCHEDULE = stringPreferencesKey("schedule")
+        val CAMERA_SCHEDULES = stringPreferencesKey("camera_schedules")
         val COOLDOWN = intPreferencesKey("cooldown_minutes")
         val SHOW_IMAGE = booleanPreferencesKey("show_image")
         val PAUSED_UNTIL = longPreferencesKey("paused_until")
@@ -52,6 +54,7 @@ class NotificationSettingsRepository(private val context: Context) {
             labels = this[Keys.LABELS] ?: emptySet(),
             zones = this[Keys.ZONES] ?: emptySet(),
             schedule = NotificationSchedule.decode(this[Keys.SCHEDULE]),
+            cameraSchedules = decodeCameraSchedules(this[Keys.CAMERA_SCHEDULES]),
             cooldownMinutes = this[Keys.COOLDOWN] ?: defaults.cooldownMinutes,
             showImage = this[Keys.SHOW_IMAGE] ?: defaults.showImage,
             pausedUntil = this[Keys.PAUSED_UNTIL] ?: 0L,
@@ -66,8 +69,21 @@ class NotificationSettingsRepository(private val context: Context) {
         this[Keys.LABELS] = s.labels
         this[Keys.ZONES] = s.zones
         this[Keys.SCHEDULE] = s.schedule.encode()
+        this[Keys.CAMERA_SCHEDULES] = encodeCameraSchedules(s.cameraSchedules)
         this[Keys.COOLDOWN] = s.cooldownMinutes
         this[Keys.SHOW_IMAGE] = s.showImage
         this[Keys.PAUSED_UNTIL] = s.pausedUntil
     }
 }
+
+/** Uma linha por câmera: "jardim=16777215,...". Nomes de câmera do Frigate não têm "=" nem quebra de linha. */
+internal fun encodeCameraSchedules(map: Map<String, NotificationSchedule>): String =
+    map.entries.sortedBy { it.key }.joinToString("\n") { (camera, schedule) -> "$camera=${schedule.encode()}" }
+
+internal fun decodeCameraSchedules(text: String?): Map<String, NotificationSchedule> =
+    text.orEmpty().lineSequence()
+        .mapNotNull { line ->
+            val camera = line.substringBefore('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            camera to NotificationSchedule.decode(line.substringAfter('='))
+        }
+        .toMap()

@@ -104,8 +104,19 @@ class NotificationsTest {
         // "-verified" (objeto reconhecido) conta como o próprio objeto.
         assertTrue(on.copy(labels = setOf("person")).accepts(review(objects = listOf("person-verified")), monday(10), utc))
 
-        assertFalse(on.copy(zones = setOf("portao")).accepts(review(), monday(10), utc))
-        assertTrue(on.copy(zones = setOf("portao")).accepts(review(zones = listOf("portao")), monday(10), utc))
+    }
+
+    @Test
+    fun zonaMarcadaExigeAZonaSoNaPropriaCamera() {
+        val portao = on.copy(zones = setOf(NotificationSettings.zoneKey("garagem", "portao")))
+        // Câmera com zona marcada: só avisa quando a revisão passa pela zona.
+        assertFalse(portao.accepts(review(), monday(10), utc))
+        assertFalse(portao.accepts(review(zones = listOf("calcada")), monday(10), utc))
+        assertTrue(portao.accepts(review(zones = listOf("calcada", "portao")), monday(10), utc))
+        // Outras câmeras (sem zona, ou com zonas não marcadas) avisam normalmente.
+        assertTrue(portao.accepts(review(camera = "cozinha"), monday(10), utc))
+        assertTrue(portao.accepts(review(camera = "quintal", zones = listOf("portao")), monday(10), utc))
+        assertTrue(portao.accepts(review(camera = "quintal", zones = listOf("horta")), monday(10), utc))
     }
 
     @Test
@@ -114,6 +125,31 @@ class NotificationsTest {
         assertFalse(noite.accepts(review(), monday(10), utc))
         assertTrue(noite.accepts(review(), monday(23, 30), utc))
         assertTrue(noite.accepts(review(), monday(2), utc))
+    }
+
+    @Test
+    fun agendaPorCameraSubstituiAPadrao() {
+        val s = on.copy(
+            schedule = NotificationSchedule.ALWAYS,
+            cameraSchedules = mapOf(
+                "jardim" to NotificationSchedule.everyDay(20, 6),
+                "cozinha" to NotificationSchedule.everyDay(23, 6),
+            ),
+        )
+        assertTrue(s.accepts(review(camera = "jardim"), monday(21), utc))
+        assertFalse(s.accepts(review(camera = "cozinha"), monday(21), utc))
+        assertTrue(s.accepts(review(camera = "cozinha"), monday(23, 30), utc))
+        assertFalse(s.accepts(review(camera = "jardim"), monday(10), utc))
+        // Sem agenda própria segue a padrão.
+        assertTrue(s.accepts(review(camera = "garagem"), monday(10), utc))
+    }
+
+    @Test
+    fun agendasPorCameraGuardamELeem() {
+        val map = mapOf("jardim" to NotificationSchedule.everyDay(20, 6), "cozinha" to NotificationSchedule.NEVER)
+        assertEquals(map, decodeCameraSchedules(encodeCameraSchedules(map)))
+        assertEquals(emptyMap<String, NotificationSchedule>(), decodeCameraSchedules(null))
+        assertEquals(emptyMap<String, NotificationSchedule>(), decodeCameraSchedules(""))
     }
 
     // ---------- Repetição e intervalo ----------

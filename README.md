@@ -30,7 +30,8 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Notifications**: alerts and detections in real time, with a snapshot, even with the
   app closed. The app keeps Frigate's own WebSocket (`/ws`) open in a foreground
   service, so nothing has to be enabled in Frigate (no MQTT, Web Push or Firebase).
-  Filters by camera, object and zone, a weekly hour-by-hour schedule, a per-camera
+  Filters by camera, object and zone (a camera with marked zones only notifies inside
+  them), a weekly hour-by-hour schedule (default and per camera), a per-camera
   cooldown and "pause for a while". Tip: let the app ignore battery optimization so
   Android doesn't drop the connection while the screen is off.
 - **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
