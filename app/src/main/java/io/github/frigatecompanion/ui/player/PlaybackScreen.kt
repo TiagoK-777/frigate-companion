@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
@@ -42,6 +46,9 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,11 +81,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.frigatecompanion.container
+import io.github.frigatecompanion.data.DownloadState
 import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.data.prettyCameraName
 import io.github.frigatecompanion.ui.components.DayStrip
 import io.github.frigatecompanion.ui.components.DayTimeline
+import io.github.frigatecompanion.ui.components.DownloadClipSheet
+import io.github.frigatecompanion.ui.components.DownloadProgress
+import io.github.frigatecompanion.ui.components.DownloadResultEffect
 import io.github.frigatecompanion.ui.components.FullscreenEffect
 import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.MonthCalendar
@@ -101,6 +112,7 @@ import java.time.ZoneId
 
 private const val WINDOW_SECONDS = 3_600L // cada trecho reproduzido tem até 1h
 private const val PRE_ROLL_SECONDS = 5L
+private val DOWNLOAD_DURATIONS = listOf(30L, 60L, 120L, 300L, 600L)
 private const val MIN_NEXT_SECONDS = 15L // só emenda o próximo trecho se já houver gravação suficiente // começa um pouco antes do evento
 private val SPEEDS = listOf(1f, 2f, 4f, 8f)
 
@@ -240,6 +252,12 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         }
     }
 
+    // ----- Download de um trecho da gravação -----
+    val snackbar = remember { SnackbarHostState() }
+    DownloadResultEffect(snackbar)
+    val downloadState by container.downloads.state.collectAsStateWithLifecycle()
+    var showDownload by remember { mutableStateOf(false) }
+
     @Composable
     fun Controls(contentColor: Color, modifier: Modifier = Modifier) {
         PlaybackControls(
@@ -276,6 +294,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (!fullscreen) {
                 TopAppBar(
@@ -292,6 +311,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { showDownload = true },
+                            enabled = playhead != null && downloadState !is DownloadState.Running,
+                        ) {
+                            Icon(Icons.Filled.Download, contentDescription = "Baixar trecho")
                         }
                     },
                 )
@@ -362,6 +389,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
 
             if (!fullscreen) {
                 Controls(contentColor = MaterialTheme.colorScheme.onSurface)
+                DownloadProgress(Modifier.padding(bottom = 8.dp))
 
                 // Cabeçalho: dia escolhido + mês (abre o calendário). "Reprodução" já está na barra do topo.
                 Row(
@@ -444,6 +472,36 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         }
     }
 
+    if (showDownload) {
+        // Começa um pouco antes do ponto atual do vídeo; o usuário ajusta na folha.
+        var rangeStart by remember { mutableLongStateOf((playhead ?: dayStart).toLong() - PRE_ROLL_SECONDS) }
+        var rangeSeconds by remember { mutableLongStateOf(DOWNLOAD_DURATIONS[1]) }
+        val rangeEnd = minOf(rangeStart + rangeSeconds, Instant.now().epochSecond)
+        DownloadClipSheet(
+            title = "Baixar trecho",
+            onDismiss = { showDownload = false },
+            header = {
+                RangePicker(
+                    start = rangeStart,
+                    end = rangeEnd,
+                    onStartChange = { rangeStart = minOf(it, Instant.now().epochSecond - 1) },
+                    seconds = rangeSeconds,
+                    onSecondsChange = { rangeSeconds = it },
+                )
+            },
+            onChoose = { reencode ->
+                showDownload = false
+                if (rangeEnd > rangeStart) {
+                    container.downloads.start(
+                        url = api.recordingClipUrl(cameraName, rangeStart, rangeEnd),
+                        fileName = "${cameraName}_${rangeStart}_${rangeEnd - rangeStart}s.mp4",
+                        reencode = reencode,
+                    )
+                }
+            },
+        )
+    }
+
     if (showFilter) {
         MultiSelectSheet(
             title = "Objetos",
@@ -474,6 +532,49 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                     showCalendar = false
                 },
                 modifier = Modifier.navigationBarsPadding(),
+            )
+        }
+    }
+}
+
+/** Escolha do trecho a baixar: início (ajustável de 10 em 10 s) e duração. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.RangePicker(
+    start: Long,
+    end: Long,
+    onStartChange: (Long) -> Unit,
+    seconds: Long,
+    onSecondsChange: (Long) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        IconButton(onClick = { onStartChange(start - 10) }) {
+            Icon(Icons.Filled.Replay10, contentDescription = "Começar 10 segundos antes")
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("${formatTime(start.toDouble())} – ${formatTime(end.toDouble())}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Duração: ${formatDuration(start.toDouble(), end.toDouble())}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = { onStartChange(start + 10) }) {
+            Icon(Icons.Filled.Forward10, contentDescription = "Começar 10 segundos depois")
+        }
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+    ) {
+        DOWNLOAD_DURATIONS.forEach { d ->
+            FilterChip(
+                selected = d == seconds,
+                onClick = { onSecondsChange(d) },
+                label = { Text(if (d < 60) "${d}s" else "${d / 60} min") },
             )
         }
     }

@@ -352,6 +352,10 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     fun reviewThumbnailUrl(thumbPath: String) = url("/" + thumbPath.substringAfter("/media/frigate/").trimStart('/'))
     fun eventClipUrl(id: String) = url("/api/events/$id/clip.mp4")
 
+    /** Gravação contínua entre dois instantes (segundos Unix) num único MP4, para baixar. */
+    fun recordingClipUrl(camera: String, start: Long, end: Long) =
+        url("/api/$camera/start/$start/end/$end/clip.mp4")
+
     /** Gravação contínua em HLS (VOD) entre dois instantes, em segundos Unix. */
     fun vodUrl(camera: String, start: Long, end: Long) =
         url("/vod/$camera/start/$start/end/$end/index.m3u8")

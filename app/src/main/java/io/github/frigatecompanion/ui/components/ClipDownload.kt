@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -41,14 +42,20 @@ import kotlin.math.roundToInt
 /** Escolha do formato do download: recodificado (compatível) ou o arquivo original. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DownloadClipSheet(onDismiss: () -> Unit, onChoose: (reencode: Boolean) -> Unit) {
+fun DownloadClipSheet(
+    onDismiss: () -> Unit,
+    onChoose: (reencode: Boolean) -> Unit,
+    title: String = "Baixar clipe",
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
-                "Baixar clipe",
+                title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
+            header?.invoke(this)
             DownloadOption(
                 icon = Icons.Outlined.AutoFixHigh,
                 title = "Compatível (recomendado)",
