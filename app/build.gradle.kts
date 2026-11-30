@@ -1,10 +1,26 @@
 import java.util.Properties
 
-/** "1.2.3" -> 10203. Cada parte vai de 0 a 99; sufixos como "-beta" são ignorados. */
+/** "1.2.3" -> 10203. Cada parte vai de 0 a 99; sufixos como "-beta" ou "+3.abc1234" são ignorados. */
 fun versionCodeFrom(name: String): Int {
-    val parts = name.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+    val parts = name.substringBefore('-').substringBefore('+').split('.').map { it.toIntOrNull() ?: 0 }
     val (major, minor, patch) = (parts + listOf(0, 0, 0)).take(3)
     return maxOf(1, major * 10_000 + minor * 100 + patch)
+}
+
+/**
+ * Versão a partir do `git describe --tags --long --dirty` (ex.: "v0.3.0-beta2-3-gad29c69"):
+ * - commit com a tag: "0.3.0-beta2"
+ * - commits depois da tag: "0.3.0-beta2+3.ad29c69"
+ * - com alterações não commitadas: sufixo ".dirty"
+ */
+fun versionFromGitDescribe(describe: String): String? {
+    val m = Regex("""^v(.+)-(\d+)-g([0-9a-f]+)(-dirty)?$""").find(describe.trim()) ?: return null
+    val (base, count, hash, dirty) = m.destructured
+    val build = buildList {
+        if (count != "0") add("$count.$hash")
+        if (dirty.isNotEmpty()) add("dirty")
+    }
+    return if (build.isEmpty()) base else "$base+${build.joinToString(".")}"
 }
 
 plugins {
@@ -23,7 +39,15 @@ android {
         minSdk = 29
         targetSdk = 35
         // O workflow de release passa -PappVersionName=1.2.3 a partir da tag v1.2.3.
-        val appVersionName = providers.gradleProperty("appVersionName").getOrElse("0.1.0")
+        // Nas builds locais a versão vem da última tag do Git, para a tela Ajustes mostrar a real.
+        val gitVersion = providers.exec {
+            commandLine("git", "describe", "--tags", "--long", "--dirty", "--match", "v[0-9]*")
+            workingDir = rootDir
+            isIgnoreExitValue = true
+        }.standardOutput.asText.map { versionFromGitDescribe(it).orEmpty() }
+        val appVersionName = providers.gradleProperty("appVersionName")
+            .orElse(gitVersion.filter { it.isNotEmpty() })
+            .getOrElse("0.0.0-dev")
         versionName = appVersionName
         versionCode = versionCodeFrom(appVersionName)
     }
