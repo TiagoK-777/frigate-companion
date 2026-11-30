@@ -91,16 +91,33 @@ Frigate endpoints used:
 
 ## Roadmap
 
+Done:
+
 - [x] Event notifications (Frigate WebSocket, no third-party push)
-- [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
 - [x] Live grid with several cameras at once (using the substream)
-- [ ] Two-way audio (go2rtc backchannel)
 - [x] Clip download
 - [x] Remote access (Tailscale / reverse proxy with HTTPS)
+
+Next (most important first):
+
+- [ ] **Review** tab (alerts / detections, Frigate 0.14+ `/api/review`): unreviewed badge,
+      "mark as reviewed" in the app and as a notification action
+- [ ] Local and remote address on the same connection, switching automatically
+      (home Wi-Fi vs. Tailscale / proxy)
+- [ ] Camera switches: detection, recording, snapshots and audio on/off
+      (WebSocket `{camera}/detect/set`, ...), e.g. "at home / away" mode
+- [ ] Picture-in-picture for live view
+- [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
+- [ ] App lock with fingerprint / screen lock (BiometricPrompt)
+- [ ] Home screen widget with a camera snapshot and a Quick Settings tile
+      to pause notifications
+- [ ] Server status: version, storage, detector speed, camera FPS (`/api/stats`)
 - [ ] Encrypted password storage (Android Keystore)
+- [ ] Two-way audio (go2rtc backchannel)
+- [ ] Several Frigate servers
+- [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
+- [ ] Detect a new version on GitHub and update the app
 - [ ] Translations (move strings to `strings.xml`)
-- [ ] Detect a new version from github and auto update
-- [ ] Translations
 
 ## License
 

@@ -89,13 +89,32 @@ Endpoints do Frigate usados:
 
 ## Próximos passos
 
+Feito:
+
 - [x] Notificações de eventos (WebSocket do Frigate, sem push de terceiros)
-- [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
-- [ ] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
-- [ ] Áudio bidirecional (backchannel do go2rtc)
-- [ ] Download de clipes
+- [x] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
+- [x] Download de clipes
 - [x] Acesso remoto (Tailscale / proxy reverso com HTTPS)
+
+A fazer (mais importantes primeiro):
+
+- [ ] Aba **Revisão** (alertas / detecções, `/api/review` do Frigate 0.14+): contador de
+      não revistos, "marcar como revisto" no app e como ação da notificação
+- [ ] Endereço local e remoto na mesma conexão, trocando sozinho
+      (Wi-Fi de casa vs. Tailscale / proxy)
+- [ ] Chaves por câmera: liga/desliga detecção, gravação, snapshots e áudio
+      (WebSocket `{camera}/detect/set`, ...), ex.: modo "em casa / fora"
+- [ ] Picture-in-picture no ao vivo
+- [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
+- [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
+- [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
+      para pausar as notificações
+- [ ] Status do servidor: versão, armazenamento, velocidade do detector, FPS das câmeras (`/api/stats`)
 - [ ] Guardar a senha com criptografia (Android Keystore)
+- [ ] Áudio bidirecional (backchannel do go2rtc)
+- [ ] Vários servidores Frigate
+- [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
+- [ ] Detectar versão nova no GitHub e atualizar o app
 - [ ] Traduções (strings para `strings.xml`)
 
 ## Licença
