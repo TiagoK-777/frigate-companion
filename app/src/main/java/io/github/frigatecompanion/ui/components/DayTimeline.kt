@@ -25,12 +25,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.frigatecompanion.data.FrigateEvent
+import io.github.frigatecompanion.data.RecordingRange
 
 private const val DAY_SECONDS = 86_400.0
 
 /**
- * Linha do tempo de 24h com um marcador por evento (colorido pelo tipo de objeto)
- * e uma agulha na posição em reprodução.
+ * Linha do tempo de 24h: trechos gravados preenchidos na cor primária (o vazio é falha ou
+ * sem gravação), um marcador por evento (colorido pelo tipo de objeto) e uma agulha na
+ * posição em reprodução.
  *
  * - Arrastar move a agulha; ao soltar, a reprodução vai para aquele horário.
  * - Tocar em um ponto vai direto para aquele horário.
@@ -47,9 +49,11 @@ fun DayTimeline(
     playhead: Double?,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    recordings: List<RecordingRange> = emptyList(),
     onScrub: ((Double?) -> Unit)? = null,
 ) {
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val recordingColor = MaterialTheme.colorScheme.primary
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
     val needleColor = MaterialTheme.colorScheme.error
     val seek by rememberUpdatedState(onSeek)
@@ -112,6 +116,19 @@ fun DayTimeline(
                 size = Size(w, trackHeight),
                 cornerRadius = CornerRadius(6f, 6f),
             )
+
+            // Trechos com gravação. Largura mínima de 1px para trechos curtos não sumirem.
+            recordings.forEach { r ->
+                val start = ((r.start - dayStart) / DAY_SECONDS).toFloat().coerceIn(0f, 1f)
+                val end = ((r.end - dayStart) / DAY_SECONDS).toFloat().coerceIn(0f, 1f)
+                if (end > start) {
+                    drawRect(
+                        color = recordingColor,
+                        topLeft = Offset(start * w, trackTop),
+                        size = Size(((end - start) * w).coerceAtLeast(1f), trackHeight),
+                    )
+                }
+            }
 
             // Um marcador por evento, com largura mínima para continuar visível.
             events.forEach { e ->

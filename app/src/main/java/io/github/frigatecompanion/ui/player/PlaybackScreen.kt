@@ -83,6 +83,7 @@ import coil.compose.AsyncImage
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.DownloadState
 import io.github.frigatecompanion.data.FrigateEvent
+import io.github.frigatecompanion.data.RecordingRange
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.data.prettyCameraName
 import io.github.frigatecompanion.ui.components.DayStrip
@@ -202,6 +203,23 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
             error = e.friendlyMessage()
         }
         loading = false
+    }
+
+    // Trechos gravados do dia (preenchem a linha do tempo). Hoje, atualiza a cada minuto.
+    var recordings by remember { mutableStateOf<List<RecordingRange>>(emptyList()) }
+    LaunchedEffect(selectedDay) {
+        recordings = emptyList()
+        while (true) {
+            try {
+                recordings = api.getRecordings(cameraName, after = dayStart, before = dayEnd)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sem a lista, a linha do tempo só não mostra as falhas.
+            }
+            if (dayEnd < Instant.now().epochSecond) break
+            delay(60_000)
+        }
     }
 
     LaunchedEffect(handle.player, speed) { handle.setSpeed(speed) }
@@ -460,6 +478,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 DayTimeline(
                     dayStart = dayStart,
                     events = visibleEvents,
+                    recordings = recordings,
                     playhead = playhead,
                     onSeek = { t ->
                         selectedEventId = null

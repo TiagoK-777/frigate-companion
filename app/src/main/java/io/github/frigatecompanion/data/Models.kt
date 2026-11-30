@@ -174,3 +174,31 @@ data class PtzInfo(
 }
 
 class FrigateException(val code: Int, message: String) : Exception(message)
+
+/** Trecho contínuo de gravação, em segundos Unix. */
+data class RecordingRange(val start: Double, val end: Double)
+
+/** Segmento de gravação devolvido por `/api/{camera}/recordings` (só os campos usados). */
+@Serializable
+internal data class RecordingSegment(
+    @SerialName("start_time") val startTime: Double,
+    @SerialName("end_time") val endTime: Double,
+)
+
+/**
+ * Junta os segmentos (de ~10 s cada) em trechos contínuos. Intervalos de até [tolerance]
+ * segundos entre um segmento e o próximo não contam como falha.
+ */
+fun mergeRecordings(segments: List<Pair<Double, Double>>, tolerance: Double = 2.0): List<RecordingRange> {
+    val merged = mutableListOf<RecordingRange>()
+    for ((start, end) in segments.sortedBy { it.first }) {
+        if (end <= start) continue
+        val last = merged.lastOrNull()
+        if (last != null && start <= last.end + tolerance) {
+            merged[merged.lastIndex] = last.copy(end = maxOf(last.end, end))
+        } else {
+            merged += RecordingRange(start, end)
+        }
+    }
+    return merged
+}

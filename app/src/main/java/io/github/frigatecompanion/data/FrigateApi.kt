@@ -282,6 +282,21 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     }
 
     /**
+     * Trechos com gravação entre dois instantes (segundos Unix), já juntados.
+     * O Frigate devolve um item por segmento (~10 s): um dia inteiro tem alguns milhares.
+     */
+    suspend fun getRecordings(camera: String, after: Double, before: Double): List<RecordingRange> =
+        withContext(Dispatchers.IO) {
+            val url = url("/api/$camera/recordings").toHttpUrl().newBuilder()
+                .addQueryParameter("after", after.toLong().toString())
+                .addQueryParameter("before", before.toLong().toString())
+                .build()
+                .toString()
+            val segments = json.decodeFromString(ListSerializer(RecordingSegment.serializer()), getString(url))
+            mergeRecordings(segments.map { it.startTime to it.endTime })
+        }
+
+    /**
      * Dias que têm gravação, para marcar no calendário.
      * Aceita os dois formatos que o Frigate já usou em `/recordings/summary`:
      * uma lista `[{"day": "2026-11-28", ...}]` ou um objeto `{"2026-11-28": true}`.
