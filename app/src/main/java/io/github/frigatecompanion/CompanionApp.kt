@@ -5,6 +5,7 @@ import android.content.Context
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import io.github.frigatecompanion.data.CameraStore
+import io.github.frigatecompanion.data.ClipDownloader
 import io.github.frigatecompanion.data.FrigateApi
 import io.github.frigatecompanion.data.NotificationSettingsRepository
 import io.github.frigatecompanion.data.SettingsRepository
@@ -20,6 +21,7 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context, scope)
     val api = FrigateApi { settings.current }
     val cameras = CameraStore(api)
+    val downloads = ClipDownloader(context, api, scope)
     val notificationSettings = NotificationSettingsRepository(context)
 
     /** Estado da conexão do serviço de notificações (atualizado pelo próprio serviço). */

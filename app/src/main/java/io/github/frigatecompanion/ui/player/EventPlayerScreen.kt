@@ -34,7 +34,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -61,9 +64,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import io.github.frigatecompanion.container
+import io.github.frigatecompanion.data.DownloadState
 import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.data.prettyCameraName
+import io.github.frigatecompanion.ui.components.DownloadClipSheet
+import io.github.frigatecompanion.ui.components.DownloadProgress
+import io.github.frigatecompanion.ui.components.DownloadResultEffect
 import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
@@ -102,7 +109,11 @@ fun EventPlayerScreen(
         }
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    DownloadResultEffect(snackbar)
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -205,16 +216,51 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
         }
     }
 
-    if (onFindSimilar != null) {
-        FilledTonalButton(
-            onClick = onFindSimilar,
-            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+    // Ações do evento
+    val downloads = container.downloads
+    val downloadState by downloads.state.collectAsStateWithLifecycle()
+    var showDownload by remember { mutableStateOf(false) }
+    if (event.hasClip || onFindSimilar != null) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
-            Icon(Icons.Filled.ImageSearch, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text("Buscar parecidos")
+            if (event.hasClip) {
+                FilledTonalButton(
+                    onClick = { showDownload = true },
+                    enabled = downloadState !is DownloadState.Running,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Baixar clipe")
+                }
+            }
+            if (onFindSimilar != null) {
+                FilledTonalButton(
+                    onClick = onFindSimilar,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(Icons.Filled.ImageSearch, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Buscar parecidos")
+                }
+            }
         }
+    }
+    DownloadProgress(Modifier.padding(bottom = 8.dp))
+    if (showDownload) {
+        DownloadClipSheet(
+            onDismiss = { showDownload = false },
+            onChoose = { reencode ->
+                showDownload = false
+                downloads.start(
+                    url = api.eventClipUrl(event.id),
+                    fileName = "${event.camera}_${event.label}_${event.startTime.toLong()}.mp4",
+                    reencode = reencode,
+                )
+            },
+        )
     }
 
     // Zonas como chips (informação curta e repetível).
