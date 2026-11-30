@@ -14,7 +14,9 @@ live cameras, events and continuous recording playback, built for the phone.
 
 - **Cameras**: large cards with a near-live image and "Xs ago" since the last
   update; switch between 1 and 2 columns.
-- **Live**: RTSP stream from go2rtc (low latency, hardware decoding), with a control
+- **Live**: go2rtc stream, either direct RTSP (lowest latency) or through the Frigate
+  server over WebSocket (MSE), which works over HTTPS and reverse proxies. Without
+  go2rtc streams it falls back to a snapshot refreshed every second. With a control
   bar (pause, sound, snapshot, main/sub stream switch, fullscreen).
 - **Playback**: strip of the last 14 days + calendar, cards for the day's events and
   a 24h timeline with markers colored by object. Tap to watch the continuous
@@ -26,7 +28,9 @@ live cameras, events and continuous recording playback, built for the phone.
   recognized names. Requires `semantic_search` enabled in Frigate. Without text,
   it searches by filters only.
 - **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
-- **Login**: works on port 5000 (no authentication) or 8971 (username and password / JWT).
+- **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
+  password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
+  after checking their SHA-256 fingerprint.
 
 ## Download
 
@@ -72,7 +76,7 @@ Frigate endpoints used:
 | Events | `GET /api/events`, `GET /api/events/{id}` |
 | Event media | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Continuous recording | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
-| Live | `rtsp://{host}:8554/{stream}` (go2rtc) |
+| Live | `rtsp://{host}:8554/{stream}` or WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Search | `GET /api/events/search` (text or `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
 | Login | `POST /api/login` → `frigate_token` cookie |
@@ -83,7 +87,7 @@ Frigate endpoints used:
 - [ ] Live grid with several cameras at once (using the substream)
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Clip download
-- [ ] Remote access (Tailscale / reverse proxy with HTTPS)
+- [x] Remote access (Tailscale / reverse proxy with HTTPS)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Translations (move strings to `strings.xml`)
 

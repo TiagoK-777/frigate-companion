@@ -39,6 +39,12 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
+import io.github.frigatecompanion.data.FrigateApi
+import io.github.frigatecompanion.data.MseDataSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import io.github.frigatecompanion.container
@@ -48,6 +54,9 @@ import okhttp3.OkHttpClient
 sealed interface VideoSource {
     /** Ao vivo via restream RTSP do go2rtc. */
     data class Rtsp(val url: String) : VideoSource
+
+    /** Ao vivo pelo WebSocket MSE do go2rtc, através do servidor do Frigate. */
+    data class Mse(val url: String) : VideoSource
 
     /** Clipe MP4 ou HLS servido pela API do Frigate (usa a autenticação do app). */
     data class Http(val url: String) : VideoSource
@@ -77,6 +86,16 @@ class PlayerHandle {
     }
 }
 
+/** Fonte do ao vivo conforme a conexão: RTSP direto ou pelo servidor (https/proxy). */
+fun FrigateApi.liveVideoSource(stream: String): VideoSource? =
+    if (liveOverServer) VideoSource.Mse(mseUrl(stream)) else rtspUrl(stream)?.let { VideoSource.Rtsp(it) }
+
+/** Buffer mínimo: prioriza latência baixa em vez de suavidade. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun lowLatencyLoadControl() = DefaultLoadControl.Builder()
+    .setBufferDurationsMs(500, 2_000, 250, 500)
+    .build()
+
 @Composable
 fun rememberPlayerHandle(): PlayerHandle = remember { PlayerHandle() }
 
@@ -84,15 +103,24 @@ fun rememberPlayerHandle(): PlayerHandle = remember { PlayerHandle() }
 private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSource, audio: Boolean): ExoPlayer {
     val player = when (source) {
         is VideoSource.Rtsp -> {
-            // Buffer mínimo: prioriza latência baixa em vez de suavidade.
-            val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(500, 2_000, 250, 500)
-                .build()
-            ExoPlayer.Builder(context).setLoadControl(loadControl).build().apply {
+            ExoPlayer.Builder(context).setLoadControl(lowLatencyLoadControl()).build().apply {
                 setMediaSource(
                     RtspMediaSource.Factory()
                         .setForceUseRtpTcp(true) // TCP evita perda de pacotes no Wi-Fi
                         .setTimeoutMs(8_000)
+                        .createMediaSource(MediaItem.fromUri(source.url)),
+                )
+            }
+        }
+        is VideoSource.Mse -> {
+            ExoPlayer.Builder(context).setLoadControl(lowLatencyLoadControl()).build().apply {
+                setMediaSource(
+                    ProgressiveMediaSource.Factory(
+                        MseDataSource.Factory(client),
+                        ExtractorsFactory { arrayOf(FragmentedMp4Extractor()) },
+                    )
+                        // Sem novas tentativas internas: o erro aparece logo com "Tentar novamente".
+                        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
                         .createMediaSource(MediaItem.fromUri(source.url)),
                 )
             }
@@ -126,6 +154,7 @@ private fun PlaybackException.friendly(): String = when (errorCode) {
     PlaybackException.ERROR_CODE_DECODING_FAILED,
     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
     -> "Formato de vídeo não suportado pelo aparelho"
+    PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> cause?.message ?: "Falha na conexão com a câmera"
     else -> "Falha ao reproduzir ($errorCodeName)"
 }
 
@@ -201,7 +230,7 @@ fun VideoPlayer(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP ->
-                    if (source is VideoSource.Rtsp) player.stop() else player.pause()
+                    if (source is VideoSource.Http) player.pause() else player.stop()
                 Lifecycle.Event.ON_START -> {
                     player.prepare() // não faz nada se já estiver preparado
                     if (!currentPaused) player.play()

@@ -13,7 +13,9 @@ pensada para o celular.
 
 - **Câmeras**: cards grandes com imagem quase ao vivo e "há Xs" desde a última
   atualização; alterna entre 1 e 2 colunas.
-- **Ao vivo**: stream RTSP do go2rtc (latência baixa, decodificação por hardware),
+- **Ao vivo**: stream do go2rtc, por RTSP direto (menor latência) ou pelo servidor do
+  Frigate via WebSocket (MSE), que funciona em https e atrás de proxy reverso. Sem
+  streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
   barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia).
 - **Reprodução**: faixa dos últimos 14 dias + calendário, cards dos eventos do dia,
   linha do tempo de 24h com marcadores coloridos por objeto. Toque para assistir
@@ -24,7 +26,9 @@ pensada para o celular.
   de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
   Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.
 - **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
-- **Login**: funciona na porta 5000 (sem autenticação) ou na 8971 (com usuário e senha / JWT).
+- **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
+  senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
+  confiados depois de conferir a impressão digital SHA-256.
 
 ## Download
 
@@ -70,7 +74,7 @@ Endpoints do Frigate usados:
 | Eventos | `GET /api/events`, `GET /api/events/{id}` |
 | Mídia do evento | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
-| Ao vivo | `rtsp://{host}:8554/{stream}` (go2rtc) |
+| Ao vivo | `rtsp://{host}:8554/{stream}` ou WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
 | Login | `POST /api/login` → cookie `frigate_token` |
@@ -81,7 +85,7 @@ Endpoints do Frigate usados:
 - [ ] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Download de clipes
-- [ ] Acesso remoto (Tailscale / proxy reverso com HTTPS)
+- [x] Acesso remoto (Tailscale / proxy reverso com HTTPS)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Traduções (strings para `strings.xml`)
 

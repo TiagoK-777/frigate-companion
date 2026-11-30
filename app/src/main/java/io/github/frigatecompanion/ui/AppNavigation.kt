@@ -48,7 +48,8 @@ import io.github.frigatecompanion.ui.live.LiveScreen
 import io.github.frigatecompanion.ui.live.MultiLiveScreen
 import io.github.frigatecompanion.ui.player.EventPlayerScreen
 import io.github.frigatecompanion.ui.player.PlaybackScreen
-import io.github.frigatecompanion.ui.setup.SetupScreen
+import io.github.frigatecompanion.ui.setup.ConnectionScreen
+import io.github.frigatecompanion.ui.setup.SettingsScreen
 import io.github.frigatecompanion.ui.search.SearchScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -59,6 +60,7 @@ private object Routes {
     const val EVENTS = "events"
     const val SEARCH = "search?similar={similar}"
     const val SETTINGS = "settings"
+    const val SETTINGS_CONNECTION = "settings/connection"
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
     const val EVENT = "event/{id}"
@@ -141,7 +143,7 @@ fun AppNavigation() {
                 .nestedScroll(bottomBar.connection),
         ) {
             composable(Routes.SETUP) {
-                SetupScreen(firstRun = true, onDone = {
+                ConnectionScreen(onDone = {
                     navController.navigate(Routes.CAMERAS) {
                         popUpTo(Routes.SETUP) { inclusive = true }
                     }
@@ -166,12 +168,13 @@ fun AppNavigation() {
                 )
             }
             composable(Routes.SETTINGS) {
-                SetupScreen(firstRun = false, onDone = {
-                    navController.navigate(Routes.CAMERAS) {
-                        popUpTo(navController.graph.findStartDestination().id)
-                        launchSingleTop = true
-                    }
-                })
+                SettingsScreen(onOpenConnection = { navController.navigate(Routes.SETTINGS_CONNECTION) })
+            }
+            composable(Routes.SETTINGS_CONNECTION) {
+                ConnectionScreen(
+                    onDone = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Routes.LIVE) { entry ->
                 val camera = entry.arguments?.getString("camera").orEmpty()

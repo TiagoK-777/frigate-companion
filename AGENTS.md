@@ -29,7 +29,9 @@ app/src/main/java/io/github/frigatecompanion/
   CompanionApp.kt        Application + AppContainer (DI) + ImageLoader do Coil
   MainActivity.kt
   data/
-    FrigateApi.kt        cliente HTTP, login/JWT, URLs (RTSP, VOD, mídia de eventos)
+    FrigateApi.kt        cliente HTTP, login/JWT, URLs (RTSP, MSE, VOD, mídia de eventos)
+    Tls.kt               certificado autoassinado fixado pelo usuário (SHA-256)
+    MseDataSource.kt     ao vivo pelo WebSocket MSE do go2rtc (fMP4 para o ExoPlayer)
     Models.kt            Camera, FrigateEvent
     SettingsRepository   DataStore com a conexão
     CameraStore.kt       cache das câmeras compartilhado entre telas
@@ -39,7 +41,7 @@ app/src/main/java/io/github/frigatecompanion/
     live/                ao vivo + barra de controles
     player/              PlaybackScreen (linha do tempo 24h) e EventPlayerScreen
     events/              lista de eventos + ViewModel (paginação e filtros)
-    setup/               conexão e ajustes
+    setup/               menu de ajustes (SettingsScreen) e conexão (ConnectionScreen)
     components/          VideoPlayer, LiveThumbnail, DayTimeline, EventRow, ...
 ```
 
@@ -49,7 +51,11 @@ app/src/main/java/io/github/frigatecompanion/
   com a 0.14 ou mais nova quando der (ex.: `live.streams` vs. o antigo `live.stream_name`).
 - Docs: https://docs.frigate.video/integrations/api. Um servidor rodando expõe `/api/docs`.
 - Porta 5000 = sem autenticação. Porta 8971 = `POST /api/login` → cookie `frigate_token`.
-- Ao vivo vem do go2rtc via RTSP (porta 8554), com nomes de stream vindos de `cameras.*.live.streams`.
+- Ao vivo vem do go2rtc, com nomes de stream vindos de `cameras.*.live.streams`: RTSP direto
+  (porta 8554) ou, em https/proxy reverso, o WebSocket `/live/mse/api/ws?src=` do nginx do Frigate.
+  Stream ausente em `/api/go2rtc/streams` = sem vídeo ao vivo; o app cai para `latest.jpg`.
+- A porta 8971 usa TLS com certificado autoassinado por padrão: o usuário confia pela impressão
+  digital (nunca aceitar qualquer certificado).
 
 ## Build e verificação
 

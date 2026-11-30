@@ -30,6 +30,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -52,12 +53,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.FrigateEvent
+import io.github.frigatecompanion.data.Go2rtcStreams
+import io.github.frigatecompanion.ui.components.LiveThumbnail
 import io.github.frigatecompanion.data.prettyCameraName
 import io.github.frigatecompanion.ui.components.ControlBar
 import io.github.frigatecompanion.ui.components.EventRow
 import io.github.frigatecompanion.ui.components.FullscreenEffect
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
+import io.github.frigatecompanion.ui.components.liveVideoSource
 import io.github.frigatecompanion.ui.components.saveSnapshot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,7 +120,11 @@ fun LiveScreen(
         }
     }
 
-    val source = remember(stream.second) { api.rtspUrl(stream.second)?.let { VideoSource.Rtsp(it) } }
+    // Sem o stream no go2rtc não há vídeo ao vivo: mostra latest.jpg atualizado a cada segundo.
+    var go2rtc by remember { mutableStateOf<Go2rtcStreams?>(null) }
+    LaunchedEffect(Unit) { go2rtc = api.getGo2rtcStreams() }
+    val imageOnly = go2rtc?.has(stream.second) == false
+    val source = remember(stream.second) { api.liveVideoSource(stream.second) }
 
     // PTZ: só consulta o Frigate se a câmera tiver ONVIF configurado.
     var ptzInfo by remember(cameraName) { mutableStateOf<PtzInfo?>(null) }
@@ -180,7 +188,27 @@ fun LiveScreen(
                     Modifier.fillMaxWidth().aspectRatio(camera?.aspectRatio ?: (16f / 9f))
                 },
             ) {
-                if (source != null) {
+                if (go2rtc == null) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                } else if (imageOnly) {
+                    LiveThumbnail(
+                        camera = cameraName,
+                        intervalMs = 1_000,
+                        height = 720,
+                        showAge = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Text(
+                        "Sem go2rtc: imagem a cada segundo",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(10.dp)
+                            .background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                } else if (source != null) {
                     VideoPlayer(
                         source = source,
                         muted = muted,

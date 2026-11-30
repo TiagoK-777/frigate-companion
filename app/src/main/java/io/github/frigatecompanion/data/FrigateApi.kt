@@ -21,6 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -35,6 +36,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 
 /**
  * Cliente da API HTTP do Frigate (0.14+).
@@ -55,9 +57,19 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     private var token: String? = null
     private val loginLock = Any()
 
+    /** Certificado sendo testado na tela de conexão (ainda não salvo). */
+    @Volatile
+    private var candidatePin: String = ""
+
+    private val trust = PinningTrustManager {
+        setOf(settings().pinnedCertificate, candidatePin).filterTo(mutableSetOf()) { it.isNotBlank() }
+    }
+
     private val baseClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .sslSocketFactory(trust.sslContext().socketFactory, trust)
+        .hostnameVerifier(trust.hostnameVerifier())
         .build()
 
     /** Cliente compartilhado (API, imagens do Coil e vídeos do ExoPlayer). */
@@ -110,15 +122,36 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     /** Testa uma configuração (sem salvar). Retorna o número de câmeras encontradas. */
     suspend fun testConnection(s: ConnectionSettings): Result<Int> = withContext(Dispatchers.IO) {
+        candidatePin = s.pinnedCertificate
+        // Conexões abertas com a confiança antiga não podem ser reaproveitadas.
+        client.connectionPool.evictAll()
         try {
             synchronized(loginLock) { loginBlocking(s) }
             val config = getString("${s.baseUrl}/api/config")
             Result.success(parseCameras(json.parseToJsonElement(config).jsonObject).size)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SSLException) {
+            Result.failure(untrustedCertificate(s) ?: e)
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            candidatePin = ""
         }
+    }
+
+    /** Se o servidor usa um certificado que o sistema não reconhece, devolve os dados dele. */
+    private fun untrustedCertificate(s: ConnectionSettings): UntrustedCertificateException? {
+        val url = s.baseUrl.toHttpUrlOrNull() ?: return null
+        if (!url.isHttps) return null
+        val cert = runCatching { fetchServerCertificate(url.host, url.port) }.getOrNull() ?: return null
+        val fingerprint = cert.sha256()
+        if (fingerprint == s.pinnedCertificate) return null // já confiado: o erro é outro
+        return UntrustedCertificateException(
+            fingerprint = fingerprint,
+            subject = cert.subjectX500Principal.name,
+            selfSigned = cert.subjectX500Principal == cert.issuerX500Principal,
+        )
     }
 
     // ---------- Endpoints ----------
@@ -128,14 +161,15 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         parseCameras(json.parseToJsonElement(config).jsonObject)
     }
 
-    /** Nomes dos streams do go2rtc embutido (`GET /api/go2rtc/streams`). Vazio se falhar. */
-    suspend fun getGo2rtcStreams(): Set<String> = withContext(Dispatchers.IO) {
+    /** Streams do go2rtc embutido (`GET /api/go2rtc/streams`); nomes nulos se a consulta falhar. */
+    suspend fun getGo2rtcStreams(): Go2rtcStreams = withContext(Dispatchers.IO) {
         try {
-            (json.parseToJsonElement(getString(url("/api/go2rtc/streams"))) as? JsonObject)?.keys ?: emptySet()
+            val root = json.parseToJsonElement(getString(url("/api/go2rtc/streams")))
+            Go2rtcStreams((root as? JsonObject)?.keys ?: emptySet())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            emptySet()
+            Go2rtcStreams(null)
         }
     }
 
@@ -313,6 +347,18 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     fun recordingSnapshotUrl(camera: String, time: Double) =
         url("/api/$camera/recordings/${String.format(Locale.US, "%.3f", time)}/snapshot.png")
 
+    /**
+     * Stream ao vivo pelo WebSocket MSE do go2rtc, exposto pelo nginx do Frigate
+     * (o mesmo caminho da interface web). Passa por https e por proxy reverso.
+     */
+    fun mseUrl(stream: String): String {
+        val base = webSocketUrl().removeSuffix("/ws")
+        return "$base/live/mse/api/ws?src=${enc(stream)}"
+    }
+
+    /** true = ao vivo pelo servidor (WebSocket); false = RTSP direto. */
+    val liveOverServer: Boolean get() = settings().liveOverServer
+
     /** Stream ao vivo pelo restream RTSP do go2rtc embutido no Frigate. */
     fun rtspUrl(stream: String): String? {
         val s = settings()
@@ -387,6 +433,13 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     }
 }
 
+/** O servidor apresentou um certificado que o sistema não reconhece. */
+class UntrustedCertificateException(
+    val fingerprint: String,
+    val subject: String,
+    val selfSigned: Boolean,
+) : Exception("Certificado não reconhecido")
+
 /** Mensagem de erro amigável para mostrar na interface. */
 fun Throwable.friendlyMessage(): String = when (this) {
     is FrigateException -> when (code) {
@@ -398,6 +451,8 @@ fun Throwable.friendlyMessage(): String = when (this) {
     is ConnectException -> "Não foi possível conectar. Verifique o IP e a porta."
     is SocketTimeoutException -> "O servidor demorou demais para responder."
     is SerializationException -> "Resposta inesperada do servidor."
+    is UntrustedCertificateException -> "O certificado do servidor não é reconhecido pelo Android."
+    is SSLException -> "Falha na conexão segura (https). Confira se a porta usa TLS."
     is IllegalArgumentException -> "Endereço inválido."
     else -> message ?: javaClass.simpleName
 }

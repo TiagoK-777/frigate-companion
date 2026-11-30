@@ -25,22 +25,47 @@ data class ConnectionSettings(
     val rtspPort: Int = DEFAULT_RTSP_PORT,
     val rtspUsername: String = "",
     val rtspPassword: String = "",
+    val liveMode: LiveMode = LiveMode.AUTO,
+    /** SHA-256 (hex) do certificado autoassinado em que o usuário escolheu confiar. */
+    val pinnedCertificate: String = "",
 ) {
     val isConfigured: Boolean get() = baseUrl.isNotBlank()
     val hasCredentials: Boolean get() = username.isNotBlank()
     val host: String? get() = baseUrl.toHttpUrlOrNull()?.host
+    val isHttps: Boolean get() = baseUrl.startsWith("https://", ignoreCase = true)
+
+    /** Se o ao vivo vai pelo WebSocket do servidor (true) ou pelo RTSP direto (false). */
+    val liveOverServer: Boolean
+        get() = when (liveMode) {
+            LiveMode.AUTO -> isHttps
+            LiveMode.RTSP -> false
+            LiveMode.SERVER -> true
+        }
 
     companion object {
         const val DEFAULT_RTSP_PORT = 8554
 
-        /** "192.168.1.10:5000" -> "http://192.168.1.10:5000" */
+        /**
+         * "192.168.1.10:5000" -> "http://192.168.1.10:5000"
+         * "192.168.1.10:8971" -> "https://192.168.1.10:8971" (a 8971 do Frigate usa TLS)
+         */
         fun normalizeUrl(raw: String): String {
             var url = raw.trim().trimEnd('/')
             if (url.isEmpty()) return url
-            if (!url.contains("://")) url = "http://$url"
+            if (!url.contains("://")) {
+                val scheme = if (url.substringBefore('/').endsWith(":8971")) "https" else "http"
+                url = "$scheme://$url"
+            }
             return url
         }
     }
+}
+
+/** Por onde o vídeo ao vivo chega. */
+enum class LiveMode(val label: String, val description: String) {
+    AUTO("Automático", "RTSP direto em conexões http, pelo servidor em https"),
+    RTSP("RTSP direto", "Mais leve. Exige acesso à porta RTSP do go2rtc"),
+    SERVER("Pelo servidor", "WebSocket do Frigate. Funciona por proxy reverso e fora de casa"),
 }
 
 class SettingsRepository(private val context: Context, scope: CoroutineScope) {
@@ -55,6 +80,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val MULTI_LAYOUT = stringPreferencesKey("multi_view_layout")
+        val LIVE_MODE = stringPreferencesKey("live_mode")
+        val PINNED_CERT = stringPreferencesKey("pinned_certificate")
     }
 
     // null = ainda carregando do disco
@@ -90,6 +117,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             p[Keys.RTSP_PORT] = settings.rtspPort
             p[Keys.RTSP_USERNAME] = settings.rtspUsername
             p[Keys.RTSP_PASSWORD] = settings.rtspPassword
+            p[Keys.LIVE_MODE] = settings.liveMode.name
+            p[Keys.PINNED_CERT] = settings.pinnedCertificate
         }
     }
 
@@ -123,5 +152,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         rtspPort = this[Keys.RTSP_PORT] ?: ConnectionSettings.DEFAULT_RTSP_PORT,
         rtspUsername = this[Keys.RTSP_USERNAME] ?: "",
         rtspPassword = this[Keys.RTSP_PASSWORD] ?: "",
+        liveMode = LiveMode.entries.firstOrNull { it.name == this[Keys.LIVE_MODE] } ?: LiveMode.AUTO,
+        pinnedCertificate = this[Keys.PINNED_CERT] ?: "",
     )
 }

@@ -65,6 +65,15 @@ fun restreamName(path: String): String? {
     return m.groupValues[2].takeIf { it.isNotBlank() }
 }
 
+/**
+ * Streams cadastrados no go2rtc embutido no Frigate. Sem `go2rtc.streams` na configuração
+ * a lista vem vazia e não há vídeo ao vivo (nem RTSP nem MSE): o app mostra `latest.jpg`.
+ * [names] null = não deu para consultar; aí o app tenta o vídeo mesmo assim.
+ */
+data class Go2rtcStreams(val names: Set<String>?) {
+    fun has(stream: String): Boolean = names == null || stream in names
+}
+
 /** Quantas câmeras a grade mostra por página. */
 enum class GridLayout(val perPage: Int?, val label: String) {
     ALL(null, "Todas"),
