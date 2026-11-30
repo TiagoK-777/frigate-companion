@@ -90,11 +90,14 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     private fun authIntercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        val used = token
         val response = chain.proceed(request.withToken())
         val s = settings()
         if (response.code == 401 && s.hasCredentials) {
             response.close()
-            synchronized(loginLock) { loginBlocking(s) }
+            // Várias requisições podem receber 401 juntas: só a primeira refaz o login, as outras
+            // reaproveitam o token novo (logins repetidos fazem o Frigate responder 429).
+            synchronized(loginLock) { if (token == used) loginBlocking(s) }
             return chain.proceed(request.withToken())
         }
         return response
@@ -191,6 +194,51 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         val body = getString(builder.build().toString())
         json.decodeFromString(ListSerializer(FrigateEvent.serializer()), body)
     }
+
+    // ---------- Revisão (0.14+) ----------
+
+    /**
+     * Itens de revisão, do mais novo para o mais antigo. [onlyUnreviewed] = só os não revistos.
+     * Sem `after` o Frigate devolve só as últimas 24 h (e 0 conta como "sem"), por isso vai 1.
+     */
+    suspend fun getReviews(
+        severity: Severity,
+        onlyUnreviewed: Boolean,
+        cameras: String? = null,
+        labels: String? = null,
+        before: Double? = null,
+        limit: Int = 50,
+    ): List<ReviewSegment> = withContext(Dispatchers.IO) {
+        val builder = url("/api/review").toHttpUrl().newBuilder()
+            .addQueryParameter("severity", severity.apiValue)
+            .addQueryParameter("reviewed", if (onlyUnreviewed) "0" else "1")
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("after", "1")
+        cameras?.let { builder.addQueryParameter("cameras", it) }
+        labels?.let { builder.addQueryParameter("labels", it) }
+        before?.let { builder.addQueryParameter("before", String.format(Locale.US, "%.3f", it)) }
+        ReviewSegment.parseList(json.parseToJsonElement(getString(builder.build().toString())))
+    }
+
+    suspend fun getReviewSummary(): ReviewSummary? = withContext(Dispatchers.IO) {
+        ReviewSummary.parse(json.parseToJsonElement(getString(url("/api/review/summary"))))
+    }
+
+    /** Marca como revistos (`POST /api/reviews/viewed`). */
+    suspend fun markReviewed(ids: Collection<String>) = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext
+        val body = buildJsonObject {
+            put("ids", JsonArray(ids.map { JsonPrimitive(it) }))
+        }.toString().toRequestBody("application/json".toMediaType())
+        send(Request.Builder().url(url("/api/reviews/viewed")).post(body).build())
+    }
+
+    /** Volta a marcar como não revisto (`DELETE /api/review/{id}/viewed`). */
+    suspend fun markUnreviewed(id: String) = withContext(Dispatchers.IO) {
+        send(Request.Builder().url(url("/api/review/${enc(id)}/viewed")).delete().build())
+    }
+
+    // ---------- Eventos ----------
 
     suspend fun getEvent(id: String): FrigateEvent = withContext(Dispatchers.IO) {
         json.decodeFromString(FrigateEvent.serializer(), getString(url("/api/events/$id")))
@@ -409,6 +457,12 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) throw FrigateException(r.code, "HTTP ${r.code}")
             return r.body?.string().orEmpty()
+        }
+    }
+
+    private fun send(request: Request) {
+        client.newCall(request).execute().use { r ->
+            if (!r.isSuccessful) throw FrigateException(r.code, "HTTP ${r.code}")
         }
     }
 

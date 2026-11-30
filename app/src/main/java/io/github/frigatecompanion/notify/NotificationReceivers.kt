@@ -4,10 +4,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
 import io.github.frigatecompanion.container
 import kotlinx.coroutines.launch
 
-/** Botões "Pausar" e "Retomar" das notificações. */
+/** Botões "Pausar", "Retomar" e "Marcar como revisto" das notificações. */
 class NotificationActions : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -22,6 +23,14 @@ class NotificationActions : BroadcastReceiver() {
                         container.notificationSettings.update { it.copy(pausedUntil = until) }
                     }
                     ACTION_RESUME -> container.notificationSettings.update { it.copy(pausedUntil = 0) }
+                    ACTION_MARK_REVIEWED -> {
+                        // Some na hora; se o servidor falhar, o item continua não revisto no app.
+                        NotificationManagerCompat.from(context).cancel(intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0))
+                        intent.getStringExtra(EXTRA_REVIEW_ID)?.let { id ->
+                            runCatching { container.api.markReviewed(listOf(id)) }
+                            container.reviews.refresh()
+                        }
+                    }
                 }
             } finally {
                 pending.finish()
@@ -32,12 +41,25 @@ class NotificationActions : BroadcastReceiver() {
     companion object {
         private const val ACTION_SNOOZE = "io.github.frigatecompanion.action.SNOOZE"
         private const val ACTION_RESUME = "io.github.frigatecompanion.action.RESUME"
+        private const val ACTION_MARK_REVIEWED = "io.github.frigatecompanion.action.MARK_REVIEWED"
         private const val EXTRA_MINUTES = "minutes"
+        private const val EXTRA_REVIEW_ID = "review_id"
+        private const val EXTRA_NOTIFICATION_ID = "notification_id"
 
         fun snooze(context: Context, minutes: Int): PendingIntent = broadcast(
             context,
             minutes,
             Intent(context, NotificationActions::class.java).setAction(ACTION_SNOOZE).putExtra(EXTRA_MINUTES, minutes),
+        )
+
+        /** O código do PendingIntent é o id da notificação: cada aviso tem o seu botão. */
+        fun markReviewed(context: Context, reviewId: String, notificationId: Int): PendingIntent = broadcast(
+            context,
+            notificationId,
+            Intent(context, NotificationActions::class.java)
+                .setAction(ACTION_MARK_REVIEWED)
+                .putExtra(EXTRA_REVIEW_ID, reviewId)
+                .putExtra(EXTRA_NOTIFICATION_ID, notificationId),
         )
 
         fun resume(context: Context): PendingIntent =

@@ -20,8 +20,10 @@ pensada para o celular.
 - **Reprodução**: faixa dos últimos 14 dias + calendário, cards dos eventos do dia,
   linha do tempo de 24h com marcadores coloridos por objeto. Toque para assistir
   à gravação contínua (HLS) a partir daquele horário.
-- **Eventos**: lista com filtros por câmera e por objeto, rolagem infinita e
-  "puxar para atualizar".
+- **Revisão**: alertas e detecções do Frigate (0.14+), por padrão só os não revistos, com
+  contador na aba. Abrir um item marca como revisto; também dá para marcar (ou desmarcar) pela
+  lista, todos de uma vez ou direto na notificação. Filtros por câmera e objeto, rolagem
+  infinita e puxar para atualizar.
 - **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
   de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
   Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.
@@ -78,6 +80,7 @@ Endpoints do Frigate usados:
 |---|---|
 | Câmeras e streams | `GET /api/config` |
 | Miniatura ao vivo | `GET /api/{camera}/latest.jpg?h=` |
+| Revisão | `GET /api/review`, `/api/review/summary`, `POST /api/reviews/viewed`, `DELETE /api/review/{id}/viewed` |
 | Eventos | `GET /api/events`, `GET /api/events/{id}` |
 | Mídia do evento | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
@@ -95,11 +98,10 @@ Feito:
 - [x] Grade ao vivo com várias câmeras ao mesmo tempo (usando o substream)
 - [x] Download de clipes
 - [x] Acesso remoto (Tailscale / proxy reverso com HTTPS)
+- [x] Aba **Revisão** (alertas / detecções) com "marcar como revisto", também pela notificação
 
 A fazer (mais importantes primeiro):
 
-- [ ] Aba **Revisão** (alertas / detecções, `/api/review` do Frigate 0.14+): contador de
-      não revistos, "marcar como revisto" no app e como ação da notificação
 - [ ] Endereço local e remoto na mesma conexão, trocando sozinho
       (Wi-Fi de casa vs. Tailscale / proxy)
 - [ ] Chaves por câmera: liga/desliga detecção, gravação, snapshots e áudio

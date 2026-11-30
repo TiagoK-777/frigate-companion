@@ -18,7 +18,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Videocam
@@ -43,7 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.ui.cameras.CamerasScreen
-import io.github.frigatecompanion.ui.events.EventsScreen
+import io.github.frigatecompanion.ui.review.ReviewScreen
 import io.github.frigatecompanion.ui.live.LiveScreen
 import io.github.frigatecompanion.ui.live.MultiLiveScreen
 import io.github.frigatecompanion.ui.player.EventPlayerScreen
@@ -59,7 +64,7 @@ import androidx.navigation.navArgument
 private object Routes {
     const val SETUP = "setup"
     const val CAMERAS = "cameras"
-    const val EVENTS = "events"
+    const val REVIEW = "review"
     const val SEARCH = "search?similar={similar}"
     const val SETTINGS = "settings"
     const val SETTINGS_CONNECTION = "settings/connection"
@@ -80,8 +85,9 @@ private object Routes {
 
 /** Tela que uma notificação pediu para abrir. */
 sealed interface OpenRequest {
-    data class Event(val id: String) : OpenRequest
-    data object Events : OpenRequest
+    /** [reviewId] = revisão da notificação, marcada como revista ao abrir. */
+    data class Event(val id: String, val reviewId: String? = null) : OpenRequest
+    data object Review : OpenRequest
     data object NotificationSettings : OpenRequest
 }
 
@@ -90,7 +96,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab(Routes.CAMERAS, "Câmeras", Icons.Filled.Videocam),
-    Tab(Routes.EVENTS, "Eventos", Icons.Filled.Notifications),
+    Tab(Routes.REVIEW, "Revisão", Icons.Filled.Inbox),
     Tab(Routes.SEARCH, "Pesquisa", Icons.Filled.Search, target = Routes.search()),
     Tab(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
 )
@@ -114,13 +120,29 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
     // Ao trocar de tela a barra sempre reaparece.
     LaunchedEffect(currentRoute) { bottomBar.visible = true }
 
+    val scope = rememberCoroutineScope()
+    val reviewSummary by container.reviews.summary.collectAsStateWithLifecycle()
+    // Contador de alertas não revistos na aba: atualiza sempre que o app volta à frente.
+    LifecycleResumeEffect(loaded.isConfigured) {
+        val job = if (loaded.isConfigured) scope.launch { container.reviews.refresh() } else null
+        onPauseOrDispose { job?.cancel() }
+    }
+
     // Toque numa notificação: abre a tela pedida por cima da atual (sem conexão, fica na configuração).
     LaunchedEffect(openRequest) {
         val request = openRequest ?: return@LaunchedEffect
         if (startDestination != Routes.SETUP) {
             when (request) {
-                is OpenRequest.Event -> navController.navigate(Routes.event(request.id))
-                OpenRequest.Events -> navController.navigate(Routes.EVENTS) {
+                is OpenRequest.Event -> {
+                    navController.navigate(Routes.event(request.id))
+                    request.reviewId?.let { id ->
+                        scope.launch {
+                            runCatching { container.api.markReviewed(listOf(id)) }
+                            container.reviews.refresh()
+                        }
+                    }
+                }
+                OpenRequest.Review -> navController.navigate(Routes.REVIEW) {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
                     restoreState = true
@@ -153,7 +175,14 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(tab.icon, contentDescription = null) },
+                            icon = {
+                                val badge = if (tab.route == Routes.REVIEW) reviewSummary?.unreviewedAlerts ?: 0 else 0
+                                BadgedBox(badge = {
+                                    if (badge > 0) Badge { Text(if (badge > 99) "99+" else badge.toString()) }
+                                }) {
+                                    Icon(tab.icon, contentDescription = null)
+                                }
+                            },
                             label = { Text(tab.label) },
                         )
                     }
@@ -186,8 +215,11 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onOpenPlayback = { navController.navigate(Routes.playback(it)) },
                 )
             }
-            composable(Routes.EVENTS) {
-                EventsScreen(onOpenEvent = { navController.navigate(Routes.event(it)) })
+            composable(Routes.REVIEW) {
+                ReviewScreen(
+                    onOpenEvent = { navController.navigate(Routes.event(it)) },
+                    onOpenPlayback = { navController.navigate(Routes.playback(it)) },
+                )
             }
             composable(
                 Routes.SEARCH,

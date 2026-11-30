@@ -43,8 +43,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun Intent.toOpenRequest(): OpenRequest? = when (getStringExtra(EXTRA_OPEN)) {
-        OPEN_EVENT -> getStringExtra(EXTRA_EVENT_ID)?.let { OpenRequest.Event(it) } ?: OpenRequest.Events
-        OPEN_EVENTS -> OpenRequest.Events
+        OPEN_EVENT -> getStringExtra(EXTRA_EVENT_ID)?.let { OpenRequest.Event(it, getStringExtra(EXTRA_REVIEW_ID)) }
+            ?: OpenRequest.Review
+        OPEN_REVIEW -> OpenRequest.Review
         OPEN_NOTIFICATION_SETTINGS -> OpenRequest.NotificationSettings
         else -> null
     }
@@ -53,7 +54,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN = "open"
         const val EXTRA_EVENT_ID = "event_id"
         const val OPEN_EVENT = "event"
-        const val OPEN_EVENTS = "events"
+        const val EXTRA_REVIEW_ID = "review_id"
+        const val OPEN_REVIEW = "review"
         const val OPEN_NOTIFICATION_SETTINGS = "notification_settings"
     }
 }

@@ -8,6 +8,7 @@ import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.ClipDownloader
 import io.github.frigatecompanion.data.FrigateApi
 import io.github.frigatecompanion.data.NotificationSettingsRepository
+import io.github.frigatecompanion.data.ReviewStore
 import io.github.frigatecompanion.data.SettingsRepository
 import io.github.frigatecompanion.notify.MonitorStatus
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context, scope)
     val api = FrigateApi { settings.current }
     val cameras = CameraStore(api)
+    val reviews = ReviewStore(api)
     val downloads = ClipDownloader(context, api, scope)
     val notificationSettings = NotificationSettingsRepository(context)
 

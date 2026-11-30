@@ -120,8 +120,9 @@ object Notifier {
             .setPriority(if (alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setGroup(GROUP_REVIEWS)
             .setContentIntent(
-                openApp(context, if (eventId != null) MainActivity.OPEN_EVENT else MainActivity.OPEN_EVENTS, eventId, id),
+                openApp(context, if (eventId != null) MainActivity.OPEN_EVENT else MainActivity.OPEN_REVIEW, eventId, id, review.id),
             )
+            .addAction(0, "Marcar como revisto", NotificationActions.markReviewed(context, review.id, id))
             .addAction(0, "Pausar 1 h", NotificationActions.snooze(context, 60))
         if (image != null) {
             builder.setLargeIcon(image)
@@ -155,11 +156,18 @@ object Notifier {
             ?.let { (if (review.zones.size == 1) "zona " else "zonas ") + it },
     ).joinToString(" · ")
 
-    private fun openApp(context: Context, open: String, eventId: String?, requestCode: Int): PendingIntent {
+    private fun openApp(
+        context: Context,
+        open: String,
+        eventId: String?,
+        requestCode: Int,
+        reviewId: String? = null,
+    ): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_OPEN, open)
             eventId?.let { putExtra(MainActivity.EXTRA_EVENT_ID, it) }
+            reviewId?.let { putExtra(MainActivity.EXTRA_REVIEW_ID, it) }
         }
         return PendingIntent.getActivity(
             context,

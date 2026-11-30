@@ -33,6 +33,7 @@ app/src/main/java/io/github/frigatecompanion/
     Tls.kt               certificado autoassinado fixado pelo usuário (SHA-256)
     MseDataSource.kt     ao vivo pelo WebSocket MSE do go2rtc (fMP4 para o ExoPlayer)
     Models.kt            Camera, FrigateEvent
+    Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)
     SettingsRepository   DataStore com a conexão
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
@@ -42,7 +43,7 @@ app/src/main/java/io/github/frigatecompanion/
     cameras/             início (cards das câmeras)
     live/                ao vivo + barra de controles
     player/              PlaybackScreen (linha do tempo 24h) e EventPlayerScreen
-    events/              lista de eventos + ViewModel (paginação e filtros)
+    review/              revisão (alertas/detecções) + ViewModel (paginação, filtros, revisto)
     setup/               menu de ajustes (SettingsScreen) e conexão (ConnectionScreen)
     components/          VideoPlayer, LiveThumbnail, DayTimeline, EventRow, ...
 ```

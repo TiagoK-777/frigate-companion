@@ -21,8 +21,10 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Playback**: strip of the last 14 days + calendar, cards for the day's events and
   a 24h timeline with markers colored by object. Tap to watch the continuous
   recording (HLS) from that moment.
-- **Events**: list with camera and object filters, infinite scroll and
-  pull to refresh.
+- **Review**: Frigate's alerts and detections (0.14+), showing only unreviewed items by
+  default, with an unreviewed count on the tab. Opening an item marks it as reviewed; it can
+  also be marked (or unmarked) from the list, all at once, or straight from the notification.
+  Camera and object filters, infinite scroll and pull to refresh.
 - **Search**: semantic text search (e.g. "white car") and "find similar" from an
   event, with filters for time range, cameras, objects, license plates (LPR) and
   recognized names. Requires `semantic_search` enabled in Frigate. Without text,
@@ -80,6 +82,7 @@ Frigate endpoints used:
 |---|---|
 | Cameras and streams | `GET /api/config` |
 | Live thumbnail | `GET /api/{camera}/latest.jpg?h=` |
+| Review | `GET /api/review`, `/api/review/summary`, `POST /api/reviews/viewed`, `DELETE /api/review/{id}/viewed` |
 | Events | `GET /api/events`, `GET /api/events/{id}` |
 | Event media | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Continuous recording | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
@@ -97,11 +100,10 @@ Done:
 - [x] Live grid with several cameras at once (using the substream)
 - [x] Clip download
 - [x] Remote access (Tailscale / reverse proxy with HTTPS)
+- [x] **Review** tab (alerts / detections) with "mark as reviewed", also from the notification
 
 Next (most important first):
 
-- [ ] **Review** tab (alerts / detections, Frigate 0.14+ `/api/review`): unreviewed badge,
-      "mark as reviewed" in the app and as a notification action
 - [ ] Local and remote address on the same connection, switching automatically
       (home Wi-Fi vs. Tailscale / proxy)
 - [ ] Camera switches: detection, recording, snapshots and audio on/off
