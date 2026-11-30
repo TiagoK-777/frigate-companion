@@ -20,6 +20,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
+import okhttp3.CacheControl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -309,7 +310,9 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     suspend fun fetchBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
-            client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            // no-cache: pede ao proxy que confira com o Frigate em vez de usar uma cópia guardada.
+            val request = Request.Builder().url(url).cacheControl(CacheControl.FORCE_NETWORK).build()
+            client.newCall(request).execute().use { r ->
                 if (r.isSuccessful) r.body?.bytes() else null
             }
         } catch (e: CancellationException) {
@@ -332,8 +335,16 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     private fun url(path: String) = settings().baseUrl + path
 
+    /**
+     * Imagem mais recente da câmera. O parâmetro `cache` muda a cada pedido: sem ele, proxies
+     * reversos e CDNs (ex.: Cloudflare) guardam o `.jpg` e devolvem sempre a mesma imagem antiga.
+     */
     fun latestImageUrl(camera: String, height: Int? = null): String =
-        url("/api/$camera/latest.jpg") + (height?.let { "?h=$it" } ?: "")
+        url("/api/$camera/latest.jpg").toHttpUrl().newBuilder()
+            .apply { height?.let { addQueryParameter("h", it.toString()) } }
+            .addQueryParameter("cache", System.currentTimeMillis().toString())
+            .build()
+            .toString()
 
     fun eventThumbnailUrl(id: String) = url("/api/events/$id/thumbnail.jpg")
     fun eventSnapshotUrl(id: String) = url("/api/events/$id/snapshot.jpg?bbox=1")
