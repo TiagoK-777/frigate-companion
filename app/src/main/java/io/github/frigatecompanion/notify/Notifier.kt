@@ -105,7 +105,8 @@ object Notifier {
     fun showReview(context: Context, review: ReviewMessage, image: Bitmap?) {
         if (!canPost(context)) return
         val alert = review.severity == ReviewMessage.ALERT
-        val id = review.id.hashCode()
+        // Um aviso por objeto: a mesma revisão pode avisar de novo quando chega outra passagem.
+        val id = (review.id + "|" + review.detections.firstOrNull().orEmpty()).hashCode()
         val eventId = review.detections.firstOrNull()
 
         val builder = NotificationCompat.Builder(context, if (alert) CHANNEL_ALERTS else CHANNEL_DETECTIONS)

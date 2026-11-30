@@ -198,38 +198,56 @@ data class ReviewMessage(
 }
 
 /**
- * Decide quais revisões viram notificação: cada revisão avisa uma vez só (mesmo que mude
- * depois) e cada câmera respeita o intervalo mínimo entre avisos.
- * Só `new` e `update` contam: a revisão pode passar a ser alerta ou ganhar um objeto ou
- * uma zona no meio do caminho. O `end` chega tarde demais para ser útil.
+ * Decide quais revisões viram notificação. Uma revisão do Frigate pode durar minutos e juntar
+ * várias passagens (objetos rastreados) seguidas; por isso a revisão avisa de novo sempre que
+ * ganha um objeto que ainda não foi avisado. Cada câmera respeita o intervalo mínimo entre avisos.
+ * Só `new` e `update` contam: a revisão pode passar a ser alerta ou ganhar um objeto ou uma zona
+ * no meio do caminho. O `end` chega tarde demais para ser útil.
  */
 class NotificationGate(private val maxRemembered: Int = 300) {
-    private val handled = LinkedHashSet<String>()
+    /** Revisão -> objetos já avisados (ou silenciados pelo intervalo). */
+    private val notified = LinkedHashMap<String, Set<String>>()
     private val lastByCamera = HashMap<String, Long>()
 
+    /**
+     * Objetos novos que justificam um aviso agora, ou null se não for para avisar.
+     * [eligible] = objetos da revisão que contam (ex.: só os que entraram na zona exigida).
+     * Lista vazia = avisar a revisão em si (primeiro aviso de uma revisão sem objetos conhecidos).
+     */
     @Synchronized
+    fun newDetections(
+        review: ReviewMessage,
+        settings: NotificationSettings,
+        nowMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        eligible: List<String> = review.detections,
+    ): List<String>? {
+        if (review.type != "new" && review.type != "update") return null
+        if (!settings.accepts(review, nowMillis, zone)) return null
+        val seen = notified[review.id]
+        val fresh = eligible.filter { seen == null || it !in seen }
+        if (seen != null && fresh.isEmpty()) return null
+
+        // Objetos decididos: não avisam depois, nem se o intervalo acabar.
+        remember(review.id, seen.orEmpty() + eligible)
+        val last = lastByCamera[review.camera]
+        val cooldown = settings.cooldownMinutes * 60_000L
+        if (cooldown > 0 && last != null && nowMillis - last < cooldown) return null
+        lastByCamera[review.camera] = nowMillis
+        return fresh
+    }
+
     fun shouldNotify(
         review: ReviewMessage,
         settings: NotificationSettings,
         nowMillis: Long,
         zone: ZoneId = ZoneId.systemDefault(),
-    ): Boolean {
-        if (review.type != "new" && review.type != "update") return false
-        if (review.id in handled) return false
-        if (!settings.accepts(review, nowMillis, zone)) return false
+    ): Boolean = newDetections(review, settings, nowMillis, zone) != null
 
-        // A partir daqui a revisão está decidida: não avisa depois, nem se o intervalo acabar.
-        remember(review.id)
-        val last = lastByCamera[review.camera]
-        val cooldown = settings.cooldownMinutes * 60_000L
-        if (cooldown > 0 && last != null && nowMillis - last < cooldown) return false
-        lastByCamera[review.camera] = nowMillis
-        return true
-    }
-
-    private fun remember(id: String) {
-        handled += id
-        if (handled.size > maxRemembered) handled.remove(handled.first())
+    private fun remember(id: String, detections: Set<String>) {
+        notified.remove(id)
+        notified[id] = detections
+        if (notified.size > maxRemembered) notified.remove(notified.keys.first())
     }
 }
 
@@ -323,7 +341,20 @@ class ReviewTracker(private val gate: NotificationGate = NotificationGate()) {
     ): ReviewMessage? {
         val extra = review.detections.flatMap { zonesByObject[it].orEmpty() }
         val merged = if (extra.all { it in review.zones }) review else review.copy(zones = (review.zones + extra).distinct())
-        return merged.takeIf { gate.shouldNotify(it, settings, nowMillis, zone) }
+
+        // Com zona exigida, só contam os objetos que entraram nela. Se nenhum objeto da revisão
+        // tem zonas conhecidas (o tópico events não chegou), vale a zona da própria revisão.
+        val required = settings.zonesFor(review.camera)
+        val eligible = if (required.isEmpty()) {
+            merged.detections
+        } else {
+            merged.detections.filter { d -> zonesByObject[d].orEmpty().any { it in required } }
+                .ifEmpty { if (merged.detections.none { it in zonesByObject }) merged.detections else emptyList() }
+        }
+        val fresh = gate.newDetections(merged, settings, nowMillis, zone, eligible) ?: return null
+        // O objeto mais recente vai primeiro: é a imagem dele que a notificação mostra e abre.
+        val primary = fresh.lastOrNull() ?: return merged
+        return merged.copy(detections = listOf(primary) + merged.detections.filter { it != primary })
     }
 
     private companion object {

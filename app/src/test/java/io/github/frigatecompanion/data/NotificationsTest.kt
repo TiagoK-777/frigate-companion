@@ -163,6 +163,44 @@ class NotificationsTest {
     }
 
     @Test
+    fun novaPassagemNaMesmaRevisaoAvisaDeNovo() {
+        val tracker = ReviewTracker()
+        val r = review(id = "rev", camera = "teste")
+        assertEquals("ev1", tracker.onReview(r, on, monday(10), utc)!!.detections.first())
+        // Mesma revisão, mesmo objeto: nada.
+        assertNull(tracker.onReview(r.copy(type = "update"), on, monday(10, 1), utc))
+        // Outra pessoa (ou outra passagem) entra na revisão ainda aberta: avisa, com ela em primeiro.
+        val segunda = tracker.onReview(r.copy(type = "update", detections = listOf("ev1", "ev2")), on, monday(10, 2), utc)
+        assertEquals(listOf("ev2", "ev1"), segunda!!.detections)
+        assertNull(tracker.onReview(r.copy(type = "update", detections = listOf("ev1", "ev2")), on, monday(10, 3), utc))
+    }
+
+    @Test
+    fun novaPassagemRespeitaIntervalo() {
+        val tracker = ReviewTracker()
+        val s = on.copy(cooldownMinutes = 5)
+        val r = review(id = "rev", camera = "teste")
+        assertNotNull(tracker.onReview(r, s, monday(10), utc))
+        assertNull(tracker.onReview(r.copy(type = "update", detections = listOf("ev1", "ev2")), s, monday(10, 2), utc))
+        assertNotNull(tracker.onReview(r.copy(type = "update", detections = listOf("ev1", "ev2", "ev3")), s, monday(10, 6), utc))
+    }
+
+    @Test
+    fun comZonaSoAvisaObjetoNovoQueEntrouNaZona() {
+        val tracker = ReviewTracker()
+        val s = on.copy(zones = setOf(NotificationSettings.zoneKey("casa", "alarme")))
+        val r = review(id = "rev", camera = "casa")
+        tracker.onObject(ObjectUpdate("ev1", "casa", "person", listOf("alarme")), s, monday(10), utc)
+        assertNotNull(tracker.onReview(r, s, monday(10), utc))
+        // ev2 entra na revisão fora da zona: não avisa.
+        val r2 = r.copy(type = "update", zones = listOf("alarme"), detections = listOf("ev1", "ev2"))
+        assertNull(tracker.onReview(r2, s, monday(10, 1), utc))
+        // ev2 entra na zona: avisa.
+        val avisos = tracker.onObject(ObjectUpdate("ev2", "casa", "person", listOf("alarme")), s, monday(10, 2), utc)
+        assertEquals("ev2", avisos.single().detections.first())
+    }
+
+    @Test
     fun atualizacaoQuePassaNoFiltroAvisa() {
         val gate = NotificationGate()
         val carros = on.copy(labels = setOf("car"))
