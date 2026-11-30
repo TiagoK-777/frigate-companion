@@ -92,12 +92,14 @@ Frigate endpoints used:
 
 - [x] Event notifications (Frigate WebSocket, no third-party push)
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
-- [ ] Live grid with several cameras at once (using the substream)
+- [x] Live grid with several cameras at once (using the substream)
 - [ ] Two-way audio (go2rtc backchannel)
-- [ ] Clip download
+- [x] Clip download
 - [x] Remote access (Tailscale / reverse proxy with HTTPS)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Translations (move strings to `strings.xml`)
+- [ ] Detect a new version from github and auto update
+- [ ] Translations
 
 ## License
 
