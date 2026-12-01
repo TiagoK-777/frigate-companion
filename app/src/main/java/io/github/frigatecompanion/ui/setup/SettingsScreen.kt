@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.frigatecompanion.container
@@ -44,7 +45,7 @@ fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit
                 ListItem(
                     headlineContent = { Text("Conexão com o servidor") },
                     supportingContent = {
-                        Text(settings?.baseUrl?.takeIf { it.isNotBlank() } ?: "Não configurada")
+                        OneLine(settings?.baseUrl?.takeIf { it.isNotBlank() } ?: "Não configurada")
                     },
                     leadingContent = { Icon(Icons.Filled.Dns, contentDescription = null) },
                     trailingContent = {
@@ -56,7 +57,7 @@ fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit
             item(key = "status") {
                 ListItem(
                     headlineContent = { Text("Status do servidor") },
-                    supportingContent = { Text("Versão, CPU, detectores, armazenamento e câmeras") },
+                    supportingContent = { OneLine("Métricas, detectores, discos e câmeras") },
                     leadingContent = { Icon(Icons.Filled.MonitorHeart, contentDescription = null) },
                     trailingContent = {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -68,7 +69,7 @@ fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit
                 ListItem(
                     headlineContent = { Text("Notificações") },
                     supportingContent = {
-                        Text(if (notifications?.enabled == true) status.text else "Desligadas")
+                        OneLine(if (notifications?.enabled == true) status.text else "Desligadas")
                     },
                     leadingContent = { Icon(Icons.Filled.NotificationsActive, contentDescription = null) },
                     trailingContent = {
@@ -81,11 +82,21 @@ fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit
                 ListItem(
                     headlineContent = { Text("Frigate Companion") },
                     supportingContent = {
-                        Text(listOfNotNull(version?.let { "Versão $it" }, "App não oficial").joinToString(" · "))
+                        // O aviso vem antes: em builds locais a versão é longa e pode ser cortada.
+                        OneLine(listOfNotNull("App não oficial", version?.let { "versão $it" }).joinToString(" · "))
                     },
                     leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
                 )
             }
         }
     }
+}
+
+/**
+ * Texto de apoio numa linha só: com duas linhas o ListItem vira de três linhas e o Material 3
+ * prende ícone e seta no topo, desalinhando com as outras entradas do menu.
+ */
+@Composable
+private fun OneLine(text: String) {
+    Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
