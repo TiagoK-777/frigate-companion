@@ -95,6 +95,8 @@ data class NotificationSettings(
     val awayMode: AwayMode = AwayMode.ALWAYS,
     /** Horário usado fora de casa com [AwayMode.SCHEDULE] (vale para todas as câmeras). */
     val awaySchedule: NotificationSchedule = NotificationSchedule(),
+    /** Minutos longe do Wi-Fi de casa até contar como fora (0 = na hora). */
+    val awayDelayMinutes: Int = 3,
 ) {
     val homeAwayEnabled: Boolean get() = homeSsids.isNotEmpty()
 

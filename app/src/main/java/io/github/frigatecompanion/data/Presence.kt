@@ -41,7 +41,7 @@ sealed interface WifiState {
  * reiniciando não trocarem o modo. Sem informação (Wi-Fi desligado, nome escondido) conta como
  * fora: no pior caso chega aviso a mais, nunca a menos.
  */
-class PresenceTracker(private val awayDelayMillis: Long = DEFAULT_AWAY_DELAY_MS) {
+class PresenceTracker(var awayDelayMillis: Long = DEFAULT_AWAY_DELAY_MS) {
     var presence: Presence = Presence.AWAY
         private set
     private var leftAt: Long? = null

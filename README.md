@@ -35,7 +35,7 @@ live cameras, events and continuous recording playback, built for the phone.
   Filters by camera, object and zone (a camera with marked zones only notifies inside
   them), a weekly hour-by-hour schedule (default and per camera), a per-camera
   cooldown and "pause for a while". **Home / away mode**: register your home Wi-Fi networks and,
-  when the phone is not on them (for a few minutes), notify at any time or on a separate
+  when the phone has been off them for a configurable time (3 min by default), notify at any time or on a separate
   schedule. Android only reveals the Wi-Fi name to apps with location access ("allow all the
   time" for it to work with the app closed); the app doesn't use GPS. Tip: let the app ignore battery optimization so
   Android doesn't drop the connection while the screen is off.

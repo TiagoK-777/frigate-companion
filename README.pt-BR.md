@@ -33,7 +33,7 @@ pensada para o celular.
   nem Firebase). Filtros por câmera, objeto e zona (câmera com zona marcada só avisa dentro dela),
   agenda semanal hora a hora (padrão e por câmera),
   intervalo mínimo por câmera e "pausar por um tempo". **Modo em casa / fora**: cadastre as redes
-  Wi-Fi de casa e, quando o celular sai delas (por alguns minutos), avise a qualquer hora ou num
+  Wi-Fi de casa e, quando o celular fica longe delas por um tempo configurável (3 min por padrão), avise a qualquer hora ou num
   horário próprio. O Android só revela o nome do Wi-Fi para apps com acesso à localização
   ("permitir o tempo todo" para funcionar com o app fechado); o app não usa o GPS. Dica: libere o app da otimização
   de bateria para o Android não derrubar a conexão com a tela desligada.

@@ -317,6 +317,7 @@ class NotificationService : Service() {
     /** Recalcula em casa / fora e os ajustes que valem; agenda a confirmação de saída de casa. */
     private fun updatePresence() {
         val now = System.currentTimeMillis()
+        presenceTracker.awayDelayMillis = savedSettings.awayDelayMinutes * 60_000L
         val presence = presenceTracker.update(wifi, savedSettings.homeSsids, now)
         settings = savedSettings.forPresence(presence)
         container.presenceStatus.value =

@@ -115,6 +115,7 @@ import java.time.DayOfWeek
 
 private val COOLDOWN_OPTIONS = listOf(0, 1, 2, 5, 10, 15, 30)
 private val PAUSE_OPTIONS = listOf(30, 60, 120, 240, 480)
+private val AWAY_DELAY_OPTIONS = listOf(0, 1, 3, 5, 10, 15, 30)
 
 private enum class Sheet { CAMERAS, LABELS, ZONES }
 
@@ -182,6 +183,7 @@ fun NotificationSettingsScreen(
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var homeDialog by remember { mutableStateOf(false) }
     var awayDialog by remember { mutableStateOf(false) }
+    var awayDelayDialog by remember { mutableStateOf(false) }
     var cooldownDialog by remember { mutableStateOf(false) }
     var pauseDialog by remember { mutableStateOf(false) }
 
@@ -410,7 +412,7 @@ fun NotificationSettingsScreen(
                     // O serviço manda (ele espera alguns minutos antes de considerar a saída);
                     // com as notificações desligadas, vale o Wi-Fi visto pela tela.
                     val presence = presenceStatus?.presence ?: if (atHomeNow) Presence.HOME else Presence.AWAY
-                    val leaving = presence == Presence.HOME && currentWifi != null && !atHomeNow
+                    val leaving = presence == Presence.HOME && currentWifi != null && !atHomeNow && s.awayDelayMinutes > 0
                     ListItem(
                         headlineContent = { Text(if (presence == Presence.HOME) "Agora: em casa" else "Agora: fora de casa") },
                         supportingContent = {
@@ -422,7 +424,7 @@ fun NotificationSettingsScreen(
                                         WifiState.NotConnected -> "Sem Wi-Fi"
                                         null -> null
                                     },
-                                    if (leaving) "confirmando a saída em até 3 min" else null,
+                                    if (leaving) "confirmando a saída em até ${durationLabel(s.awayDelayMinutes)}" else null,
                                 ).joinToString(" · ").ifEmpty { "Verificando o Wi-Fi…" },
                             )
                         },
@@ -440,6 +442,14 @@ fun NotificationSettingsScreen(
                         subtitle = awayModeLabel(s.awayMode),
                         icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                         onClick = { awayDialog = true },
+                    )
+                }
+                item(key = "away-delay") {
+                    NavRow(
+                        title = "Tempo para contar como fora",
+                        subtitle = awayDelayLabel(s.awayDelayMinutes),
+                        icon = Icons.Filled.Timer,
+                        onClick = { awayDelayDialog = true },
                     )
                 }
                 if (s.awayMode == AwayMode.SCHEDULE) {
@@ -568,6 +578,17 @@ fun NotificationSettingsScreen(
                 onSelect = { v -> update { it.copy(awayMode = AwayMode.entries[v]) }; awayDialog = false },
             )
         }
+        if (awayDelayDialog) {
+            ChoiceDialog(
+                title = "Tempo para contar como fora",
+                text = "Quanto tempo longe do Wi-Fi de casa até valerem as regras de fora. Evita trocar o modo numa queda rápida do Wi-Fi.",
+                options = AWAY_DELAY_OPTIONS,
+                selected = s.awayDelayMinutes,
+                label = ::awayDelayLabel,
+                onDismiss = { awayDelayDialog = false },
+                onSelect = { v -> update { it.copy(awayDelayMinutes = v) }; awayDelayDialog = false },
+            )
+        }
         if (pauseDialog) {
             ChoiceDialog(
                 title = "Pausar notificações",
@@ -665,6 +686,9 @@ private fun HomeNetworksDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Concluir") } },
     )
 }
+
+private fun awayDelayLabel(minutes: Int) =
+    if (minutes == 0) "Na hora, ao sair do Wi-Fi" else "${durationLabel(minutes)} longe do Wi-Fi"
 
 private fun awayModeLabel(mode: AwayMode) = when (mode) {
     AwayMode.SAME -> "Mesmo horário de casa"

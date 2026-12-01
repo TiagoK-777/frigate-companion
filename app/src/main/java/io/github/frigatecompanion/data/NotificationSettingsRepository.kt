@@ -36,6 +36,7 @@ class NotificationSettingsRepository(private val context: Context) {
         val HOME_SSIDS = stringSetPreferencesKey("home_ssids")
         val AWAY_MODE = stringPreferencesKey("away_mode")
         val AWAY_SCHEDULE = stringPreferencesKey("away_schedule")
+        val AWAY_DELAY = intPreferencesKey("away_delay_minutes")
     }
 
     val settings: Flow<NotificationSettings> =
@@ -64,6 +65,7 @@ class NotificationSettingsRepository(private val context: Context) {
             homeSsids = this[Keys.HOME_SSIDS] ?: emptySet(),
             awayMode = AwayMode.entries.firstOrNull { it.name == this[Keys.AWAY_MODE] } ?: defaults.awayMode,
             awaySchedule = NotificationSchedule.decode(this[Keys.AWAY_SCHEDULE]),
+            awayDelayMinutes = this[Keys.AWAY_DELAY] ?: defaults.awayDelayMinutes,
         )
     }
 
@@ -82,6 +84,7 @@ class NotificationSettingsRepository(private val context: Context) {
         this[Keys.HOME_SSIDS] = s.homeSsids
         this[Keys.AWAY_MODE] = s.awayMode.name
         this[Keys.AWAY_SCHEDULE] = s.awaySchedule.encode()
+        this[Keys.AWAY_DELAY] = s.awayDelayMinutes
     }
 }
 

@@ -46,6 +46,21 @@ class PresenceTest {
     }
 
     @Test
+    fun `atraso zero sai na hora e o atraso pode mudar no meio`() {
+        val t = PresenceTracker(awayDelayMillis = 0)
+        t.update(WifiState.Connected("Casa"), home, 0)
+        assertEquals(Presence.AWAY, t.update(WifiState.NotConnected, home, 1))
+
+        t.awayDelayMillis = 10 * min
+        t.update(WifiState.Connected("Casa"), home, 0)
+        assertEquals(Presence.HOME, t.update(WifiState.NotConnected, home, 1 * min))
+        // Usuário reduz o tempo para 2 min: a saída é confirmada na próxima conferência.
+        t.awayDelayMillis = 2 * min
+        assertEquals(3 * min, t.recheckAt())
+        assertEquals(Presence.AWAY, t.update(WifiState.NotConnected, home, 3 * min))
+    }
+
+    @Test
     fun `nome escondido ou sem Wi-Fi conta como fora`() {
         val t = PresenceTracker()
         assertEquals(Presence.AWAY, t.update(WifiState.Unreadable, home, 0))
