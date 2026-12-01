@@ -44,6 +44,9 @@ live cameras, events and continuous recording playback, built for the phone.
   per-camera fps, connection quality, reconnects and recording usage, and enrichment speeds.
   Refreshes every 10 s while open.
 - **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
+- **Updates**: checks GitHub Releases once a day (stable or beta channel), notifies, downloads
+  the APK, checks its SHA-256 and hands it to the Android installer, which asks for confirmation.
+  Can be turned off.
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
   password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
   after checking their SHA-256 fingerprint.
@@ -98,6 +101,7 @@ Frigate endpoints used:
 | Server status | `GET /api/stats`, `/api/stats/history?keys=detectors,service`, `/api/recordings/storage` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
 | Notifications | WebSocket `/ws` (topics `reviews` and `events`, for zones) + review thumbnail `/clips/review/...` |
+| App updates | `api.github.com/repos/TiagoK-777/frigate-companion/releases` (no Frigate token) |
 | Login | `POST /api/login` → `frigate_token` cookie |
 
 ## Roadmap
@@ -111,6 +115,7 @@ Done:
 - [x] **Review** tab (alerts / detections) with "mark as reviewed", also from the notification
 - [x] Server status (`/api/stats`)
 - [x] Home / away mode by Wi-Fi (in the app only, nothing changes on the server)
+- [x] Updates from GitHub Releases (stable / beta)
 
 Next (most important first):
 
@@ -125,7 +130,6 @@ Next (most important first):
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
-- [ ] Detect a new version on GitHub and update the app
 - [ ] Translations (move strings to `strings.xml`)
 
 ## License

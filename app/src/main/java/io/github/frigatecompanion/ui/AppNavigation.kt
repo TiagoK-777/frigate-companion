@@ -57,6 +57,7 @@ import io.github.frigatecompanion.ui.setup.ConnectionScreen
 import io.github.frigatecompanion.ui.setup.NotificationSettingsScreen
 import io.github.frigatecompanion.ui.setup.ScheduleScreen
 import io.github.frigatecompanion.ui.setup.SettingsScreen
+import io.github.frigatecompanion.ui.setup.UpdatesScreen
 import io.github.frigatecompanion.ui.status.ServerStatusScreen
 import io.github.frigatecompanion.ui.search.SearchScreen
 import androidx.navigation.NavType
@@ -70,6 +71,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val SETTINGS_CONNECTION = "settings/connection"
     const val SETTINGS_STATUS = "settings/status"
+    const val SETTINGS_UPDATES = "settings/updates"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}&away={away}"
     const val LIVE = "live/{camera}"
@@ -92,6 +94,7 @@ sealed interface OpenRequest {
     data class Event(val id: String, val reviewId: String? = null) : OpenRequest
     data object Review : OpenRequest
     data object NotificationSettings : OpenRequest
+    data object Updates : OpenRequest
 }
 
 /** [route] = padrão registrado no NavHost; [target] = para onde a aba navega. */
@@ -151,6 +154,9 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     restoreState = true
                 }
                 OpenRequest.NotificationSettings -> navController.navigate(Routes.SETTINGS_NOTIFICATIONS) {
+                    launchSingleTop = true
+                }
+                OpenRequest.Updates -> navController.navigate(Routes.SETTINGS_UPDATES) {
                     launchSingleTop = true
                 }
             }
@@ -238,7 +244,11 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onOpenConnection = { navController.navigate(Routes.SETTINGS_CONNECTION) },
                     onOpenNotifications = { navController.navigate(Routes.SETTINGS_NOTIFICATIONS) },
                     onOpenStatus = { navController.navigate(Routes.SETTINGS_STATUS) },
+                    onOpenUpdates = { navController.navigate(Routes.SETTINGS_UPDATES) },
                 )
+            }
+            composable(Routes.SETTINGS_UPDATES) {
+                UpdatesScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS_STATUS) {
                 ServerStatusScreen(onBack = { navController.popBackStack() })

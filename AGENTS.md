@@ -18,7 +18,8 @@ ao mudar um, atualizar o outro.
 - **Sem frameworks pesados**: DI manual em `AppContainer` (sem Hilt/Koin), sem Retrofit
   (OkHttp + kotlinx.serialization bastam).
 - Toda a mídia autenticada passa pelo `FrigateApi.client` (que injeta o JWT).
-  Coil e ExoPlayer já usam esse cliente. Não criar outros `OkHttpClient`.
+  Coil e ExoPlayer já usam esse cliente. Não criar outros `OkHttpClient`. Para hosts de fora
+  (GitHub) usar `FrigateApi.publicClient`, que não leva o JWT.
 - As APIs do Media3 marcadas com `@UnstableApi` exigem `@androidx.annotation.OptIn(UnstableApi::class)`;
   sem isso o `lintVitalRelease` quebra o build de release.
 
@@ -39,6 +40,7 @@ app/src/main/java/io/github/frigatecompanion/
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
     Presence.kt          modo em casa / fora: estado do Wi-Fi e PresenceTracker (atraso na saída)
+  update/                atualização pelo GitHub Releases (UpdateManager, PackageInstaller)
   notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers e WifiMonitor (SSID)
   ui/
     AppNavigation.kt     rotas + barra inferior

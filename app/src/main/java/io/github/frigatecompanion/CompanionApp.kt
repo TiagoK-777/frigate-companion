@@ -12,6 +12,7 @@ import io.github.frigatecompanion.data.PresenceStatus
 import io.github.frigatecompanion.data.ReviewStore
 import io.github.frigatecompanion.data.SettingsRepository
 import io.github.frigatecompanion.notify.MonitorStatus
+import io.github.frigatecompanion.update.UpdateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
     val reviews = ReviewStore(api)
     val downloads = ClipDownloader(context, api, scope)
     val notificationSettings = NotificationSettingsRepository(context)
+    val updates = UpdateManager(context, api.publicClient)
 
     /** Estado da conexão do serviço de notificações (atualizado pelo próprio serviço). */
     val notificationStatus = MutableStateFlow(MonitorStatus.STOPPED)

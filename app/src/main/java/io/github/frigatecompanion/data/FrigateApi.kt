@@ -73,6 +73,12 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         .hostnameVerifier(trust.hostnameVerifier())
         .build()
 
+    /**
+     * Cliente sem o JWT do Frigate, para hosts de fora (GitHub). Mesmo pool de conexões;
+     * o token nunca deve ir para outro servidor.
+     */
+    val publicClient: OkHttpClient get() = baseClient
+
     /** Cliente compartilhado (API, imagens do Coil e vídeos do ExoPlayer). */
     val client: OkHttpClient = baseClient.newBuilder()
         .addInterceptor { chain -> authIntercept(chain) }

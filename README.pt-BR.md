@@ -42,6 +42,9 @@ pensada para o celular.
   armazenamento por disco, fps, qualidade da conexão, reconexões e espaço das gravações por
   câmera, e velocidade dos enriquecimentos. Atualiza a cada 10 s enquanto aberta.
 - **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
+- **Atualizações**: consulta o GitHub Releases uma vez por dia (canal estável ou beta), avisa,
+  baixa o APK, confere o SHA-256 e entrega ao instalador do Android, que pede confirmação.
+  Pode ser desligada.
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
   senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
   confiados depois de conferir a impressão digital SHA-256.
@@ -96,6 +99,7 @@ Endpoints do Frigate usados:
 | Status do servidor | `GET /api/stats`, `/api/stats/history?keys=detectors,service`, `/api/recordings/storage` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
 | Notificações | WebSocket `/ws` (tópicos `reviews` e `events`, para as zonas) + miniatura da revisão `/clips/review/...` |
+| Atualizações do app | `api.github.com/repos/TiagoK-777/frigate-companion/releases` (sem o token do Frigate) |
 | Login | `POST /api/login` → cookie `frigate_token` |
 
 ## Próximos passos
@@ -109,6 +113,7 @@ Feito:
 - [x] Aba **Revisão** (alertas / detecções) com "marcar como revisto", também pela notificação
 - [x] Status do servidor (`/api/stats`)
 - [x] Modo em casa / fora pelo Wi-Fi (só no app, nada muda no servidor)
+- [x] Atualizações pelo GitHub Releases (estável / beta)
 
 A fazer (mais importantes primeiro):
 
@@ -123,7 +128,6 @@ A fazer (mais importantes primeiro):
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
-- [ ] Detectar versão nova no GitHub e atualizar o app
 - [ ] Traduções (strings para `strings.xml`)
 
 ## Licença

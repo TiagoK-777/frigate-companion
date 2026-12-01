@@ -14,6 +14,8 @@
     <!-- Modo em casa / fora: o Android só revela o nome do Wi-Fi (SSID) com acesso à localização.
          O app não usa GPS nem guarda a posição. "Tempo todo" = ler o Wi-Fi com o app fechado. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Atualização pelo GitHub Releases (o Android pede confirmação a cada instalação). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
@@ -50,6 +52,10 @@
 
         <receiver
             android:name=".notify.NotificationActions"
+            android:exported="false" />
+
+        <receiver
+            android:name=".update.InstallResultReceiver"
             android:exported="false" />
 
         <receiver

@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Com o app aberto o Android sempre deixa iniciar o serviço: religa se ele tiver sido parado.
         container.scope.launch { NotificationController.sync(this@MainActivity) }
+        container.scope.launch { container.updates.checkIfDue() }
     }
 
     private fun Intent.toOpenRequest(): OpenRequest? = when (getStringExtra(EXTRA_OPEN)) {
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
             ?: OpenRequest.Review
         OPEN_REVIEW -> OpenRequest.Review
         OPEN_NOTIFICATION_SETTINGS -> OpenRequest.NotificationSettings
+        OPEN_UPDATES -> OpenRequest.Updates
         else -> null
     }
 
@@ -57,5 +59,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_REVIEW_ID = "review_id"
         const val OPEN_REVIEW = "review"
         const val OPEN_NOTIFICATION_SETTINGS = "notification_settings"
+        const val OPEN_UPDATES = "updates"
     }
 }

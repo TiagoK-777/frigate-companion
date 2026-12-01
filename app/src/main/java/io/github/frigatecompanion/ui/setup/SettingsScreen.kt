@@ -9,6 +9,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,11 +30,18 @@ import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 /** Aba Ajustes: menu com uma entrada para cada grupo de configurações. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit, onOpenStatus: () -> Unit) {
+fun SettingsScreen(
+    onOpenConnection: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenStatus: () -> Unit,
+    onOpenUpdates: () -> Unit,
+) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
     val notifications by context.container.notificationSettings.settings.collectAsStateWithLifecycle(null)
     val status by context.container.notificationStatus.collectAsStateWithLifecycle()
+    val update by context.container.updates.state.collectAsStateWithLifecycle()
+    val updatePrefs by context.container.updates.prefs.collectAsStateWithLifecycle(null)
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
@@ -76,6 +85,33 @@ fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = onOpenNotifications),
+                )
+            }
+            item(key = "updates") {
+                ListItem(
+                    headlineContent = { Text("Atualizações") },
+                    supportingContent = {
+                        val available = update.available
+                        if (available != null) {
+                            Text(
+                                "Versão ${available.version} disponível",
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            OneLine(
+                                updatePrefs?.let { p ->
+                                    "Canal ${p.channel.label.lowercase()}" + if (p.autoCheck) " · verificação automática" else " · só manual"
+                                } ?: "GitHub Releases",
+                            )
+                        }
+                    },
+                    leadingContent = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenUpdates),
                 )
             }
             item(key = "about") {

@@ -151,6 +151,13 @@ class NotificationService : Service() {
             }
         }
         scope.launch { watchWifi() }
+        // O serviço fica rodando: confere atualizações do app (no máximo uma vez por dia).
+        scope.launch {
+            while (true) {
+                container.updates.checkIfDue()
+                delay(6 * 60 * 60_000L)
+            }
+        }
         scope.launch {
             val connection = container.settings.state.filterNotNull().first()
             if (!connection.isConfigured) {
