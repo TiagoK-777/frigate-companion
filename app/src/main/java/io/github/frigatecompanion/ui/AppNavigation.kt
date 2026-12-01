@@ -71,7 +71,7 @@ private object Routes {
     const val SETTINGS_CONNECTION = "settings/connection"
     const val SETTINGS_STATUS = "settings/status"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
-    const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}"
+    const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}&away={away}"
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
     const val EVENT = "event/{id}"
@@ -81,6 +81,7 @@ private object Routes {
     fun playback(camera: String) = "playback/$camera"
     fun event(id: String) = "event/$id"
     fun schedule(camera: String?) = if (camera == null) "settings/notifications/schedule" else "settings/notifications/schedule?camera=$camera"
+    const val AWAY_SCHEDULE = "settings/notifications/schedule?away=true"
     fun grid(from: String) = "grid?from=$from"
     fun search(similarTo: String? = null) = if (similarTo == null) "search" else "search?similar=$similarTo"
 }
@@ -246,14 +247,19 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                 NotificationSettingsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenSchedule = { navController.navigate(Routes.schedule(it)) },
+                    onOpenAwaySchedule = { navController.navigate(Routes.AWAY_SCHEDULE) },
                 )
             }
             composable(
                 Routes.SETTINGS_SCHEDULE,
-                arguments = listOf(navArgument("camera") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                arguments = listOf(
+                    navArgument("camera") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("away") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
                 ScheduleScreen(
                     camera = entry.arguments?.getString("camera"),
+                    away = entry.arguments?.getBoolean("away") == true,
                     onBack = { navController.popBackStack() },
                 )
             }

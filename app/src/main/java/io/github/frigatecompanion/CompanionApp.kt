@@ -8,6 +8,7 @@ import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.ClipDownloader
 import io.github.frigatecompanion.data.FrigateApi
 import io.github.frigatecompanion.data.NotificationSettingsRepository
+import io.github.frigatecompanion.data.PresenceStatus
 import io.github.frigatecompanion.data.ReviewStore
 import io.github.frigatecompanion.data.SettingsRepository
 import io.github.frigatecompanion.notify.MonitorStatus
@@ -28,6 +29,9 @@ class AppContainer(context: Context) {
 
     /** Estado da conexão do serviço de notificações (atualizado pelo próprio serviço). */
     val notificationStatus = MutableStateFlow(MonitorStatus.STOPPED)
+
+    /** Em casa / fora segundo o serviço; null com o serviço parado ou o modo desligado. */
+    val presenceStatus = MutableStateFlow<PresenceStatus?>(null)
 }
 
 class CompanionApp : Application(), ImageLoaderFactory {

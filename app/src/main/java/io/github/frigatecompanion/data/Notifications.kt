@@ -89,7 +89,28 @@ data class NotificationSettings(
     val showImage: Boolean = true,
     /** Pausadas até este instante (milissegundos Unix); 0 = não pausadas. */
     val pausedUntil: Long = 0,
+    /** Redes Wi-Fi (SSID) de casa. Vazio = modo em casa / fora desligado. */
+    val homeSsids: Set<String> = emptySet(),
+    /** O que muda quando o celular não está no Wi-Fi de casa. */
+    val awayMode: AwayMode = AwayMode.ALWAYS,
+    /** Horário usado fora de casa com [AwayMode.SCHEDULE] (vale para todas as câmeras). */
+    val awaySchedule: NotificationSchedule = NotificationSchedule(),
 ) {
+    val homeAwayEnabled: Boolean get() = homeSsids.isNotEmpty()
+
+    /**
+     * Ajustes que valem agora. Em casa (ou com o modo desligado) ficam como estão; fora de casa o
+     * horário é trocado conforme [awayMode]. Filtros, intervalo e pausa valem nos dois casos.
+     */
+    fun forPresence(presence: Presence): NotificationSettings {
+        if (!homeAwayEnabled || presence == Presence.HOME) return this
+        return when (awayMode) {
+            AwayMode.SAME -> this
+            AwayMode.ALWAYS -> copy(schedule = NotificationSchedule.ALWAYS, cameraSchedules = emptyMap())
+            AwayMode.SCHEDULE -> copy(schedule = awaySchedule, cameraSchedules = emptyMap())
+        }
+    }
+
     fun isPaused(nowMillis: Long): Boolean = pausedUntil > nowMillis
 
     fun scheduleFor(camera: String): NotificationSchedule = cameraSchedules[camera] ?: schedule

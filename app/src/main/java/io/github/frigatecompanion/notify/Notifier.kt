@@ -79,13 +79,19 @@ object Notifier {
     fun formatClock(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(clock)
 
     /** Notificação fixa do serviço em primeiro plano. */
-    fun serviceNotification(context: Context, status: MonitorStatus, pausedUntil: Long): android.app.Notification {
+    /** [presence] = "Em casa" / "Fora de casa" quando o modo está ligado. */
+    fun serviceNotification(
+        context: Context,
+        status: MonitorStatus,
+        pausedUntil: Long,
+        presence: String? = null,
+    ): android.app.Notification {
         val paused = pausedUntil > System.currentTimeMillis()
         val title = if (paused) "Notificações pausadas até ${formatClock(pausedUntil)}" else status.text
         val builder = NotificationCompat.Builder(context, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText("Toque para ajustar as notificações")
+            .setContentText(presence?.let { "$it · toque para ajustar" } ?: "Toque para ajustar as notificações")
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)

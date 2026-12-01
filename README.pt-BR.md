@@ -32,7 +32,10 @@ pensada para o celular.
   primeiro plano, então não é preciso ativar nada no Frigate (nem MQTT, nem Web Push,
   nem Firebase). Filtros por câmera, objeto e zona (câmera com zona marcada só avisa dentro dela),
   agenda semanal hora a hora (padrão e por câmera),
-  intervalo mínimo por câmera e "pausar por um tempo". Dica: libere o app da otimização
+  intervalo mínimo por câmera e "pausar por um tempo". **Modo em casa / fora**: cadastre as redes
+  Wi-Fi de casa e, quando o celular sai delas (por alguns minutos), avise a qualquer hora ou num
+  horário próprio. O Android só revela o nome do Wi-Fi para apps com acesso à localização
+  ("permitir o tempo todo" para funcionar com o app fechado); o app não usa o GPS. Dica: libere o app da otimização
   de bateria para o Android não derrubar a conexão com a tela desligada.
 - **Status do servidor**: versão do Frigate (com aviso de atualização), tempo ligado, uso de CPU,
   memória e GPU, velocidade e temperatura dos detectores com gráfico do histórico recente,
@@ -105,13 +108,12 @@ Feito:
 - [x] Acesso remoto (Tailscale / proxy reverso com HTTPS)
 - [x] Aba **Revisão** (alertas / detecções) com "marcar como revisto", também pela notificação
 - [x] Status do servidor (`/api/stats`)
+- [x] Modo em casa / fora pelo Wi-Fi (só no app, nada muda no servidor)
 
 A fazer (mais importantes primeiro):
 
 - [ ] Endereço local e remoto na mesma conexão, trocando sozinho
       (Wi-Fi de casa vs. Tailscale / proxy)
-- [ ] Chaves por câmera: liga/desliga detecção, gravação, snapshots e áudio
-      (WebSocket `{camera}/detect/set`, ...), ex.: modo "em casa / fora"
 - [ ] Picture-in-picture no ao vivo
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)

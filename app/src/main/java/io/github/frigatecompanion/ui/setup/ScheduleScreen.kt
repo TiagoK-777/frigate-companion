@@ -68,10 +68,11 @@ import java.time.DayOfWeek
  * Agenda semanal das notificações: grade de 7 dias x 24 horas. Tocar ou arrastar marca as horas;
  * se o primeiro quadrado tocado já estava marcado, o gesto desmarca. Tocar no dia alterna o dia todo.
  * [camera] null = horário padrão; com câmera, ela pode seguir o padrão ou ter um horário próprio.
+ * [away] = horário de quando estiver fora de casa (vale para todas as câmeras).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScheduleScreen(camera: String?, onBack: () -> Unit) {
+fun ScheduleScreen(camera: String?, onBack: () -> Unit, away: Boolean = false) {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf<NotificationSchedule?>(null) }
@@ -85,13 +86,14 @@ fun ScheduleScreen(camera: String?, onBack: () -> Unit) {
         defaultSchedule = settings.schedule
         val cameraSchedule = camera?.let { settings.cameraSchedules[it] }
         own = camera == null || cameraSchedule != null
-        draft = cameraSchedule ?: settings.schedule
+        draft = if (away) settings.awaySchedule else cameraSchedule ?: settings.schedule
     }
 
     fun save(schedule: NotificationSchedule) {
         scope.launch {
             container.notificationSettings.update {
                 when {
+                    away -> it.copy(awaySchedule = schedule)
                     camera == null -> it.copy(schedule = schedule)
                     own -> it.copy(cameraSchedules = it.cameraSchedules + (camera to schedule))
                     else -> it.copy(cameraSchedules = it.cameraSchedules - camera)
@@ -104,7 +106,15 @@ fun ScheduleScreen(camera: String?, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (camera == null) "Horário padrão" else prettyCameraName(camera)) },
+                title = {
+                    Text(
+                        when {
+                            away -> "Fora de casa"
+                            camera == null -> "Horário padrão"
+                            else -> prettyCameraName(camera)
+                        },
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.Close, contentDescription = "Descartar")

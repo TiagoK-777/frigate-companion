@@ -33,6 +33,9 @@ class NotificationSettingsRepository(private val context: Context) {
         val COOLDOWN = intPreferencesKey("cooldown_minutes")
         val SHOW_IMAGE = booleanPreferencesKey("show_image")
         val PAUSED_UNTIL = longPreferencesKey("paused_until")
+        val HOME_SSIDS = stringSetPreferencesKey("home_ssids")
+        val AWAY_MODE = stringPreferencesKey("away_mode")
+        val AWAY_SCHEDULE = stringPreferencesKey("away_schedule")
     }
 
     val settings: Flow<NotificationSettings> =
@@ -58,6 +61,9 @@ class NotificationSettingsRepository(private val context: Context) {
             cooldownMinutes = this[Keys.COOLDOWN] ?: defaults.cooldownMinutes,
             showImage = this[Keys.SHOW_IMAGE] ?: defaults.showImage,
             pausedUntil = this[Keys.PAUSED_UNTIL] ?: 0L,
+            homeSsids = this[Keys.HOME_SSIDS] ?: emptySet(),
+            awayMode = AwayMode.entries.firstOrNull { it.name == this[Keys.AWAY_MODE] } ?: defaults.awayMode,
+            awaySchedule = NotificationSchedule.decode(this[Keys.AWAY_SCHEDULE]),
         )
     }
 
@@ -73,6 +79,9 @@ class NotificationSettingsRepository(private val context: Context) {
         this[Keys.COOLDOWN] = s.cooldownMinutes
         this[Keys.SHOW_IMAGE] = s.showImage
         this[Keys.PAUSED_UNTIL] = s.pausedUntil
+        this[Keys.HOME_SSIDS] = s.homeSsids
+        this[Keys.AWAY_MODE] = s.awayMode.name
+        this[Keys.AWAY_SCHEDULE] = s.awaySchedule.encode()
     }
 }
 

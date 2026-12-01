@@ -1,6 +1,22 @@
 package io.github.frigatecompanion.ui.setup
 
 import android.Manifest
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocationOff
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import io.github.frigatecompanion.data.AwayMode
+import io.github.frigatecompanion.data.Presence
+import io.github.frigatecompanion.data.WifiState
+import io.github.frigatecompanion.notify.WifiMonitor
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -105,7 +121,11 @@ private enum class Sheet { CAMERAS, LABELS, ZONES }
 /** Ajustes das notificações: o que avisar, quando e como. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: String?) -> Unit) {
+fun NotificationSettingsScreen(
+    onBack: () -> Unit,
+    onOpenSchedule: (camera: String?) -> Unit,
+    onOpenAwaySchedule: () -> Unit,
+) {
     val context = LocalContext.current
     val container = context.container
     val scope = rememberCoroutineScope()
@@ -121,6 +141,12 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: Stri
     val canPost = remember(resumes) { Notifier.canPost(context) }
     val batteryFree = remember(resumes) { isIgnoringBatteryOptimizations(context) }
     val now = remember(resumes, loaded) { System.currentTimeMillis() }
+    val presenceStatus by container.presenceStatus.collectAsStateWithLifecycle()
+    // Wi-Fi visto pela tela (para "usar a rede atual"); reabre a cada volta, pois a permissão muda fora.
+    val wifi by remember(resumes) { WifiMonitor.states(context) }.collectAsStateWithLifecycle(null)
+    val hasLocation = remember(resumes) { WifiMonitor.hasLocationPermission(context) }
+    val hasBackgroundLocation = remember(resumes) { WifiMonitor.hasBackgroundLocationPermission(context) }
+    val locationOn = remember(resumes) { WifiMonitor.isLocationEnabled(context) }
 
     fun update(transform: (NotificationSettings) -> NotificationSettings) {
         scope.launch { container.notificationSettings.update(transform) }
@@ -138,7 +164,24 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: Stri
         setEnabled(true)
     }
 
+    // Depois de mudar a permissão, o serviço volta a ler o Wi-Fi (ver NotificationService.onStartCommand).
+    fun afterPermission() {
+        resumes++
+        scope.launch { NotificationController.sync(context) }
+    }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        afterPermission()
+    }
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        afterPermission()
+    }
+    fun requestLocation() = locationLauncher.launch(
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+    )
+
     var sheet by remember { mutableStateOf<Sheet?>(null) }
+    var homeDialog by remember { mutableStateOf(false) }
+    var awayDialog by remember { mutableStateOf(false) }
     var cooldownDialog by remember { mutableStateOf(false) }
     var pauseDialog by remember { mutableStateOf(false) }
 
@@ -318,6 +361,99 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: Stri
                 }
             }
 
+            // ---------- Em casa e fora ----------
+            item(key = "h-home") { SectionHeader("Em casa e fora") }
+            item(key = "home-networks") {
+                NavRow(
+                    title = "Wi-Fi de casa",
+                    subtitle = if (s.homeAwayEnabled) {
+                        s.homeSsids.sorted().joinToString(", ")
+                    } else {
+                        "Desligado: vale sempre o horário acima"
+                    },
+                    icon = Icons.Filled.Home,
+                    onClick = { homeDialog = true },
+                )
+            }
+            if (s.homeAwayEnabled) {
+                when {
+                    !hasLocation -> item(key = "warn-location") {
+                        WarningRow(
+                            title = "Permitir acesso à localização",
+                            subtitle = "O Android só mostra o nome do Wi-Fi com essa permissão. O app não usa o GPS.",
+                            icon = Icons.Filled.LocationOff,
+                            onClick = ::requestLocation,
+                        )
+                    }
+                    !hasBackgroundLocation -> item(key = "warn-bg-location") {
+                        WarningRow(
+                            title = "Permitir localização o tempo todo",
+                            subtitle = "Para saber se você está em casa com o app fechado",
+                            icon = Icons.Filled.LocationOff,
+                            onClick = {
+                                backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                            },
+                        )
+                    }
+                    !locationOn -> item(key = "warn-location-off") {
+                        WarningRow(
+                            title = "Localização do aparelho desligada",
+                            subtitle = "Sem ela o Android esconde o nome do Wi-Fi",
+                            icon = Icons.Filled.LocationOff,
+                            onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+                        )
+                    }
+                }
+                item(key = "presence-now") {
+                    val currentWifi = wifi
+                    val atHomeNow = currentWifi is WifiState.Connected && currentWifi.ssid in s.homeSsids
+                    // O serviço manda (ele espera alguns minutos antes de considerar a saída);
+                    // com as notificações desligadas, vale o Wi-Fi visto pela tela.
+                    val presence = presenceStatus?.presence ?: if (atHomeNow) Presence.HOME else Presence.AWAY
+                    val leaving = presence == Presence.HOME && currentWifi != null && !atHomeNow
+                    ListItem(
+                        headlineContent = { Text(if (presence == Presence.HOME) "Agora: em casa" else "Agora: fora de casa") },
+                        supportingContent = {
+                            Text(
+                                listOfNotNull(
+                                    when (currentWifi) {
+                                        is WifiState.Connected -> "Wi-Fi ${currentWifi.ssid}"
+                                        WifiState.Unreadable -> "Wi-Fi com nome escondido pelo Android"
+                                        WifiState.NotConnected -> "Sem Wi-Fi"
+                                        null -> null
+                                    },
+                                    if (leaving) "confirmando a saída em até 3 min" else null,
+                                ).joinToString(" · ").ifEmpty { "Verificando o Wi-Fi…" },
+                            )
+                        },
+                        leadingContent = {
+                            Icon(
+                                if (presence == Presence.HOME) Icons.Filled.Home else Icons.AutoMirrored.Filled.DirectionsWalk,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                }
+                item(key = "away-mode") {
+                    NavRow(
+                        title = "Fora de casa",
+                        subtitle = awayModeLabel(s.awayMode),
+                        icon = Icons.AutoMirrored.Filled.DirectionsWalk,
+                        onClick = { awayDialog = true },
+                    )
+                }
+                if (s.awayMode == AwayMode.SCHEDULE) {
+                    item(key = "away-schedule") {
+                        NavRow(
+                            title = "Horário fora de casa",
+                            subtitle = describeSchedule(s.awaySchedule),
+                            icon = Icons.Filled.EditCalendar,
+                            onClick = onOpenAwaySchedule,
+                        )
+                    }
+                }
+            }
+
             // ---------- Como ----------
             item(key = "h-how") { SectionHeader("Como") }
             item(key = "cooldown") {
@@ -411,6 +547,27 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: Stri
                 onSelect = { v -> update { it.copy(cooldownMinutes = v) }; cooldownDialog = false },
             )
         }
+        if (homeDialog) {
+            HomeNetworksDialog(
+                saved = s.homeSsids,
+                wifi = wifi,
+                hasLocation = hasLocation,
+                onRequestLocation = ::requestLocation,
+                onChange = { v -> update { it.copy(homeSsids = v) } },
+                onDismiss = { homeDialog = false },
+            )
+        }
+        if (awayDialog) {
+            ChoiceDialog(
+                title = "Fora de casa",
+                text = "Fora do Wi-Fi de casa. Câmeras, objetos, zonas e intervalo continuam valendo.",
+                options = AwayMode.entries.map { it.ordinal },
+                selected = s.awayMode.ordinal,
+                label = { awayModeLabel(AwayMode.entries[it]) },
+                onDismiss = { awayDialog = false },
+                onSelect = { v -> update { it.copy(awayMode = AwayMode.entries[v]) }; awayDialog = false },
+            )
+        }
         if (pauseDialog) {
             ChoiceDialog(
                 title = "Pausar notificações",
@@ -427,6 +584,92 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onOpenSchedule: (camera: Stri
             )
         }
     }
+}
+
+/**
+ * Redes de casa: adicionar a rede atual (precisa da localização) ou digitar o nome, e remover.
+ * As mudanças valem na hora.
+ */
+@Composable
+private fun HomeNetworksDialog(
+    saved: Set<String>,
+    wifi: WifiState?,
+    hasLocation: Boolean,
+    onRequestLocation: () -> Unit,
+    onChange: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var typed by remember { mutableStateOf("") }
+    fun add(ssid: String) {
+        val name = ssid.trim()
+        if (name.isNotEmpty()) onChange(saved + name)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Wi-Fi de casa") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Conectado a uma destas redes, vale o horário normal. Fora delas, valem as regras de fora de casa.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                saved.sorted().forEach { ssid ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Filled.Wifi, contentDescription = null)
+                        Text(ssid, modifier = Modifier.weight(1f).padding(start = 16.dp))
+                        IconButton(onClick = { onChange(saved - ssid) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Remover $ssid")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                when {
+                    wifi is WifiState.Connected && wifi.ssid !in saved -> OutlinedButton(
+                        onClick = { add(wifi.ssid) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text("Adicionar ${wifi.ssid}", modifier = Modifier.padding(start = 8.dp))
+                    }
+                    wifi is WifiState.Connected -> Unit
+                    !hasLocation -> TextButton(onClick = onRequestLocation) {
+                        Text("Permitir localização para usar a rede atual")
+                    }
+                    wifi == WifiState.Unreadable -> Text(
+                        "Ligue a localização do aparelho para ver o nome da rede atual.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    wifi == WifiState.NotConnected -> Text(
+                        "Conecte-se ao Wi-Fi de casa para adicioná-lo, ou digite o nome abaixo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    label = { Text("Nome da rede") },
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { add(typed); typed = "" },
+                            enabled = typed.isNotBlank(),
+                        ) { Icon(Icons.Filled.Add, contentDescription = "Adicionar rede") }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Concluir") } },
+    )
+}
+
+private fun awayModeLabel(mode: AwayMode) = when (mode) {
+    AwayMode.SAME -> "Mesmo horário de casa"
+    AwayMode.ALWAYS -> "Avisar a qualquer hora"
+    AwayMode.SCHEDULE -> "Horário próprio"
 }
 
 // ---------- Linhas ----------

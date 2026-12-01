@@ -34,7 +34,10 @@ live cameras, events and continuous recording playback, built for the phone.
   service, so nothing has to be enabled in Frigate (no MQTT, Web Push or Firebase).
   Filters by camera, object and zone (a camera with marked zones only notifies inside
   them), a weekly hour-by-hour schedule (default and per camera), a per-camera
-  cooldown and "pause for a while". Tip: let the app ignore battery optimization so
+  cooldown and "pause for a while". **Home / away mode**: register your home Wi-Fi networks and,
+  when the phone is not on them (for a few minutes), notify at any time or on a separate
+  schedule. Android only reveals the Wi-Fi name to apps with location access ("allow all the
+  time" for it to work with the app closed); the app doesn't use GPS. Tip: let the app ignore battery optimization so
   Android doesn't drop the connection while the screen is off.
 - **Server status**: Frigate version (with update notice), uptime, CPU, memory and GPU use,
   detector inference speed and temperature with a recent history chart, storage per disk,
@@ -107,13 +110,12 @@ Done:
 - [x] Remote access (Tailscale / reverse proxy with HTTPS)
 - [x] **Review** tab (alerts / detections) with "mark as reviewed", also from the notification
 - [x] Server status (`/api/stats`)
+- [x] Home / away mode by Wi-Fi (in the app only, nothing changes on the server)
 
 Next (most important first):
 
 - [ ] Local and remote address on the same connection, switching automatically
       (home Wi-Fi vs. Tailscale / proxy)
-- [ ] Camera switches: detection, recording, snapshots and audio on/off
-      (WebSocket `{camera}/detect/set`, ...), e.g. "at home / away" mode
 - [ ] Picture-in-picture for live view
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] App lock with fingerprint / screen lock (BiometricPrompt)

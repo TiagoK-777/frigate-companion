@@ -38,7 +38,8 @@ app/src/main/java/io/github/frigatecompanion/
     SettingsRepository   DataStore com a conexão
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
-  notify/                serviço em primeiro plano no WebSocket /ws, canais e receivers
+    Presence.kt          modo em casa / fora: estado do Wi-Fi e PresenceTracker (atraso na saída)
+  notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers e WifiMonitor (SSID)
   ui/
     AppNavigation.kt     rotas + barra inferior
     cameras/             início (cards das câmeras)

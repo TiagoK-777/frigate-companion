@@ -16,6 +16,10 @@ import androidx.core.content.ContextCompat
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.ObjectUpdate
 import io.github.frigatecompanion.data.ReviewTracker
+import io.github.frigatecompanion.data.Presence
+import io.github.frigatecompanion.data.PresenceStatus
+import io.github.frigatecompanion.data.PresenceTracker
+import io.github.frigatecompanion.data.WifiState
 import io.github.frigatecompanion.data.NotificationSettings
 import io.github.frigatecompanion.data.ReviewMessage
 import kotlinx.coroutines.CoroutineScope
@@ -78,7 +82,13 @@ class NotificationService : Service() {
             .build()
     }
 
+    /** Ajustes salvos pelo usuário. */
+    private var savedSettings = NotificationSettings()
+    /** Ajustes que valem agora (com o horário de fora de casa, se for o caso). */
     @Volatile private var settings = NotificationSettings()
+    private val presenceTracker = PresenceTracker()
+    private var wifi: WifiState = WifiState.NotConnected
+    private var presenceJob: Job? = null
     @Volatile private var socket: WebSocket? = null
     private var reconnectJob: Job? = null
     private var pauseJob: Job? = null
@@ -112,12 +122,16 @@ class NotificationService : Service() {
         ServiceCompat.startForeground(
             this,
             Notifier.SERVICE_NOTIFICATION_ID,
-            Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil),
+            Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, presenceLabel()),
             type,
         )
         if (!started) {
             started = true
             start()
+        } else {
+            // Chamado de novo (app aberto, permissão alterada): relê o Wi-Fi, o Android não avisa
+            // quando a permissão de localização muda.
+            scope.launch { watchWifi() }
         }
         return START_STICKY
     }
@@ -126,7 +140,8 @@ class NotificationService : Service() {
         setStatus(MonitorStatus(MonitorStatus.State.CONNECTING))
         scope.launch {
             container.notificationSettings.settings.collect { s ->
-                settings = s
+                savedSettings = s
+                updatePresence()
                 if (!s.enabled) {
                     stopSelf()
                     return@collect
@@ -135,6 +150,7 @@ class NotificationService : Service() {
                 refreshServiceNotification()
             }
         }
+        scope.launch { watchWifi() }
         scope.launch {
             val connection = container.settings.state.filterNotNull().first()
             if (!connection.isConfigured) {
@@ -152,6 +168,7 @@ class NotificationService : Service() {
         socket = null
         scope.cancel()
         container.notificationStatus.value = MonitorStatus.STOPPED
+        container.presenceStatus.value = null
         super.onDestroy()
     }
 
@@ -276,11 +293,46 @@ class NotificationService : Service() {
         try {
             NotificationManagerCompat.from(this).notify(
                 Notifier.SERVICE_NOTIFICATION_ID,
-                Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil),
+                Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, presenceLabel()),
             )
         } catch (e: SecurityException) {
             // Sem permissão: o Android ainda mostra o aviso do serviço na gaveta de tarefas ativas.
         }
+    }
+
+    // ---------- Em casa / fora ----------
+
+    private var wifiJob: Job? = null
+
+    private fun watchWifi() {
+        wifiJob?.cancel()
+        wifiJob = scope.launch {
+            WifiMonitor.states(this@NotificationService).collect {
+                wifi = it
+                updatePresence()
+            }
+        }
+    }
+
+    /** Recalcula em casa / fora e os ajustes que valem; agenda a confirmação de saída de casa. */
+    private fun updatePresence() {
+        val now = System.currentTimeMillis()
+        val presence = presenceTracker.update(wifi, savedSettings.homeSsids, now)
+        settings = savedSettings.forPresence(presence)
+        container.presenceStatus.value =
+            if (savedSettings.homeAwayEnabled) PresenceStatus(presence, wifi) else null
+        presenceJob?.cancel()
+        presenceTracker.recheckAt()?.let { at ->
+            presenceJob = scope.launch {
+                delay((at - System.currentTimeMillis()).coerceAtLeast(0) + 500)
+                updatePresence()
+            }
+        }
+        refreshServiceNotification()
+    }
+
+    private fun presenceLabel(): String? = container.presenceStatus.value?.let {
+        if (it.presence == Presence.HOME) "Em casa" else "Fora de casa"
     }
 
     /** Atualiza o aviso fixo quando a pausa acaba. */
