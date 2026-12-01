@@ -34,6 +34,10 @@ pensada para o celular.
   agenda semanal hora a hora (padrão e por câmera),
   intervalo mínimo por câmera e "pausar por um tempo". Dica: libere o app da otimização
   de bateria para o Android não derrubar a conexão com a tela desligada.
+- **Status do servidor**: versão do Frigate (com aviso de atualização), tempo ligado, uso de CPU,
+  memória e GPU, velocidade e temperatura dos detectores com gráfico do histórico recente,
+  armazenamento por disco, fps, qualidade da conexão, reconexões e espaço das gravações por
+  câmera, e velocidade dos enriquecimentos. Atualiza a cada 10 s enquanto aberta.
 - **PTZ**: direcional, zoom e presets na tela ao vivo para câmeras com ONVIF.
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
   senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
@@ -86,6 +90,7 @@ Endpoints do Frigate usados:
 | Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Ao vivo | `rtsp://{host}:8554/{stream}` ou WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
+| Status do servidor | `GET /api/stats`, `/api/stats/history?keys=detectors,service`, `/api/recordings/storage` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
 | Notificações | WebSocket `/ws` (tópicos `reviews` e `events`, para as zonas) + miniatura da revisão `/clips/review/...` |
 | Login | `POST /api/login` → cookie `frigate_token` |
@@ -99,6 +104,7 @@ Feito:
 - [x] Download de clipes
 - [x] Acesso remoto (Tailscale / proxy reverso com HTTPS)
 - [x] Aba **Revisão** (alertas / detecções) com "marcar como revisto", também pela notificação
+- [x] Status do servidor (`/api/stats`)
 
 A fazer (mais importantes primeiro):
 
@@ -111,7 +117,6 @@ A fazer (mais importantes primeiro):
 - [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
       para pausar as notificações
-- [ ] Status do servidor: versão, armazenamento, velocidade do detector, FPS das câmeras (`/api/stats`)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate

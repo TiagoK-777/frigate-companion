@@ -57,6 +57,7 @@ import io.github.frigatecompanion.ui.setup.ConnectionScreen
 import io.github.frigatecompanion.ui.setup.NotificationSettingsScreen
 import io.github.frigatecompanion.ui.setup.ScheduleScreen
 import io.github.frigatecompanion.ui.setup.SettingsScreen
+import io.github.frigatecompanion.ui.status.ServerStatusScreen
 import io.github.frigatecompanion.ui.search.SearchScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -68,6 +69,7 @@ private object Routes {
     const val SEARCH = "search?similar={similar}"
     const val SETTINGS = "settings"
     const val SETTINGS_CONNECTION = "settings/connection"
+    const val SETTINGS_STATUS = "settings/status"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}"
     const val LIVE = "live/{camera}"
@@ -234,7 +236,11 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                 SettingsScreen(
                     onOpenConnection = { navController.navigate(Routes.SETTINGS_CONNECTION) },
                     onOpenNotifications = { navController.navigate(Routes.SETTINGS_NOTIFICATIONS) },
+                    onOpenStatus = { navController.navigate(Routes.SETTINGS_STATUS) },
                 )
+            }
+            composable(Routes.SETTINGS_STATUS) {
+                ServerStatusScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS_NOTIFICATIONS) {
                 NotificationSettingsScreen(

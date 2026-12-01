@@ -238,6 +238,23 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         send(Request.Builder().url(url("/api/review/${enc(id)}/viewed")).delete().build())
     }
 
+    // ---------- Status do servidor ----------
+
+    suspend fun getStats(): ServerStats? = withContext(Dispatchers.IO) {
+        ServerStats.parse(json.parseToJsonElement(getString(url("/api/stats"))))
+    }
+
+    /** Só detectores e serviço: com `cpu_usages` o histórico passa de 1 MB. */
+    suspend fun getInferenceHistory(): Map<String, List<Double>> = withContext(Dispatchers.IO) {
+        ServerStats.parseInferenceHistory(
+            json.parseToJsonElement(getString(url("/api/stats/history?keys=detectors,service"))),
+        )
+    }
+
+    suspend fun getCameraStorage(): Map<String, CameraStorage> = withContext(Dispatchers.IO) {
+        parseCameraStorage(json.parseToJsonElement(getString(url("/api/recordings/storage"))))
+    }
+
     // ---------- Eventos ----------
 
     suspend fun getEvent(id: String): FrigateEvent = withContext(Dispatchers.IO) {

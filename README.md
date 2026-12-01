@@ -36,6 +36,10 @@ live cameras, events and continuous recording playback, built for the phone.
   them), a weekly hour-by-hour schedule (default and per camera), a per-camera
   cooldown and "pause for a while". Tip: let the app ignore battery optimization so
   Android doesn't drop the connection while the screen is off.
+- **Server status**: Frigate version (with update notice), uptime, CPU, memory and GPU use,
+  detector inference speed and temperature with a recent history chart, storage per disk,
+  per-camera fps, connection quality, reconnects and recording usage, and enrichment speeds.
+  Refreshes every 10 s while open.
 - **PTZ**: pan/tilt, zoom and presets on the live screen for ONVIF cameras.
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
   password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
@@ -88,6 +92,7 @@ Frigate endpoints used:
 | Continuous recording | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Live | `rtsp://{host}:8554/{stream}` or WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
 | Search | `GET /api/events/search` (text or `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
+| Server status | `GET /api/stats`, `/api/stats/history?keys=detectors,service`, `/api/recordings/storage` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
 | Notifications | WebSocket `/ws` (topics `reviews` and `events`, for zones) + review thumbnail `/clips/review/...` |
 | Login | `POST /api/login` → `frigate_token` cookie |
@@ -101,6 +106,7 @@ Done:
 - [x] Clip download
 - [x] Remote access (Tailscale / reverse proxy with HTTPS)
 - [x] **Review** tab (alerts / detections) with "mark as reviewed", also from the notification
+- [x] Server status (`/api/stats`)
 
 Next (most important first):
 
@@ -113,7 +119,6 @@ Next (most important first):
 - [ ] App lock with fingerprint / screen lock (BiometricPrompt)
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile
       to pause notifications
-- [ ] Server status: version, storage, detector speed, camera FPS (`/api/stats`)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers

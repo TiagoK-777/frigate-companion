@@ -34,6 +34,7 @@ app/src/main/java/io/github/frigatecompanion/
     MseDataSource.kt     ao vivo pelo WebSocket MSE do go2rtc (fMP4 para o ExoPlayer)
     Models.kt            Camera, FrigateEvent
     Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)
+    ServerStats.kt       métricas do /api/stats e formatação (tamanho, tempo ligado)
     SettingsRepository   DataStore com a conexão
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
@@ -45,6 +46,7 @@ app/src/main/java/io/github/frigatecompanion/
     player/              PlaybackScreen (linha do tempo 24h) e EventPlayerScreen
     review/              revisão (alertas/detecções) + ViewModel (paginação, filtros, revisto)
     setup/               menu de ajustes (SettingsScreen) e conexão (ConnectionScreen)
+    status/              status do servidor (/api/stats, atualiza a cada 10 s)
     components/          VideoPlayer, LiveThumbnail, DayTimeline, EventRow, ...
 ```
 

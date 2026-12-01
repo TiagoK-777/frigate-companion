@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,7 +27,7 @@ import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 /** Aba Ajustes: menu com uma entrada para cada grupo de configurações. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit) {
+fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit, onOpenStatus: () -> Unit) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
     val notifications by context.container.notificationSettings.settings.collectAsStateWithLifecycle(null)
@@ -50,6 +51,17 @@ fun SettingsScreen(onOpenConnection: () -> Unit, onOpenNotifications: () -> Unit
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = onOpenConnection),
+                )
+            }
+            item(key = "status") {
+                ListItem(
+                    headlineContent = { Text("Status do servidor") },
+                    supportingContent = { Text("Versão, CPU, detectores, armazenamento e câmeras") },
+                    leadingContent = { Icon(Icons.Filled.MonitorHeart, contentDescription = null) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenStatus),
                 )
             }
             item(key = "notifications") {
