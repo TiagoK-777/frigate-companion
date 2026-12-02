@@ -146,7 +146,17 @@ fun UpdatesScreen(onBack: () -> Unit) {
                 }
             }
             if (available != null) {
-                if (!canInstall) {
+                if (updates.isDebugSigned) {
+                    item(key = "warn-debug") {
+                        Banner(
+                            icon = Icons.Filled.WarningAmber,
+                            title = "Build de teste",
+                            subtitle = "Este app foi assinado com a chave de debug, então o Android não instala as " +
+                                "versões do GitHub por cima. Desinstale e instale uma vez o APK da página de releases.",
+                            onClick = null,
+                        )
+                    }
+                } else if (!canInstall) {
                     item(key = "warn-install") {
                         Banner(
                             icon = Icons.Filled.WarningAmber,
@@ -188,7 +198,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                             }
                             else -> Button(
                                 onClick = { scope.launch { updates.downloadAndInstall() } },
-                                enabled = canInstall,
+                                enabled = canInstall && !updates.isDebugSigned,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(

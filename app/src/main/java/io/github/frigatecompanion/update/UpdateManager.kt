@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -30,9 +31,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 
 private val Context.updateStore by preferencesDataStore(name = "updates")
 
@@ -140,6 +144,39 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
         }
     }
 
+    /**
+     * App assinado com a chave de debug (build local): o Android recusa por cima dele qualquer APK
+     * do GitHub, que é assinado com a chave de release.
+     */
+    val isDebugSigned: Boolean by lazy {
+        installedSigners().any { cert ->
+            runCatching {
+                val x509 = CertificateFactory.getInstance("X.509")
+                    .generateCertificate(ByteArrayInputStream(cert)) as X509Certificate
+                x509.subjectX500Principal.name.contains("CN=Android Debug")
+            }.getOrDefault(false)
+        }
+    }
+
+    private fun installedSigners(): List<ByteArray> = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            .signingInfo?.apkContentsSigners?.map { it.toByteArray() }
+    }.getOrNull().orEmpty()
+
+    /**
+     * O APK baixado é assinado com a mesma chave do app instalado? null = não deu para ler a
+     * assinatura do arquivo (aí o instalador decide).
+     */
+    private fun sameSigner(file: File): Boolean? {
+        val pm = context.packageManager
+        val signers = runCatching {
+            pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
+                ?.signingInfo?.apkContentsSigners
+        }.getOrNull()
+        if (signers.isNullOrEmpty()) return null
+        return signers.all { pm.hasSigningCertificate(context.packageName, it.toByteArray(), PackageManager.CERT_INPUT_RAW_X509) }
+    }
+
     /** Pode instalar? Sem isso o Android exige liberar "Instalar apps desconhecidos" para o app. */
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
@@ -150,6 +187,10 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
         _state.update { it.copy(progress = 0f, error = null) }
         try {
             val file = withContext(Dispatchers.IO) { download(release) }
+            if (withContext(Dispatchers.IO) { sameSigner(file) } == false) {
+                file.delete()
+                throw IOException(SIGNATURE_MISMATCH)
+            }
             _state.update { it.copy(progress = null, installing = true) }
             withContext(Dispatchers.IO) { install(file) }
         } catch (e: CancellationException) {
@@ -233,6 +274,9 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
 
     companion object {
         const val REPOSITORY = "TiagoK-777/frigate-companion"
+        const val SIGNATURE_MISMATCH =
+            "Este app foi instalado com outra assinatura (ex.: build local). Para receber as atualizações, " +
+                "desinstale e instale uma vez o APK da página de releases."
         private const val CHECK_INTERVAL_MS = 24 * 60 * 60_000L
     }
 }

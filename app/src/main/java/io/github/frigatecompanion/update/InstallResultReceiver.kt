@@ -39,7 +39,11 @@ class InstallResultReceiver : BroadcastReceiver() {
 
     private fun installError(status: Int, message: String?): String = when (status) {
         PackageInstaller.STATUS_FAILURE_CONFLICT ->
-            "Conflito com a versão instalada (assinatura diferente ou versão mais antiga)"
+            if (message?.contains("signatures", ignoreCase = true) == true) {
+                UpdateManager.SIGNATURE_MISMATCH
+            } else {
+                "Conflito com a versão instalada (assinatura diferente ou versão mais antiga)"
+            }
         PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Versão incompatível com este aparelho"
         PackageInstaller.STATUS_FAILURE_STORAGE -> "Sem espaço para instalar"
         PackageInstaller.STATUS_FAILURE_BLOCKED -> "Instalação bloqueada pelo sistema"
