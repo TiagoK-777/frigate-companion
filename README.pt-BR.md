@@ -123,14 +123,18 @@ A fazer (mais importantes primeiro):
 - [ ] Endereço local e remoto na mesma conexão, trocando sozinho
       (Wi-Fi de casa vs. Tailscale / proxy)
 - [ ] Picture-in-picture no ao vivo
+- [ ] Zoom com pinça no vídeo ao vivo e gravado
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
       para pausar as notificações
+- [ ] Câmeras favoritas e ordem personalizada no início (guardado só no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
+- [ ] Talvez: linha do tempo arrastável (arrastar com prévia, zoom entre 1h e 24h,
+      pular ±10 s e para o evento anterior / próximo)
 
 ## Como traduzir
 

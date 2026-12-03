@@ -123,14 +123,18 @@ Next (most important first):
 - [ ] Local and remote address on the same connection, switching automatically
       (home Wi-Fi vs. Tailscale / proxy)
 - [ ] Picture-in-picture for live view
+- [ ] Pinch to zoom on live and recorded video
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] App lock with fingerprint / screen lock (BiometricPrompt)
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile
       to pause notifications
+- [ ] Favorite cameras and custom order on the home screen (stored on the phone only)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
+- [ ] Maybe: draggable timeline (scrubbing with a preview, zoom between 1h and 24h,
+      jump ±10 s and to the previous / next event)
 
 ## Translating
 
