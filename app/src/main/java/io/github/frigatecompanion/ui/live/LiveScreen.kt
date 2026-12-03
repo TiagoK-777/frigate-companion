@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -66,8 +67,11 @@ import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
 import io.github.frigatecompanion.ui.components.rememberZoomState
 import io.github.frigatecompanion.ui.components.zoomGestures
+import io.github.frigatecompanion.ui.components.enterPictureInPicture
+import io.github.frigatecompanion.ui.components.isInPictureInPicture
 import io.github.frigatecompanion.ui.components.liveVideoSource
 import io.github.frigatecompanion.ui.components.saveSnapshot
+import io.github.frigatecompanion.ui.components.supportsPictureInPicture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.SegmentedButton
@@ -104,6 +108,19 @@ fun LiveScreen(
     val zoom = rememberZoomState()
     var controlsVisible by remember { mutableStateOf(true) }
     var showPtz by rememberSaveable { mutableStateOf(true) }
+
+    // Na janela flutuante só o vídeo aparece, como em tela cheia, mas sem controles.
+    val inPip = isInPictureInPicture()
+    val videoOnly = fullscreen || inPip
+    val onPictureInPicture: (() -> Unit)? = if (remember { context.supportsPictureInPicture() }) {
+        {
+            if (!context.enterPictureInPicture(camera?.aspectRatio ?: (16f / 9f))) {
+                Toast.makeText(context, context.getString(R.string.picture_in_picture_unavailable), Toast.LENGTH_SHORT).show()
+            }
+        }
+    } else {
+        null
+    }
 
     FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
 
@@ -155,7 +172,7 @@ fun LiveScreen(
 
     Scaffold(
         topBar = {
-            if (!fullscreen) {
+            if (!videoOnly) {
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -173,6 +190,14 @@ fun LiveScreen(
                         }
                     },
                     actions = {
+                        if (onPictureInPicture != null) {
+                            IconButton(onClick = onPictureInPicture) {
+                                Icon(
+                                    Icons.Filled.PictureInPictureAlt,
+                                    contentDescription = stringResource(R.string.picture_in_picture),
+                                )
+                            }
+                        }
                         IconButton(onClick = onOpenGrid) {
                             Icon(Icons.Filled.GridView, contentDescription = stringResource(R.string.grid_all_cameras))
                         }
@@ -184,11 +209,11 @@ fun LiveScreen(
         // Só o topo do padding: embaixo a lista rola por trás da barra do sistema (edge-to-edge)
         // e reserva o espaço dela no contentPadding. Usar o padding inteiro + navigationBarsPadding
         // somava o inset duas vezes e deixava uma faixa vazia acima dos botões do sistema.
-        Column(Modifier.fillMaxSize().padding(top = if (fullscreen) 0.dp else padding.calculateTopPadding())) {
+        Column(Modifier.fillMaxSize().padding(top = if (videoOnly) 0.dp else padding.calculateTopPadding())) {
             // O player fica sempre na mesma posição da árvore para não ser recriado
             // ao entrar/sair da tela cheia (só o tamanho muda).
             Box(
-                modifier = if (fullscreen) {
+                modifier = if (videoOnly) {
                     Modifier.fillMaxSize().background(Color.Black)
                 } else {
                     Modifier.fillMaxWidth().aspectRatio(camera?.aspectRatio ?: (16f / 9f))
@@ -230,7 +255,7 @@ fun LiveScreen(
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                if (fullscreen) {
+                if (fullscreen && !inPip) {
                     // Camada transparente que mostra/esconde os controles ao tocar.
                     Box(
                         Modifier
@@ -261,6 +286,7 @@ fun LiveScreen(
                             onSwitchStream = onSwitchStream,
                             fullscreen = true,
                             onToggleFullscreen = { fullscreen = false },
+                            onPictureInPicture = onPictureInPicture,
                             contentColor = Color.White,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -270,7 +296,7 @@ fun LiveScreen(
                 }
             }
 
-            if (!fullscreen) {
+            if (!videoOnly) {
                 ControlBar(
                     paused = paused,
                     onTogglePause = { paused = !paused },

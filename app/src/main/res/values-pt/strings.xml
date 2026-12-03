@@ -142,6 +142,8 @@
     <string name="grid_type">Tipo de grade</string>
     <string name="grid_fill">Esticar para preencher a tela</string>
     <string name="exit_fullscreen">Sair da tela cheia</string>
+    <string name="picture_in_picture">Janela flutuante</string>
+    <string name="picture_in_picture_unavailable">A janela flutuante (picture-in-picture) está desligada nos ajustes do sistema</string>
     <string name="item_selected">Selecionado</string>
     <string name="no_go2rtc">Sem go2rtc</string>
     <string name="no_sub_stream">Sem stream sub</string>

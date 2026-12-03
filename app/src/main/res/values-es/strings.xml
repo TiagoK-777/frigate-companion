@@ -142,6 +142,8 @@
     <string name="grid_type">Tipo de cuadrícula</string>
     <string name="grid_fill">Estirar para llenar la pantalla</string>
     <string name="exit_fullscreen">Salir de pantalla completa</string>
+    <string name="picture_in_picture">Ventana flotante</string>
+    <string name="picture_in_picture_unavailable">La ventana flotante (picture-in-picture) está desactivada en los ajustes del sistema</string>
     <string name="item_selected">Seleccionado</string>
     <string name="no_go2rtc">Sin go2rtc</string>
     <string name="no_sub_stream">Sin transmisión secundaria</string>

@@ -15,7 +15,8 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Live**: go2rtc stream, either direct RTSP (lowest latency) or through the Frigate
   server over WebSocket (MSE), which works over HTTPS and reverse proxies. Without
   go2rtc streams it falls back to a snapshot refreshed every second. With a control
-  bar (pause, sound, snapshot, main/sub stream switch, fullscreen).
+  bar (pause, sound, snapshot, main/sub stream switch, fullscreen),
+  pinch to zoom and picture-in-picture.
 - **Playback**: strip of the last 14 days + calendar, cards for the day's events and
   a 24h timeline with markers colored by object. Tap to watch the continuous
   recording (HLS) from that moment.
@@ -118,12 +119,12 @@ Done:
 - [x] Updates from GitHub Releases (stable / beta)
 - [x] Translations: English, Spanish and Portuguese
 - [x] Pinch to zoom on live and recorded video
+- [x] Picture-in-picture for live view
 
 Next (most important first):
 
 - [ ] Local and remote address on the same connection, switching automatically
       (home Wi-Fi vs. Tailscale / proxy)
-- [ ] Picture-in-picture for live view
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] App lock with fingerprint / screen lock (BiometricPrompt)
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile

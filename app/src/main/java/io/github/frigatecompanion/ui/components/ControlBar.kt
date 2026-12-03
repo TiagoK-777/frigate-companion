@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +43,8 @@ fun ControlBar(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
+    /** null = sem o botão de janela flutuante. */
+    onPictureInPicture: (() -> Unit)? = null,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Row(
@@ -69,6 +72,15 @@ fun ControlBar(
         if (streamLabel != null && onSwitchStream != null) {
             OutlinedButton(onClick = onSwitchStream) {
                 Text(streamLabel, color = contentColor, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        if (onPictureInPicture != null) {
+            IconButton(onClick = onPictureInPicture) {
+                Icon(
+                    Icons.Filled.PictureInPictureAlt,
+                    contentDescription = stringResource(R.string.picture_in_picture),
+                    tint = contentColor,
+                )
             }
         }
         IconButton(onClick = onToggleFullscreen) {

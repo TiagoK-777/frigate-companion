@@ -16,7 +16,8 @@ pensada para o celular.
 - **Ao vivo**: stream do go2rtc, por RTSP direto (menor latência) ou pelo servidor do
   Frigate via WebSocket (MSE), que funciona em https e atrás de proxy reverso. Sem
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
-  barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia).
+  barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia),
+  zoom com pinça e janela flutuante (picture-in-picture).
 - **Reprodução**: faixa dos últimos 14 dias + calendário, cards dos eventos do dia,
   linha do tempo de 24h com marcadores coloridos por objeto. Toque para assistir
   à gravação contínua (HLS) a partir daquele horário.
@@ -118,12 +119,12 @@ Feito:
 - [x] Atualizações pelo GitHub Releases (estável / beta)
 - [x] Traduções: inglês, espanhol e português
 - [x] Zoom com pinça no vídeo ao vivo e gravado
+- [x] Picture-in-picture no ao vivo
 
 A fazer (mais importantes primeiro):
 
 - [ ] Endereço local e remoto na mesma conexão, trocando sozinho
       (Wi-Fi de casa vs. Tailscale / proxy)
-- [ ] Picture-in-picture no ao vivo
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
