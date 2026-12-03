@@ -140,6 +140,8 @@
     <string name="live_grid">Cuadrícula en directo</string>
     <string name="sub_stream_layout">Transmisión secundaria · %1$s</string>
     <string name="grid_type">Tipo de cuadrícula</string>
+    <string name="grid_fill">Estirar para llenar la pantalla</string>
+    <string name="exit_fullscreen">Salir de pantalla completa</string>
     <string name="item_selected">Seleccionado</string>
     <string name="no_go2rtc">Sin go2rtc</string>
     <string name="no_sub_stream">Sin transmisión secundaria</string>

@@ -4,6 +4,7 @@ import io.github.frigatecompanion.R
 import androidx.annotation.StringRes
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -82,6 +83,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val MULTI_LAYOUT = stringPreferencesKey("multi_view_layout")
+        val MULTI_FILL = booleanPreferencesKey("multi_view_fill")
         val LIVE_MODE = stringPreferencesKey("live_mode")
         val PINNED_CERT = stringPreferencesKey("pinned_certificate")
     }
@@ -101,6 +103,13 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
 
     suspend fun setGridLayout(layout: GridLayout) {
         context.dataStore.edit { it[Keys.MULTI_LAYOUT] = layout.name }
+    }
+
+    /** Grade ao vivo: estica as câmeras para ocupar toda a tela, ignorando a proporção. */
+    val gridFill: Flow<Boolean> = context.dataStore.data.map { it[Keys.MULTI_FILL] ?: false }
+
+    suspend fun setGridFill(fill: Boolean) {
+        context.dataStore.edit { it[Keys.MULTI_FILL] = fill }
     }
 
     init {

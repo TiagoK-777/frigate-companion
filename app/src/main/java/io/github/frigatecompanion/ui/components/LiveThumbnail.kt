@@ -52,6 +52,7 @@ fun LiveThumbnail(
     intervalMs: Long = 4_000,
     height: Int = 360,
     showAge: Boolean = false,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val context = LocalContext.current
     val api = remember { context.container.api }
@@ -91,7 +92,7 @@ fun LiveThumbnail(
             Image(
                 bitmap = it,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
             )
         }

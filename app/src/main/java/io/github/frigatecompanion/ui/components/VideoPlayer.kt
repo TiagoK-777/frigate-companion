@@ -175,6 +175,8 @@ fun VideoPlayer(
     handle: PlayerHandle? = null,
     /** false = nem carrega a faixa de áudio (grade com várias câmeras). */
     audio: Boolean = true,
+    /** true = estica o vídeo para ocupar todo o espaço, ignorando a proporção. */
+    stretch: Boolean = false,
     /** Chamado a cada ~250 ms com a posição e a duração (0 se desconhecida), em ms. */
     onProgress: ((positionMs: Long, durationMs: Long) -> Unit)? = null,
     /** Chamado quando o vídeo chega ao fim. */
@@ -254,14 +256,20 @@ fun VideoPlayer(
                 PlayerView(ctx).apply {
                     this.useController = useController
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                 }
             },
-            update = { it.player = player },
+            update = {
+                it.player = player
+                it.resizeMode = if (stretch) {
+                    AspectRatioFrameLayout.RESIZE_MODE_FILL
+                } else {
+                    AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )

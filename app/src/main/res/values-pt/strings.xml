@@ -140,6 +140,8 @@
     <string name="live_grid">Grade ao vivo</string>
     <string name="sub_stream_layout">Stream secundário · %1$s</string>
     <string name="grid_type">Tipo de grade</string>
+    <string name="grid_fill">Esticar para preencher a tela</string>
+    <string name="exit_fullscreen">Sair da tela cheia</string>
     <string name="item_selected">Selecionado</string>
     <string name="no_go2rtc">Sem go2rtc</string>
     <string name="no_sub_stream">Sem stream sub</string>

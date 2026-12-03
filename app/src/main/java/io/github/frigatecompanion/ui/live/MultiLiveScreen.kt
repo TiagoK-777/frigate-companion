@@ -5,13 +5,12 @@ import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -21,13 +20,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +81,7 @@ fun MultiLiveScreen(
     val scope = rememberCoroutineScope()
     val allCameras by container.cameras.state.collectAsStateWithLifecycle()
     val layout by container.settings.gridLayout.collectAsStateWithLifecycle(initialValue = null)
+    val fill by container.settings.gridFill.collectAsStateWithLifecycle(initialValue = false)
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -127,6 +131,17 @@ fun MultiLiveScreen(
                                         },
                                     )
                                 }
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.grid_fill)) },
+                                    trailingIcon = {
+                                        if (fill) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.item_selected))
+                                    },
+                                    onClick = {
+                                        menuOpen = false
+                                        scope.launch { container.settings.setGridFill(!fill) }
+                                    },
+                                )
                             }
                         }
                         IconButton(onClick = { fullscreen = true }) {
@@ -151,10 +166,25 @@ fun MultiLiveScreen(
                 CameraPages(
                     cameras = cameras,
                     layout = current,
+                    fill = fill,
                     initialCamera = initialCamera,
                     go2rtcStreams = go2rtc,
                     onOpenLive = onOpenLive,
                 )
+            }
+            if (fullscreen) {
+                // Sempre visível: tocar na grade abre a câmera, então não há toque livre para
+                // mostrar/esconder controles.
+                IconButton(
+                    onClick = { fullscreen = false },
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.45f),
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.align(Alignment.TopEnd).displayCutoutPadding().padding(8.dp),
+                ) {
+                    Icon(Icons.Filled.FullscreenExit, contentDescription = stringResource(R.string.exit_fullscreen))
+                }
             }
         }
     }
@@ -164,6 +194,7 @@ fun MultiLiveScreen(
 private fun CameraPages(
     cameras: List<Camera>,
     layout: GridLayout,
+    fill: Boolean,
     initialCamera: String?,
     go2rtcStreams: Go2rtcStreams,
     onOpenLive: (String) -> Unit,
@@ -178,18 +209,23 @@ private fun CameraPages(
         rememberPagerState(initialPage = startPage) { pages.size }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
             key = { page -> "${layout.name}-$page" },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Preenchendo a tela, os indicadores ficam por cima do vídeo em vez de numa faixa própria.
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = if (pages.size > 1 && !fill) 24.dp else 0.dp),
         ) { page ->
-            CameraGridPage(cameras = pages[page], go2rtcStreams = go2rtcStreams, onOpenLive = onOpenLive)
+            CameraGridPage(cameras = pages[page], fill = fill, go2rtcStreams = go2rtcStreams, onOpenLive = onOpenLive)
         }
         if (pages.size > 1) {
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
             ) {
                 repeat(pages.size) { index ->
                     val selected = index == pagerState.currentPage
@@ -207,7 +243,12 @@ private fun CameraPages(
 }
 
 @Composable
-private fun CameraGridPage(cameras: List<Camera>, go2rtcStreams: Go2rtcStreams, onOpenLive: (String) -> Unit) {
+private fun CameraGridPage(
+    cameras: List<Camera>,
+    fill: Boolean,
+    go2rtcStreams: Go2rtcStreams,
+    onOpenLive: (String) -> Unit,
+) {
     val aspect = 16f / 9f
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val w = maxWidth.value
@@ -215,9 +256,11 @@ private fun CameraGridPage(cameras: List<Camera>, go2rtcStreams: Go2rtcStreams, 
         val cols = bestGridColumns(cameras.size, w, h, aspect)
         val rows = (cameras.size + cols - 1) / cols
         val cellWidth = minOf(w / cols, h / rows * aspect).dp
-        val cellHeight = cellWidth / aspect
+        val cellHeight = if (fill) maxHeight / rows else cellWidth / aspect
         Column {
             cameras.chunked(cols).forEach { rowCameras ->
+                // Preenchendo a tela, uma última linha incompleta também ocupa toda a largura.
+                val tileWidth = if (fill) (w / rowCameras.size).dp else cellWidth
                 Row(Modifier.align(Alignment.CenterHorizontally)) {
                     rowCameras.forEach { camera ->
                         val sub = remember(camera, go2rtcStreams) {
@@ -226,10 +269,11 @@ private fun CameraGridPage(cameras: List<Camera>, go2rtcStreams: Go2rtcStreams, 
                         CameraTile(
                             camera = camera,
                             stream = sub?.takeIf(go2rtcStreams::has),
+                            fill = fill,
                             // Nenhum stream da câmera no go2rtc: não há vídeo ao vivo, só imagem.
                             fallbackLabel = stringResource(if (camera.streams.values.none(go2rtcStreams::has)) R.string.no_go2rtc else R.string.no_sub_stream),
                             onClick = { onOpenLive(camera.name) },
-                            modifier = Modifier.size(cellWidth, cellHeight).padding(1.dp),
+                            modifier = Modifier.size(tileWidth, cellHeight).padding(1.dp),
                         )
                     }
                 }
@@ -242,6 +286,7 @@ private fun CameraGridPage(cameras: List<Camera>, go2rtcStreams: Go2rtcStreams, 
 private fun CameraTile(
     camera: Camera,
     stream: String?,
+    fill: Boolean,
     fallbackLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -256,10 +301,15 @@ private fun CameraTile(
             .clickable(onClickLabel = stringResource(R.string.open_live), onClick = onClick),
     ) {
         if (source != null) {
-            VideoPlayer(source = source, muted = true, audio = false, modifier = Modifier.fillMaxSize())
+            VideoPlayer(source = source, muted = true, audio = false, stretch = fill, modifier = Modifier.fillMaxSize())
         } else {
             // Sem stream sub (ou sem go2rtc): imagem atualizada a cada segundo em vez do vídeo.
-            LiveThumbnail(camera = camera.name, intervalMs = 1_000, modifier = Modifier.fillMaxSize())
+            LiveThumbnail(
+                camera = camera.name,
+                intervalMs = 1_000,
+                contentScale = if (fill) ContentScale.FillBounds else ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
             Text(
                 fallbackLabel,
                 color = Color.White,
