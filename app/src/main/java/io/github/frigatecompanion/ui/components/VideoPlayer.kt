@@ -7,6 +7,7 @@ import io.github.frigatecompanion.str
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -177,6 +179,8 @@ fun VideoPlayer(
     audio: Boolean = true,
     /** true = estica o vídeo para ocupar todo o espaço, ignorando a proporção. */
     stretch: Boolean = false,
+    /** Zoom aplicado só à imagem, sem ampliar os controles. Os gestos vêm de [zoomGestures]. */
+    zoom: ZoomState? = null,
     /** Chamado a cada ~250 ms com a posição e a duração (0 se desconhecida), em ms. */
     onProgress: ((positionMs: Long, durationMs: Long) -> Unit)? = null,
     /** Chamado quando o vídeo chega ao fim. */
@@ -250,7 +254,7 @@ fun VideoPlayer(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Box(modifier.background(Color.Black)) {
+    Box(modifier.clipToBounds().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -268,6 +272,14 @@ fun VideoPlayer(
                     AspectRatioFrameLayout.RESIZE_MODE_FILL
                 } else {
                     AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+                if (zoom != null) {
+                    it.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)?.apply {
+                        scaleX = zoom.scale
+                        scaleY = zoom.scale
+                        translationX = zoom.offset.x
+                        translationY = zoom.offset.y
+                    }
                 }
             },
             onRelease = { it.player = null },

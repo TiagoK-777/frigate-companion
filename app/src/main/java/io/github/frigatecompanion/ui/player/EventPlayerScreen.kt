@@ -76,6 +76,8 @@ import io.github.frigatecompanion.ui.components.DownloadResultEffect
 import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
+import io.github.frigatecompanion.ui.components.rememberZoomState
+import io.github.frigatecompanion.ui.components.zoomGestures
 import io.github.frigatecompanion.ui.components.formatDateTime
 import io.github.frigatecompanion.ui.components.formatDuration
 import io.github.frigatecompanion.ui.components.formatScore
@@ -177,10 +179,12 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
 
     // Mídia principal: o clipe, ou a imagem quando não houver gravação.
     if (event.hasClip) {
+        val zoom = rememberZoomState()
         VideoPlayer(
             source = VideoSource.Http(api.eventClipUrl(event.id)),
             useController = true,
-            modifier = Modifier.fillMaxWidth().aspectRatio(aspect).background(Color.Black),
+            zoom = zoom,
+            modifier = Modifier.fillMaxWidth().aspectRatio(aspect).zoomGestures(zoom).background(Color.Black),
         )
     } else if (event.hasSnapshot) {
         AsyncImage(

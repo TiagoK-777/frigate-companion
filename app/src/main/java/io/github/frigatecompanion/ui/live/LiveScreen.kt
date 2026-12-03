@@ -64,6 +64,8 @@ import io.github.frigatecompanion.ui.components.EventRow
 import io.github.frigatecompanion.ui.components.FullscreenEffect
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
+import io.github.frigatecompanion.ui.components.rememberZoomState
+import io.github.frigatecompanion.ui.components.zoomGestures
 import io.github.frigatecompanion.ui.components.liveVideoSource
 import io.github.frigatecompanion.ui.components.saveSnapshot
 import kotlinx.coroutines.delay
@@ -99,6 +101,7 @@ fun LiveScreen(
     var muted by rememberSaveable { mutableStateOf(true) }
     var paused by rememberSaveable { mutableStateOf(false) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val zoom = rememberZoomState()
     var controlsVisible by remember { mutableStateOf(true) }
     var showPtz by rememberSaveable { mutableStateOf(true) }
 
@@ -199,7 +202,8 @@ fun LiveScreen(
                         intervalMs = 1_000,
                         height = 720,
                         showAge = true,
-                        modifier = Modifier.fillMaxSize(),
+                        zoom = zoom,
+                        modifier = Modifier.fillMaxSize().zoomGestures(zoom),
                     )
                     Text(
                         stringResource(R.string.no_go2rtc_snapshots),
@@ -216,7 +220,8 @@ fun LiveScreen(
                         source = source,
                         muted = muted,
                         paused = paused,
-                        modifier = Modifier.fillMaxSize(),
+                        zoom = zoom,
+                        modifier = Modifier.fillMaxSize().zoomGestures(zoom),
                     )
                 } else {
                     Text(
@@ -230,6 +235,7 @@ fun LiveScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .zoomGestures(zoom)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

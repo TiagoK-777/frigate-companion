@@ -117,13 +117,13 @@ Done:
 - [x] Home / away mode by Wi-Fi (in the app only, nothing changes on the server)
 - [x] Updates from GitHub Releases (stable / beta)
 - [x] Translations: English, Spanish and Portuguese
+- [x] Pinch to zoom on live and recorded video
 
 Next (most important first):
 
 - [ ] Local and remote address on the same connection, switching automatically
       (home Wi-Fi vs. Tailscale / proxy)
 - [ ] Picture-in-picture for live view
-- [ ] Pinch to zoom on live and recorded video
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] App lock with fingerprint / screen lock (BiometricPrompt)
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile

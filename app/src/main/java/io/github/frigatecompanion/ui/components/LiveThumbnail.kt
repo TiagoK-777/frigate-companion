@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -53,6 +54,7 @@ fun LiveThumbnail(
     height: Int = 360,
     showAge: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
+    zoom: ZoomState? = null,
 ) {
     val context = LocalContext.current
     val api = remember { context.container.api }
@@ -87,13 +89,13 @@ fun LiveThumbnail(
         }
     }
 
-    Box(modifier.background(Color.Black)) {
+    Box(modifier.clipToBounds().background(Color.Black)) {
         bitmap?.let {
             Image(
                 bitmap = it,
                 contentDescription = null,
                 contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().zoomed(zoom),
             )
         }
         if (showAge && lastUpdate > 0) {

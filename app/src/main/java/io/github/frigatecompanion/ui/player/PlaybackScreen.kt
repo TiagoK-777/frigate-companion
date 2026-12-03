@@ -102,6 +102,8 @@ import io.github.frigatecompanion.ui.components.MultiSelectSheet
 import io.github.frigatecompanion.ui.components.SelectOption
 import io.github.frigatecompanion.ui.components.VideoPlayer
 import io.github.frigatecompanion.ui.components.VideoSource
+import io.github.frigatecompanion.ui.components.rememberZoomState
+import io.github.frigatecompanion.ui.components.zoomGestures
 import io.github.frigatecompanion.ui.components.formatDuration
 import io.github.frigatecompanion.ui.components.formatMonth
 import io.github.frigatecompanion.ui.components.formatTime
@@ -167,6 +169,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     var muted by rememberSaveable { mutableStateOf(false) }
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val zoom = rememberZoomState()
     var controlsVisible by remember { mutableStateOf(true) }
 
     fun playFrom(start: Long) {
@@ -380,7 +383,8 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                             val next = playEnd ?: return@VideoPlayer
                             if (next < Instant.now().epochSecond - MIN_NEXT_SECONDS) playFrom(next) else paused = true
                         },
-                        modifier = Modifier.fillMaxSize(),
+                        zoom = zoom,
+                        modifier = Modifier.fillMaxSize().zoomGestures(zoom),
                     )
                 } else {
                     Text(
@@ -393,6 +397,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .zoomGestures(zoom)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

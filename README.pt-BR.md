@@ -117,13 +117,13 @@ Feito:
 - [x] Modo em casa / fora pelo Wi-Fi (só no app, nada muda no servidor)
 - [x] Atualizações pelo GitHub Releases (estável / beta)
 - [x] Traduções: inglês, espanhol e português
+- [x] Zoom com pinça no vídeo ao vivo e gravado
 
 A fazer (mais importantes primeiro):
 
 - [ ] Endereço local e remoto na mesma conexão, trocando sozinho
       (Wi-Fi de casa vs. Tailscale / proxy)
 - [ ] Picture-in-picture no ao vivo
-- [ ] Zoom com pinça no vídeo ao vivo e gravado
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
