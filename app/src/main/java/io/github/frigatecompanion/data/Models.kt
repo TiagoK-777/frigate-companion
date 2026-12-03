@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.data
 
+import io.github.frigatecompanion.R
+import androidx.annotation.StringRes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -77,11 +79,11 @@ data class Go2rtcStreams(val names: Set<String>?) {
 }
 
 /** Quantas câmeras a grade mostra por página. */
-enum class GridLayout(val perPage: Int?, val label: String) {
-    ALL(null, "Todas"),
-    TWO(2, "2 por tela"),
-    FOUR(4, "4 por tela"),
-    NINE(9, "9 por tela"),
+enum class GridLayout(val perPage: Int?, @StringRes val label: Int) {
+    ALL(null, R.string.grid_all),
+    TWO(2, R.string.grid_two),
+    FOUR(4, R.string.grid_four),
+    NINE(9, R.string.grid_nine),
 }
 
 /**

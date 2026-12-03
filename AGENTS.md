@@ -1,7 +1,8 @@
 # Instruções para agentes
 
 App Android **nativo** (Kotlin + Jetpack Compose) e open source, companion não oficial
-do Frigate NVR. Idioma da interface e dos comentários: **português do Brasil**.
+do Frigate NVR. Comentários em **português do Brasil**. A interface é traduzida (inglês,
+espanhol e português) com `strings.xml`.
 O `README.md` é em inglês (padrão no GitHub) e o `README.pt-BR.md` em português;
 ao mudar um, atualizar o outro.
 
@@ -28,6 +29,7 @@ ao mudar um, atualizar o outro.
 ```
 app/src/main/java/io/github/frigatecompanion/
   CompanionApp.kt        Application + AppContainer (DI) + ImageLoader do Coil
+  Language.kt            idioma do app (sistema ou escolhido), str()/plural() fora do Compose
   MainActivity.kt
   data/
     FrigateApi.kt        cliente HTTP, login/JWT, URLs (RTSP, MSE, VOD, mídia de eventos)
@@ -118,4 +120,11 @@ app/src/main/java/io/github/frigatecompanion/
 
 - Kotlin oficial (`kotlin.code.style=official`), comentários em português.
 - Compose: estado elevado, `collectAsStateWithLifecycle`, `remember` com chaves corretas.
-- Textos da interface hoje estão direto no código. Ao internacionalizar, mover para `strings.xml`.
+- **Nenhum texto da interface direto no código.** Todo texto novo entra nos três arquivos:
+  `res/values/strings.xml` (inglês, padrão), `values-pt/` e `values-es/`; o lint
+  (`MissingTranslation`) quebra o build se faltar algum. Nas telas use `stringResource` /
+  `pluralStringResource`; fora do Compose (notificações, erros, ViewModels) use `str()` /
+  `plural()` do `Language.kt`, que seguem o idioma escolhido no app.
+- Não guardar texto traduzido em `val` de topo nem em `lazy`: o idioma pode mudar com o
+  processo vivo. Datas com `Locale.getDefault()`, nunca com locale fixo.
+- Evitar nomes de texto que já existem nas bibliotecas (ex.: `selected`, `in_progress`).

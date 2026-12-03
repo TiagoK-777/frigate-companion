@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -92,7 +98,7 @@ fun LiveThumbnail(
         if (showAge && lastUpdate > 0) {
             val seconds = ((now - lastUpdate) / 1000).coerceAtLeast(0)
             Text(
-                text = if (failed) "Offline · há ${seconds}s" else "há ${seconds}s",
+                text = if (failed) stringResource(R.string.thumb_offline_ago, seconds) else stringResource(R.string.thumb_ago, seconds),
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier
@@ -106,7 +112,7 @@ fun LiveThumbnail(
             if (failed) {
                 Icon(
                     Icons.Filled.VideocamOff,
-                    contentDescription = "Sem imagem",
+                    contentDescription = stringResource(R.string.no_image),
                     tint = Color.Gray,
                     modifier = Modifier.align(Alignment.Center),
                 )

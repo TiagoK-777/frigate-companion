@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.update
 
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -27,7 +29,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                 if (confirm != null) {
                     context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } else {
-                    updates.onInstallFinished("O Android não abriu a confirmação da instalação")
+                    updates.onInstallFinished(str(R.string.install_no_confirmation))
                 }
             }
             // Com sucesso o processo é substituído pela versão nova; nada a fazer.
@@ -40,15 +42,15 @@ class InstallResultReceiver : BroadcastReceiver() {
     private fun installError(status: Int, message: String?): String = when (status) {
         PackageInstaller.STATUS_FAILURE_CONFLICT ->
             if (message?.contains("signatures", ignoreCase = true) == true) {
-                UpdateManager.SIGNATURE_MISMATCH
+                str(R.string.update_signature_mismatch)
             } else {
-                "Conflito com a versão instalada (assinatura diferente ou versão mais antiga)"
+                str(R.string.install_conflict)
             }
-        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Versão incompatível com este aparelho"
-        PackageInstaller.STATUS_FAILURE_STORAGE -> "Sem espaço para instalar"
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Instalação bloqueada pelo sistema"
-        PackageInstaller.STATUS_FAILURE_INVALID -> "Arquivo de instalação inválido"
-        else -> "A instalação falhou" + (message?.let { " ($it)" } ?: "")
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> str(R.string.install_incompatible)
+        PackageInstaller.STATUS_FAILURE_STORAGE -> str(R.string.install_storage)
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> str(R.string.install_blocked)
+        PackageInstaller.STATUS_FAILURE_INVALID -> str(R.string.install_invalid)
+        else -> message?.let { str(R.string.install_failed_detail, it) } ?: str(R.string.install_failed)
     }
 }
 
@@ -60,8 +62,8 @@ object UpdateNotifier {
     fun show(context: Context, release: AppRelease) {
         if (!Notifier.canPost(context)) return
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Atualizações do app", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Aviso de versão nova do Frigate Companion no GitHub"
+            NotificationChannel(CHANNEL, str(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = str(R.string.channel_updates_desc)
             },
         )
         val open = PendingIntent.getActivity(
@@ -74,8 +76,8 @@ object UpdateNotifier {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Versão ${release.version} disponível")
-            .setContentText(if (release.preRelease) "Versão beta · toque para atualizar" else "Toque para atualizar")
+            .setContentTitle(str(R.string.update_available, release.version.toString()))
+            .setContentText(str(if (release.preRelease) R.string.update_tap_beta else R.string.update_tap))
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()

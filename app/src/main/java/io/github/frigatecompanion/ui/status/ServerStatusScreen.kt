@@ -1,5 +1,9 @@
 package io.github.frigatecompanion.ui.status
 
+import androidx.compose.ui.res.pluralStringResource
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,10 +92,10 @@ fun ServerStatusScreen(onBack: () -> Unit) {
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                title = { Text("Status do servidor") },
+                title = { Text(stringResource(R.string.settings_status)) },
             )
         },
     ) { padding ->
@@ -109,7 +113,7 @@ fun ServerStatusScreen(onBack: () -> Unit) {
                     item(key = "error") {
                         ListItem(
                             leadingContent = { Icon(Icons.Filled.CloudOff, contentDescription = null) },
-                            headlineContent = { Text("Sem atualização") },
+                            headlineContent = { Text(stringResource(R.string.status_not_updating)) },
                             supportingContent = { Text(error) },
                             colors = ListItemDefaults.colors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -142,14 +146,14 @@ private fun LazyListScope.frigateSection(stats: ServerStats) {
             leadingContent = {
                 Icon(if (stats.updateAvailable) Icons.Filled.NewReleases else Icons.Filled.Verified, contentDescription = null)
             },
-            headlineContent = { Text("Versão ${stats.version?.substringBefore('-') ?: "desconhecida"}") },
+            headlineContent = { Text(stringResource(R.string.status_version, stats.version?.substringBefore('-') ?: stringResource(R.string.unknown))) },
             supportingContent = {
                 when {
                     stats.updateAvailable -> Text(
-                        "Versão ${stats.latestVersion} disponível",
+                        stringResource(R.string.update_available, stats.latestVersion.orEmpty()),
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    stats.latestVersion != null && stats.latestVersion != "disabled" -> Text("Atualizada")
+                    stats.latestVersion != null && stats.latestVersion != "disabled" -> Text(stringResource(R.string.status_up_to_date))
                     else -> Unit
                 }
             },
@@ -158,20 +162,20 @@ private fun LazyListScope.frigateSection(stats: ServerStats) {
     item(key = "uptime") {
         ListItem(
             leadingContent = { Icon(Icons.Filled.Schedule, contentDescription = null) },
-            headlineContent = { Text(stats.uptimeSeconds?.let { "Ligado há ${formatUptime(it)}" } ?: "Tempo ligado desconhecido") },
-            supportingContent = stats.lastUpdated?.let { { Text("Métricas das ${formatTime(it.toDouble())}") } },
+            headlineContent = { Text(stats.uptimeSeconds?.let { stringResource(R.string.status_uptime, formatUptime(it)) } ?: stringResource(R.string.status_uptime_unknown)) },
+            supportingContent = stats.lastUpdated?.let { { Text(stringResource(R.string.status_metrics_at, formatTime(it.toDouble()))) } },
         )
     }
 }
 
 private fun LazyListScope.systemSection(stats: ServerStats, cpuHistory: List<Double>) {
     if (stats.cpuPercent == null && stats.memPercent == null && stats.gpus.isEmpty()) return
-    item(key = "h-system") { SectionHeader("Sistema") }
+    item(key = "h-system") { SectionHeader(stringResource(R.string.status_system)) }
     stats.cpuPercent?.let { cpu ->
         item(key = "cpu") { Metric("CPU", percent(cpu), fraction = cpu / 100, history = cpuHistory, historyMax = 100.0) }
     }
     stats.memPercent?.let { mem ->
-        item(key = "mem") { Metric("Memória", percent(mem), fraction = mem / 100) }
+        item(key = "mem") { Metric(stringResource(R.string.status_memory), percent(mem), fraction = mem / 100) }
     }
     stats.gpus.forEach { gpu ->
         item(key = "gpu-${gpu.name}") {
@@ -179,7 +183,7 @@ private fun LazyListScope.systemSection(stats: ServerStats, cpuHistory: List<Dou
                 title = "GPU (${gpu.name})",
                 value = gpu.gpuPercent?.let(::percent) ?: "—",
                 fraction = gpu.gpuPercent?.div(100),
-                supporting = gpu.memPercent?.let { "Memória ${percent(it)}" },
+                supporting = gpu.memPercent?.let { stringResource(R.string.status_memory_value, percent(it)) },
             )
         }
     }
@@ -187,7 +191,7 @@ private fun LazyListScope.systemSection(stats: ServerStats, cpuHistory: List<Dou
 
 private fun LazyListScope.detectorSection(stats: ServerStats, history: Map<String, List<Double>>) {
     if (stats.detectors.isEmpty()) return
-    item(key = "h-detectors") { SectionHeader("Detectores") }
+    item(key = "h-detectors") { SectionHeader(stringResource(R.string.status_detectors)) }
     stats.detectors.forEach { d ->
         item(key = "det-${d.name}") {
             Metric(
@@ -202,7 +206,7 @@ private fun LazyListScope.detectorSection(stats: ServerStats, history: Map<Strin
         }
     }
     stats.detectionFps?.let { fps ->
-        item(key = "det-fps") { Metric("Detecções por segundo", number(fps)) }
+        item(key = "det-fps") { Metric(stringResource(R.string.status_detection_fps), number(fps)) }
     }
 }
 
@@ -214,17 +218,17 @@ private fun LazyListScope.storageSection(storage: List<StorageStats>) {
     val sameDisk = recordings != null && clips != null &&
         recordings.totalMb == clips.totalMb && recordings.usedMb == clips.usedMb
     val rows = storage.filterNot { sameDisk && it === clips }
-    item(key = "h-storage") { SectionHeader("Armazenamento") }
+    item(key = "h-storage") { SectionHeader(stringResource(R.string.status_storage)) }
     rows.forEach { s ->
         item(key = "st-${s.path}") {
             Metric(
                 title = when {
-                    s === recordings && sameDisk -> "Gravações e clipes"
+                    s === recordings && sameDisk -> stringResource(R.string.storage_recordings_clips)
                     else -> storageName(s.path)
                 },
-                value = "${formatMegabytes(s.usedMb)} de ${formatMegabytes(s.totalMb)}",
+                value = stringResource(R.string.storage_used_of, formatMegabytes(s.usedMb), formatMegabytes(s.totalMb)),
                 fraction = s.fraction.toDouble(),
-                supporting = "${formatMegabytes((s.totalMb - s.usedMb).coerceAtLeast(0.0))} livres",
+                supporting = stringResource(R.string.storage_free, formatMegabytes((s.totalMb - s.usedMb).coerceAtLeast(0.0))),
             )
         }
     }
@@ -232,7 +236,7 @@ private fun LazyListScope.storageSection(storage: List<StorageStats>) {
 
 private fun LazyListScope.cameraSection(cameras: List<CameraStats>, storage: Map<String, CameraStorage>) {
     if (cameras.isEmpty()) return
-    item(key = "h-cameras") { SectionHeader("Câmeras") }
+    item(key = "h-cameras") { SectionHeader(stringResource(R.string.tab_cameras)) }
     cameras.forEach { c ->
         item(key = "cam-${c.name}") {
             val rec = storage[c.name]
@@ -243,26 +247,26 @@ private fun LazyListScope.cameraSection(cameras: List<CameraStats>, storage: Map
                     Column {
                         Text(
                             if (c.offline) {
-                                "Sem imagem"
+                                stringResource(R.string.no_image)
                             } else {
                                 listOfNotNull(
                                     "${number(c.cameraFps)} fps",
-                                    if (c.detectionEnabled) "detecção ${number(c.detectionFps)} fps" else "detecção desligada",
-                                    c.skippedFps.takeIf { it > 0 }?.let { "pulando ${number(it)} fps" },
+                                    if (c.detectionEnabled) stringResource(R.string.status_detection_fps_value, number(c.detectionFps)) else stringResource(R.string.status_detection_off),
+                                    c.skippedFps.takeIf { it > 0 }?.let { stringResource(R.string.status_skipped_fps, number(it)) },
                                 ).joinToString(" · ")
                             },
                             color = if (c.offline) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         c.reconnectsLastHour?.takeIf { it > 0 }?.let {
                             Text(
-                                if (it == 1) "1 reconexão na última hora" else "$it reconexões na última hora",
+                                pluralStringResource(R.plurals.status_reconnects, it, it),
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
                         rec?.let {
                             Text(
                                 listOfNotNull(
-                                    "Gravações ${formatMegabytes(it.usageMb)}",
+                                    stringResource(R.string.status_recordings_value, formatMegabytes(it.usageMb)),
                                     it.bandwidthMbPerHour?.let { b -> "${formatMegabytes(b)}/h" },
                                 ).joinToString(" · "),
                             )
@@ -285,7 +289,7 @@ private fun LazyListScope.cameraSection(cameras: List<CameraStats>, storage: Map
 
 private fun LazyListScope.enrichmentSection(enrichments: Map<String, Double>) {
     if (enrichments.isEmpty()) return
-    item(key = "h-enrich") { SectionHeader("Enriquecimentos") }
+    item(key = "h-enrich") { SectionHeader(stringResource(R.string.status_enrichments)) }
     enrichments.forEach { (name, ms) ->
         item(key = "en-$name") { Metric(enrichmentName(name), "${number(ms)} ms") }
     }
@@ -362,27 +366,27 @@ private fun number(v: Double) = String.format(Locale.getDefault(), "%.1f", v)
 private fun percent(v: Double) = "${number(v)}%"
 
 private fun storageName(path: String) = when {
-    path.endsWith("/recordings") -> "Gravações"
-    path.endsWith("/clips") -> "Clipes e snapshots"
-    path.endsWith("/exports") -> "Exportações"
-    path == "/tmp/cache" -> "Cache temporário"
-    path == "/dev/shm" -> "Memória compartilhada"
+    path.endsWith("/recordings") -> str(R.string.storage_recordings)
+    path.endsWith("/clips") -> str(R.string.storage_clips)
+    path.endsWith("/exports") -> str(R.string.storage_exports)
+    path == "/tmp/cache" -> str(R.string.storage_cache)
+    path == "/dev/shm" -> str(R.string.storage_shm)
     else -> path
 }
 
 private fun qualityName(q: String) = when (q) {
-    "excellent" -> "Ótima"
-    "good" -> "Boa"
-    "fair" -> "Regular"
-    "poor" -> "Ruim"
+    "excellent" -> str(R.string.quality_excellent)
+    "good" -> str(R.string.quality_good)
+    "fair" -> str(R.string.quality_fair)
+    "poor" -> str(R.string.quality_poor)
     else -> q.replaceFirstChar { it.uppercase() }
 }
 
 private fun enrichmentName(name: String) = when (name) {
-    "image_embedding" -> "Busca semântica (imagens)"
-    "text_embedding" -> "Busca semântica (texto)"
-    "face_recognition", "face_embedding" -> "Reconhecimento facial"
-    "plate_recognition" -> "Leitura de placas"
-    "bird_classification" -> "Classificação de pássaros"
+    "image_embedding" -> str(R.string.enrich_image)
+    "text_embedding" -> str(R.string.enrich_text)
+    "face_recognition", "face_embedding" -> str(R.string.enrich_face)
+    "plate_recognition" -> str(R.string.enrich_plate)
+    "bird_classification" -> str(R.string.enrich_bird)
     else -> name.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }

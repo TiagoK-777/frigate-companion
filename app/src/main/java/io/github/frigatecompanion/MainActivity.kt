@@ -1,5 +1,6 @@
 package io.github.frigatecompanion
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,6 +17,10 @@ class MainActivity : ComponentActivity() {
 
     /** Tela pedida por uma notificação; a navegação consome e zera. */
     private val openRequest = mutableStateOf<OpenRequest?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Languages.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

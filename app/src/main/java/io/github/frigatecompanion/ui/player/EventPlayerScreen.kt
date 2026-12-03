@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.ui.player
 
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -118,10 +120,10 @@ fun EventPlayerScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                title = { Text(event?.let { Labels.name(it.label) } ?: "Evento") },
+                title = { Text(event?.let { Labels.name(it.label) } ?: stringResource(R.string.event)) },
             )
         },
     ) { padding ->
@@ -150,7 +152,7 @@ fun EventPlayerScreen(
                         modifier = Modifier.size(48.dp),
                     )
                     Text(
-                        result?.exceptionOrNull()?.friendlyMessage() ?: "Não foi possível abrir o evento",
+                        result?.exceptionOrNull()?.friendlyMessage() ?: stringResource(R.string.event_open_failed),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -183,7 +185,7 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
     } else if (event.hasSnapshot) {
         AsyncImage(
             model = api.eventSnapshotUrl(event.id),
-            contentDescription = "Imagem do evento",
+            contentDescription = stringResource(R.string.event_image),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -233,7 +235,7 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Baixar clipe")
+                    Text(stringResource(R.string.download_clip))
                 }
             }
             if (onFindSimilar != null) {
@@ -243,7 +245,7 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
                 ) {
                     Icon(Icons.Filled.ImageSearch, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Buscar parecidos")
+                    Text(stringResource(R.string.find_similar))
                 }
             }
         }
@@ -288,20 +290,20 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
         }
     }
 
-    SectionHeader("Detalhes")
-    DetailItem(Icons.Outlined.Videocam, "Câmera", prettyCameraName(event.camera))
-    DetailItem(Icons.Outlined.Schedule, "Início", formatDateTime(event.startTime))
-    DetailItem(Icons.Outlined.Timer, "Duração", formatDuration(event.startTime, event.endTime))
-    DetailItem(Labels.icon(event.label), "Objeto", Labels.name(event.label))
-    event.subLabel?.let { DetailItem(Icons.Outlined.Face, "Identificado como", it) }
-    event.licensePlate?.let { DetailItem(Icons.Outlined.Badge, "Placa", it) }
-    formatScore(event.score)?.let { DetailItem(Icons.Outlined.Verified, "Confiança", it) }
+    SectionHeader(stringResource(R.string.details))
+    DetailItem(Icons.Outlined.Videocam, stringResource(R.string.camera), prettyCameraName(event.camera))
+    DetailItem(Icons.Outlined.Schedule, stringResource(R.string.start), formatDateTime(event.startTime))
+    DetailItem(Icons.Outlined.Timer, stringResource(R.string.duration), formatDuration(event.startTime, event.endTime))
+    DetailItem(Labels.icon(event.label), stringResource(R.string.object_label), Labels.name(event.label))
+    event.subLabel?.let { DetailItem(Icons.Outlined.Face, stringResource(R.string.identified_as), it) }
+    event.licensePlate?.let { DetailItem(Icons.Outlined.Badge, stringResource(R.string.label_license_plate), it) }
+    formatScore(event.score)?.let { DetailItem(Icons.Outlined.Verified, stringResource(R.string.confidence), it) }
 
     if (event.hasClip && event.hasSnapshot) {
-        SectionHeader("Imagem do evento")
+        SectionHeader(stringResource(R.string.event_image))
         AsyncImage(
             model = api.eventSnapshotUrl(event.id),
-            contentDescription = "Imagem do evento",
+            contentDescription = stringResource(R.string.event_image),
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()

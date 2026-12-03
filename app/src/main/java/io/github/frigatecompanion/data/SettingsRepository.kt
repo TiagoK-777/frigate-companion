@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.data
 
+import io.github.frigatecompanion.R
+import androidx.annotation.StringRes
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -62,10 +64,10 @@ data class ConnectionSettings(
 }
 
 /** Por onde o vídeo ao vivo chega. */
-enum class LiveMode(val label: String, val description: String) {
-    AUTO("Automático", "RTSP direto em conexões http, pelo servidor em https"),
-    RTSP("RTSP direto", "Mais leve. Exige acesso à porta RTSP do go2rtc"),
-    SERVER("Pelo servidor", "WebSocket do Frigate. Funciona por proxy reverso e fora de casa"),
+enum class LiveMode(@StringRes val label: Int, @StringRes val description: Int) {
+    AUTO(R.string.live_mode_auto, R.string.live_mode_auto_desc),
+    RTSP(R.string.live_mode_rtsp, R.string.live_mode_rtsp_desc),
+    SERVER(R.string.live_mode_server, R.string.live_mode_server_desc),
 }
 
 class SettingsRepository(private val context: Context, scope: CoroutineScope) {

@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.ui.live
 
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,14 +96,14 @@ fun MultiLiveScreen(
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
                     title = {
                         Column {
-                            Text("Grade ao vivo")
+                            Text(stringResource(R.string.live_grid))
                             Text(
-                                "Stream secundário · ${layout?.label ?: ""}",
+                                stringResource(R.string.sub_stream_layout, layout?.let { stringResource(it.label) }.orEmpty()),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -109,14 +112,14 @@ fun MultiLiveScreen(
                     actions = {
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Filled.GridView, contentDescription = "Tipo de grade")
+                                Icon(Icons.Filled.GridView, contentDescription = stringResource(R.string.grid_type))
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 GridLayout.entries.forEach { option ->
                                     DropdownMenuItem(
-                                        text = { Text(option.label) },
+                                        text = { Text(stringResource(option.label)) },
                                         trailingIcon = {
-                                            if (option == layout) Icon(Icons.Filled.Check, contentDescription = "Selecionado")
+                                            if (option == layout) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.item_selected))
                                         },
                                         onClick = {
                                             menuOpen = false
@@ -127,7 +130,7 @@ fun MultiLiveScreen(
                             }
                         }
                         IconButton(onClick = { fullscreen = true }) {
-                            Icon(Icons.Filled.Fullscreen, contentDescription = "Tela cheia")
+                            Icon(Icons.Filled.Fullscreen, contentDescription = stringResource(R.string.fullscreen))
                         }
                     },
                 )
@@ -224,7 +227,7 @@ private fun CameraGridPage(cameras: List<Camera>, go2rtcStreams: Go2rtcStreams, 
                             camera = camera,
                             stream = sub?.takeIf(go2rtcStreams::has),
                             // Nenhum stream da câmera no go2rtc: não há vídeo ao vivo, só imagem.
-                            fallbackLabel = if (camera.streams.values.none(go2rtcStreams::has)) "Sem go2rtc" else "Sem stream sub",
+                            fallbackLabel = stringResource(if (camera.streams.values.none(go2rtcStreams::has)) R.string.no_go2rtc else R.string.no_sub_stream),
                             onClick = { onOpenLive(camera.name) },
                             modifier = Modifier.size(cellWidth, cellHeight).padding(1.dp),
                         )
@@ -250,7 +253,7 @@ private fun CameraTile(
     Box(
         modifier
             .background(Color.Black)
-            .clickable(onClickLabel = "Abrir ao vivo", onClick = onClick),
+            .clickable(onClickLabel = stringResource(R.string.open_live), onClick = onClick),
     ) {
         if (source != null) {
             VideoPlayer(source = source, muted = true, audio = false, modifier = Modifier.fillMaxSize())

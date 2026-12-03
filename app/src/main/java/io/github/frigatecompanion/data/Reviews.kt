@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.data
 
+import io.github.frigatecompanion.R
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,9 +16,9 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
 /** Gravidade de um item de revisão do Frigate. */
-enum class Severity(val apiValue: String, val label: String) {
-    ALERT("alert", "Alertas"),
-    DETECTION("detection", "Detecções"),
+enum class Severity(val apiValue: String, @StringRes val label: Int) {
+    ALERT("alert", R.string.severity_alerts),
+    DETECTION("detection", R.string.severity_detections),
 }
 
 /**

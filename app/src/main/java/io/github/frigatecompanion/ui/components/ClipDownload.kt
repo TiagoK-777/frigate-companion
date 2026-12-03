@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.ui.components
 
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -45,7 +48,7 @@ import kotlin.math.roundToInt
 fun DownloadClipSheet(
     onDismiss: () -> Unit,
     onChoose: (reencode: Boolean) -> Unit,
-    title: String = "Baixar clipe",
+    title: String = stringResource(R.string.download_clip),
     header: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -58,16 +61,14 @@ fun DownloadClipSheet(
             header?.invoke(this)
             DownloadOption(
                 icon = Icons.Outlined.AutoFixHigh,
-                title = "Compatível (recomendado)",
-                description = "Codifica o vídeo de novo em H.264. Corrige quadros corrompidos e saltos " +
-                    "de tempo, para tocar em qualquer app, como o WhatsApp. Demora um pouco mais.",
+                title = stringResource(R.string.download_compatible),
+                description = stringResource(R.string.download_compatible_desc),
                 onClick = { onChoose(true) },
             )
             DownloadOption(
                 icon = Icons.Outlined.FileDownload,
-                title = "Original",
-                description = "O arquivo exatamente como está no Frigate. Mais rápido, mas pode travar " +
-                    "em alguns players se a câmera tiver falhado na gravação.",
+                title = stringResource(R.string.download_original),
+                description = stringResource(R.string.download_original_desc),
                 onClick = { onChoose(false) },
             )
         }
@@ -97,9 +98,9 @@ fun DownloadProgress(modifier: Modifier = Modifier) {
     val state by downloader.state.collectAsStateWithLifecycle()
     val running = state as? DownloadState.Running ?: return
     val label = when (running.phase) {
-        DownloadState.Phase.DOWNLOADING -> "Baixando do Frigate"
-        DownloadState.Phase.REENCODING -> "Recodificando"
-        DownloadState.Phase.SAVING -> "Salvando"
+        DownloadState.Phase.DOWNLOADING -> stringResource(R.string.downloading_from_frigate)
+        DownloadState.Phase.REENCODING -> stringResource(R.string.reencoding)
+        DownloadState.Phase.SAVING -> stringResource(R.string.saving)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -115,7 +116,7 @@ fun DownloadProgress(modifier: Modifier = Modifier) {
             }
         }
         IconButton(onClick = downloader::cancel) {
-            Icon(Icons.Filled.Close, contentDescription = "Cancelar download")
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel_download))
         }
     }
 }
@@ -131,15 +132,15 @@ fun DownloadResultEffect(snackbar: SnackbarHostState) {
             is DownloadState.Done -> {
                 downloader.consume()
                 val message = when {
-                    s.reencodeFailed -> "Não deu para recodificar; o original foi salvo em Filmes"
-                    else -> "Vídeo salvo em Filmes/Frigate Companion"
+                    s.reencodeFailed -> context.getString(R.string.reencode_failed_saved_original)
+                    else -> context.getString(R.string.video_saved)
                 }
-                val result = snackbar.showSnackbar(message, actionLabel = "Compartilhar", duration = SnackbarDuration.Long)
+                val result = snackbar.showSnackbar(message, actionLabel = context.getString(R.string.share), duration = SnackbarDuration.Long)
                 if (result == SnackbarResult.ActionPerformed) shareVideo(context, s.uri)
             }
             is DownloadState.Failed -> {
                 downloader.consume()
-                snackbar.showSnackbar("Falha no download: ${s.message}", duration = SnackbarDuration.Long)
+                snackbar.showSnackbar(context.getString(R.string.download_failed, s.message), duration = SnackbarDuration.Long)
             }
             else -> Unit
         }
@@ -152,6 +153,6 @@ private fun shareVideo(context: Context, uri: Uri) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(
-        Intent.createChooser(send, "Compartilhar vídeo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent.createChooser(send, context.getString(R.string.share_video)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 }

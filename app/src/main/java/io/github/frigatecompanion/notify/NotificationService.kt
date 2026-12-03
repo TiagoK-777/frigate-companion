@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.notify
 
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -13,6 +16,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.frigatecompanion.Languages
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.ObjectUpdate
 import io.github.frigatecompanion.data.ReviewTracker
@@ -72,6 +76,10 @@ class NotificationService : Service() {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val tracker = ReviewTracker()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Languages.wrap(newBase))
+    }
 
     // Derivado do cliente compartilhado (mesmo JWT, certificado e pool de conexões): só muda o
     // ping, que detecta conexões mortas, e tira o tempo limite de leitura (o socket fica ocioso).
@@ -340,7 +348,7 @@ class NotificationService : Service() {
     }
 
     private fun presenceLabel(): String? = container.presenceStatus.value?.let {
-        if (it.presence == Presence.HOME) "Em casa" else "Fora de casa"
+        str(if (it.presence == Presence.HOME) R.string.presence_home else R.string.presence_away)
     }
 
     /** Atualiza o aviso fixo quando a pausa acaba. */

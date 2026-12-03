@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.data
 
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -52,7 +54,7 @@ class MseDataSource(private val client: OkHttpClient) : BaseDataSource(/* isNetw
         closed = false
         socket = client.newWebSocket(Request.Builder().url(dataSpec.uri.toString()).build(), Listener())
         // Espera o primeiro pedaço para que falhas de conexão apareçam já no open().
-        val first = take() ?: throw IOException("Stream encerrado")
+        val first = take() ?: throw IOException(str(R.string.error_stream_ended))
         current = first
         offset = 0
         transferStarted(dataSpec)
@@ -83,7 +85,7 @@ class MseDataSource(private val client: OkHttpClient) : BaseDataSource(/* isNetw
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw IOException(e)
-            } ?: throw IOException("Sem dados da câmera há ${READ_TIMEOUT_S}s")
+            } ?: throw IOException(str(R.string.error_no_camera_data, READ_TIMEOUT_S))
             when (chunk) {
                 is Chunk.Data -> return chunk.bytes
                 is Chunk.Failure -> throw chunk.error
@@ -119,7 +121,7 @@ class MseDataSource(private val client: OkHttpClient) : BaseDataSource(/* isNetw
             if (closed) return
             // Se o player não acompanhar, descarta em vez de crescer a memória sem limite.
             if (!queue.offer(Chunk.Data(bytes.toByteArray()))) {
-                fail(IOException("O aparelho não acompanhou o stream"))
+                fail(IOException(str(R.string.error_device_too_slow)))
                 webSocket.cancel()
             }
         }
@@ -129,7 +131,7 @@ class MseDataSource(private val client: OkHttpClient) : BaseDataSource(/* isNetw
             val type = (message["type"] as? JsonPrimitive)?.contentOrNull
             if (type == "error") {
                 val value = (message["value"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-                fail(IOException(if (value.contains("codecs")) "Codec da câmera não suportado: $value" else value))
+                fail(IOException(if (value.contains("codecs")) str(R.string.error_codec_unsupported, value) else value))
                 webSocket.close(1000, null)
             }
             // "mse" só confirma o tipo de mídia; o vídeo vem nas mensagens binárias.
@@ -140,15 +142,15 @@ class MseDataSource(private val client: OkHttpClient) : BaseDataSource(/* isNetw
             val code = response?.code
             fail(
                 when (code) {
-                    401, 403 -> IOException("Acesso negado ao ao vivo (HTTP $code)")
-                    404 -> IOException("Ao vivo pelo servidor indisponível (404)")
+                    401, 403 -> IOException(str(R.string.error_live_denied, code))
+                    404 -> IOException(str(R.string.error_live_unavailable))
                     else -> t as? IOException ?: IOException(t)
                 },
             )
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            if (!closed) fail(IOException("O servidor encerrou o stream"))
+            if (!closed) fail(IOException(str(R.string.error_server_closed_stream)))
         }
     }
 

@@ -1,6 +1,31 @@
 package io.github.frigatecompanion.ui.setup
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.github.frigatecompanion.AppLanguage
+import io.github.frigatecompanion.Languages
+import io.github.frigatecompanion.R
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,16 +70,29 @@ fun SettingsScreen(
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
+    val language = remember { Languages.current(context) }
+    var choosingLanguage by rememberSaveable { mutableStateOf(false) }
+
+    if (choosingLanguage) {
+        LanguageDialog(
+            selected = language,
+            onDismiss = { choosingLanguage = false },
+            onSelect = {
+                choosingLanguage = false
+                if (it != language) context.findActivity()?.let { activity -> Languages.set(activity, it) }
+            },
+        )
+    }
 
     CollapsingHeaderScaffold(
-        header = { TopAppBar(windowInsets = WindowInsets(0), title = { Text("Ajustes") }) },
+        header = { TopAppBar(windowInsets = WindowInsets(0), title = { Text(stringResource(R.string.tab_settings)) }) },
     ) {
         LazyColumn(Modifier.fillMaxSize()) {
             item(key = "connection") {
                 ListItem(
-                    headlineContent = { Text("Conexão com o servidor") },
+                    headlineContent = { Text(stringResource(R.string.settings_connection)) },
                     supportingContent = {
-                        OneLine(settings?.baseUrl?.takeIf { it.isNotBlank() } ?: "Não configurada")
+                        OneLine(settings?.baseUrl?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_not_configured))
                     },
                     leadingContent = { Icon(Icons.Filled.Dns, contentDescription = null) },
                     trailingContent = {
@@ -65,8 +103,8 @@ fun SettingsScreen(
             }
             item(key = "status") {
                 ListItem(
-                    headlineContent = { Text("Status do servidor") },
-                    supportingContent = { OneLine("Métricas, detectores, discos e câmeras") },
+                    headlineContent = { Text(stringResource(R.string.settings_status)) },
+                    supportingContent = { OneLine(stringResource(R.string.settings_status_desc)) },
                     leadingContent = { Icon(Icons.Filled.MonitorHeart, contentDescription = null) },
                     trailingContent = {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -76,9 +114,9 @@ fun SettingsScreen(
             }
             item(key = "notifications") {
                 ListItem(
-                    headlineContent = { Text("Notificações") },
+                    headlineContent = { Text(stringResource(R.string.settings_notifications)) },
                     supportingContent = {
-                        OneLine(if (notifications?.enabled == true) status.text else "Desligadas")
+                        OneLine(if (notifications?.enabled == true) status.text else stringResource(R.string.status_off))
                     },
                     leadingContent = { Icon(Icons.Filled.NotificationsActive, contentDescription = null) },
                     trailingContent = {
@@ -87,14 +125,22 @@ fun SettingsScreen(
                     modifier = Modifier.clickable(onClick = onOpenNotifications),
                 )
             }
+            item(key = "language") {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_language)) },
+                    supportingContent = { OneLine(languageName(language)) },
+                    leadingContent = { Icon(Icons.Filled.Language, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = { choosingLanguage = true }),
+                )
+            }
             item(key = "updates") {
                 ListItem(
-                    headlineContent = { Text("Atualizações") },
+                    headlineContent = { Text(stringResource(R.string.settings_updates)) },
                     supportingContent = {
                         val available = update.available
                         if (available != null) {
                             Text(
-                                "Versão ${available.version} disponível",
+                                stringResource(R.string.update_available, available.version.toString()),
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -102,7 +148,10 @@ fun SettingsScreen(
                         } else {
                             OneLine(
                                 updatePrefs?.let { p ->
-                                    "Canal ${p.channel.label.lowercase()}" + if (p.autoCheck) " · verificação automática" else " · só manual"
+                                    stringResource(
+                                        if (p.autoCheck) R.string.settings_updates_auto else R.string.settings_updates_manual,
+                                        stringResource(p.channel.label),
+                                    )
                                 } ?: "GitHub Releases",
                             )
                         }
@@ -119,7 +168,7 @@ fun SettingsScreen(
                     headlineContent = { Text("Frigate Companion") },
                     supportingContent = {
                         // O aviso vem antes: em builds locais a versão é longa e pode ser cortada.
-                        OneLine(listOfNotNull("App não oficial", version?.let { "versão $it" }).joinToString(" · "))
+                        OneLine(version?.let { stringResource(R.string.about_unofficial_version, it) } ?: stringResource(R.string.about_unofficial))
                     },
                     leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
                 )
@@ -135,4 +184,42 @@ fun SettingsScreen(
 @Composable
 private fun OneLine(text: String) {
     Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun languageName(language: AppLanguage): String =
+    language.nativeName ?: stringResource(R.string.language_system)
+
+/** Idioma do app: segue o sistema ou um dos idiomas traduzidos. */
+@Composable
+private fun LanguageDialog(selected: AppLanguage, onDismiss: () -> Unit, onSelect: (AppLanguage) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_language)) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                AppLanguage.entries.forEach { option ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .selectable(selected = option == selected, role = Role.RadioButton) { onSelect(option) },
+                    ) {
+                        RadioButton(selected = option == selected, onClick = null)
+                        Text(languageName(option), modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

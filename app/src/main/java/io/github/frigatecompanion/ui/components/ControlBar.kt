@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,19 +52,19 @@ fun ControlBar(
         IconButton(onClick = onTogglePause) {
             Icon(
                 if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                contentDescription = if (paused) "Continuar" else "Pausar",
+                contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
                 tint = contentColor,
             )
         }
         IconButton(onClick = onToggleMute) {
             Icon(
                 if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = if (muted) "Ativar som" else "Silenciar",
+                contentDescription = stringResource(if (muted) R.string.unmute else R.string.mute),
                 tint = contentColor,
             )
         }
         IconButton(onClick = onSnapshot) {
-            Icon(Icons.Filled.PhotoCamera, contentDescription = "Salvar foto", tint = contentColor)
+            Icon(Icons.Filled.PhotoCamera, contentDescription = stringResource(R.string.save_photo), tint = contentColor)
         }
         if (streamLabel != null && onSwitchStream != null) {
             OutlinedButton(onClick = onSwitchStream) {
@@ -68,7 +74,7 @@ fun ControlBar(
         IconButton(onClick = onToggleFullscreen) {
             Icon(
                 if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                contentDescription = "Tela cheia",
+                contentDescription = stringResource(R.string.fullscreen),
                 tint = contentColor,
             )
         }

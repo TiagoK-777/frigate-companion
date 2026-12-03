@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.search
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.frigatecompanion.AppContainer
@@ -17,11 +23,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class SearchPeriod(val label: String, val seconds: Long?) {
-    DAY("24 horas", 86_400),
-    WEEK("7 dias", 7 * 86_400),
-    MONTH("30 dias", 30 * 86_400),
-    ALL("Tudo", null),
+enum class SearchPeriod(@StringRes val label: Int, val seconds: Long?) {
+    DAY(R.string.period_day, 86_400),
+    WEEK(R.string.period_week, 7 * 86_400),
+    MONTH(R.string.period_month, 30 * 86_400),
+    ALL(R.string.period_all, null),
 }
 
 data class SearchUiState(

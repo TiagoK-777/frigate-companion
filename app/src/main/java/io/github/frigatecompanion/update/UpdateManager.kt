@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.update
 
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -127,7 +130,7 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
                     .header("User-Agent", "FrigateCompanion")
                     .build()
                 http.newCall(request).execute().use { r ->
-                    if (!r.isSuccessful) throw IOException("GitHub respondeu HTTP ${r.code}")
+                    if (!r.isSuccessful) throw IOException(str(R.string.github_http, r.code))
                     AppRelease.parseList(json.parseToJsonElement(r.body?.string().orEmpty()))
                 }
             }
@@ -189,7 +192,7 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
             val file = withContext(Dispatchers.IO) { download(release) }
             if (withContext(Dispatchers.IO) { sameSigner(file) } == false) {
                 file.delete()
-                throw IOException(SIGNATURE_MISMATCH)
+                throw IOException(str(R.string.update_signature_mismatch))
             }
             _state.update { it.copy(progress = null, installing = true) }
             withContext(Dispatchers.IO) { install(file) }
@@ -217,8 +220,8 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
         val digest = MessageDigest.getInstance("SHA-256")
         http.newCall(Request.Builder().url(release.apkUrl).header("User-Agent", "FrigateCompanion").build())
             .execute().use { r ->
-                if (!r.isSuccessful) throw IOException("Download falhou (HTTP ${r.code})")
-                val body = r.body ?: throw IOException("Download vazio")
+                if (!r.isSuccessful) throw IOException(str(R.string.update_download_http, r.code))
+                val body = r.body ?: throw IOException(str(R.string.update_download_empty))
                 val total = body.contentLength().takeIf { it > 0 } ?: release.apkSize
                 body.byteStream().use { input ->
                     target.outputStream().use { output ->
@@ -238,7 +241,7 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
         val sha = digest.digest().joinToString("") { "%02x".format(it) }
         if (release.apkSha256 != null && release.apkSha256 != sha) {
             target.delete()
-            throw IOException("O arquivo baixado não confere com o publicado no GitHub")
+            throw IOException(str(R.string.update_checksum))
         }
         return target
     }
@@ -274,9 +277,6 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
 
     companion object {
         const val REPOSITORY = "TiagoK-777/frigate-companion"
-        const val SIGNATURE_MISMATCH =
-            "Este app foi instalado com outra assinatura (ex.: build local). Para receber as atualizações, " +
-                "desinstale e instale uma vez o APK da página de releases."
         private const val CHECK_INTERVAL_MS = 24 * 60 * 60_000L
     }
 }

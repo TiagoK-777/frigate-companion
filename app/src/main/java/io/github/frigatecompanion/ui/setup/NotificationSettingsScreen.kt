@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.setup
 
+import java.util.Locale
+import java.time.format.TextStyle
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -190,10 +196,10 @@ fun NotificationSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Notificações") },
+                title = { Text(stringResource(R.string.settings_notifications)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
             )
@@ -210,8 +216,8 @@ fun NotificationSettingsScreen(
         ) {
             item(key = "master") {
                 SwitchRow(
-                    title = "Receber notificações",
-                    subtitle = if (s.enabled) status.text else "Avisa das detecções mesmo com o app fechado",
+                    title = stringResource(R.string.notif_receive),
+                    subtitle = if (s.enabled) status.text else stringResource(R.string.notif_receive_desc),
                     icon = if (s.enabled) Icons.Filled.Notifications else Icons.Filled.NotificationsOff,
                     checked = s.enabled,
                     onCheckedChange = { on ->
@@ -231,8 +237,8 @@ fun NotificationSettingsScreen(
             if (s.enabled && !canPost) {
                 item(key = "warn-permission") {
                     WarningRow(
-                        title = "Notificações bloqueadas no Android",
-                        subtitle = "Toque para permitir nas configurações do sistema",
+                        title = stringResource(R.string.notif_blocked),
+                        subtitle = stringResource(R.string.notif_blocked_desc),
                         onClick = { openAppNotificationSettings(context) },
                     )
                 }
@@ -240,8 +246,8 @@ fun NotificationSettingsScreen(
             if (s.enabled && !batteryFree) {
                 item(key = "warn-battery") {
                     WarningRow(
-                        title = "Liberar uso em segundo plano",
-                        subtitle = "Sem isso o Android pode derrubar a conexão com a tela desligada",
+                        title = stringResource(R.string.notif_battery),
+                        subtitle = stringResource(R.string.notif_battery_desc),
                         icon = Icons.Filled.BatteryAlert,
                         onClick = { requestIgnoreBatteryOptimizations(context) },
                     )
@@ -250,19 +256,19 @@ fun NotificationSettingsScreen(
             if (s.enabled && status.state == MonitorStatus.State.NOT_CONFIGURED) {
                 item(key = "warn-config") {
                     WarningRow(
-                        title = "Conexão não configurada",
-                        subtitle = "Configure o servidor em Ajustes > Conexão com o servidor",
+                        title = stringResource(R.string.notif_no_connection),
+                        subtitle = stringResource(R.string.notif_no_connection_desc),
                         onClick = null,
                     )
                 }
             }
 
             // ---------- O que ----------
-            item(key = "h-what") { SectionHeader("O que avisar") }
+            item(key = "h-what") { SectionHeader(stringResource(R.string.notif_what)) }
             item(key = "alerts") {
                 SwitchRow(
-                    title = "Alertas",
-                    subtitle = "Revisões que o Frigate marca como alerta",
+                    title = stringResource(R.string.severity_alerts),
+                    subtitle = stringResource(R.string.notif_alerts_desc),
                     icon = Icons.Filled.NotificationImportant,
                     checked = s.alerts,
                     onCheckedChange = { v -> update { it.copy(alerts = v) } },
@@ -270,8 +276,8 @@ fun NotificationSettingsScreen(
             }
             item(key = "detections") {
                 SwitchRow(
-                    title = "Detecções",
-                    subtitle = "As demais revisões; pode gerar muitos avisos",
+                    title = stringResource(R.string.severity_detections),
+                    subtitle = stringResource(R.string.notif_detections_desc),
                     icon = Icons.Filled.Tune,
                     checked = s.detections,
                     onCheckedChange = { v -> update { it.copy(detections = v) } },
@@ -280,24 +286,24 @@ fun NotificationSettingsScreen(
             if (!s.alerts && !s.detections) {
                 item(key = "warn-none") {
                     WarningRow(
-                        title = "Nada será avisado",
-                        subtitle = "Ligue alertas, detecções ou os dois",
+                        title = stringResource(R.string.notif_nothing),
+                        subtitle = stringResource(R.string.notif_nothing_desc),
                         onClick = null,
                     )
                 }
             }
             item(key = "cameras") {
                 NavRow(
-                    title = "Câmeras",
-                    subtitle = summary(s.cameras, "Todas") { prettyCameraName(it) },
+                    title = stringResource(R.string.filter_cameras),
+                    subtitle = summary(s.cameras, stringResource(R.string.all_cameras)) { prettyCameraName(it) },
                     icon = Icons.Filled.Videocam,
                     onClick = { sheet = Sheet.CAMERAS },
                 )
             }
             item(key = "labels") {
                 NavRow(
-                    title = "Objetos",
-                    subtitle = summary(s.labels, "Todos") { Labels.name(it) },
+                    title = stringResource(R.string.filter_objects),
+                    subtitle = summary(s.labels, stringResource(R.string.all_objects)) { Labels.name(it) },
                     icon = Icons.Filled.Category,
                     onClick = { sheet = Sheet.LABELS },
                 )
@@ -305,11 +311,11 @@ fun NotificationSettingsScreen(
             item(key = "zones") {
                 val hasZones = cameras.any { it.zones.isNotEmpty() } || s.zones.isNotEmpty()
                 NavRow(
-                    title = "Zonas",
+                    title = stringResource(R.string.notif_zones),
                     subtitle = if (hasZones) {
-                        summary(s.zones, "Qualquer lugar", ::zoneLabel)
+                        summary(s.zones, stringResource(R.string.notif_zones_any), ::zoneLabel)
                     } else {
-                        "Nenhuma zona configurada no Frigate"
+                        stringResource(R.string.notif_zones_none)
                     },
                     icon = Icons.Filled.Crop,
                     enabled = hasZones,
@@ -318,10 +324,10 @@ fun NotificationSettingsScreen(
             }
 
             // ---------- Quando ----------
-            item(key = "h-when") { SectionHeader("Quando") }
+            item(key = "h-when") { SectionHeader(stringResource(R.string.notif_when)) }
             item(key = "schedule") {
                 NavRow(
-                    title = "Horário padrão",
+                    title = stringResource(R.string.schedule_default),
                     subtitle = describeSchedule(s.schedule),
                     icon = Icons.Filled.CalendarMonth,
                     onClick = { onOpenSchedule(null) },
@@ -335,7 +341,7 @@ fun NotificationSettingsScreen(
                 val own = s.cameraSchedules[camera]
                 NavRow(
                     title = prettyCameraName(camera),
-                    subtitle = own?.let(::describeSchedule) ?: "Segue o horário padrão",
+                    subtitle = own?.let(::describeSchedule) ?: stringResource(R.string.schedule_follows_default_short),
                     icon = if (own != null) Icons.Filled.EditCalendar else Icons.Filled.Videocam,
                     onClick = { onOpenSchedule(camera) },
                 )
@@ -343,20 +349,20 @@ fun NotificationSettingsScreen(
             item(key = "pause") {
                 if (s.isPaused(now)) {
                     ListItem(
-                        headlineContent = { Text("Pausadas até ${Notifier.formatClock(s.pausedUntil)}") },
-                        supportingContent = { Text("Nenhum aviso até lá") },
+                        headlineContent = { Text(stringResource(R.string.notif_paused_until, Notifier.formatClock(s.pausedUntil))) },
+                        supportingContent = { Text(stringResource(R.string.notif_paused_desc)) },
                         leadingContent = { Icon(Icons.Filled.NotificationsPaused, contentDescription = null) },
                         trailingContent = {
                             TextButton(onClick = { update { it.copy(pausedUntil = 0) } }) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                Text("Retomar")
+                                Text(stringResource(R.string.resume_notifications))
                             }
                         },
                     )
                 } else {
                     NavRow(
-                        title = "Pausar por um tempo",
-                        subtitle = "Silencia tudo e volta sozinho",
+                        title = stringResource(R.string.notif_pause),
+                        subtitle = stringResource(R.string.notif_pause_desc),
                         icon = Icons.Filled.NotificationsPaused,
                         onClick = { pauseDialog = true },
                     )
@@ -364,14 +370,14 @@ fun NotificationSettingsScreen(
             }
 
             // ---------- Em casa e fora ----------
-            item(key = "h-home") { SectionHeader("Em casa e fora") }
+            item(key = "h-home") { SectionHeader(stringResource(R.string.notif_home_away)) }
             item(key = "home-networks") {
                 NavRow(
-                    title = "Wi-Fi de casa",
+                    title = stringResource(R.string.notif_home_wifi),
                     subtitle = if (s.homeAwayEnabled) {
                         s.homeSsids.sorted().joinToString(", ")
                     } else {
-                        "Desligado: vale sempre o horário acima"
+                        stringResource(R.string.notif_home_wifi_off)
                     },
                     icon = Icons.Filled.Home,
                     onClick = { homeDialog = true },
@@ -381,16 +387,16 @@ fun NotificationSettingsScreen(
                 when {
                     !hasLocation -> item(key = "warn-location") {
                         WarningRow(
-                            title = "Permitir acesso à localização",
-                            subtitle = "O Android só mostra o nome do Wi-Fi com essa permissão. O app não usa o GPS.",
+                            title = stringResource(R.string.notif_location),
+                            subtitle = stringResource(R.string.notif_location_desc),
                             icon = Icons.Filled.LocationOff,
                             onClick = ::requestLocation,
                         )
                     }
                     !hasBackgroundLocation -> item(key = "warn-bg-location") {
                         WarningRow(
-                            title = "Permitir localização o tempo todo",
-                            subtitle = "Para saber se você está em casa com o app fechado",
+                            title = stringResource(R.string.notif_bg_location),
+                            subtitle = stringResource(R.string.notif_bg_location_desc),
                             icon = Icons.Filled.LocationOff,
                             onClick = {
                                 backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
@@ -399,8 +405,8 @@ fun NotificationSettingsScreen(
                     }
                     !locationOn -> item(key = "warn-location-off") {
                         WarningRow(
-                            title = "Localização do aparelho desligada",
-                            subtitle = "Sem ela o Android esconde o nome do Wi-Fi",
+                            title = stringResource(R.string.notif_location_off),
+                            subtitle = stringResource(R.string.notif_location_off_desc),
                             icon = Icons.Filled.LocationOff,
                             onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                         )
@@ -414,18 +420,18 @@ fun NotificationSettingsScreen(
                     val presence = presenceStatus?.presence ?: if (atHomeNow) Presence.HOME else Presence.AWAY
                     val leaving = presence == Presence.HOME && currentWifi != null && !atHomeNow && s.awayDelayMinutes > 0
                     ListItem(
-                        headlineContent = { Text(if (presence == Presence.HOME) "Agora: em casa" else "Agora: fora de casa") },
+                        headlineContent = { Text(stringResource(if (presence == Presence.HOME) R.string.notif_now_home else R.string.notif_now_away)) },
                         supportingContent = {
                             Text(
                                 listOfNotNull(
                                     when (currentWifi) {
-                                        is WifiState.Connected -> "Wi-Fi ${currentWifi.ssid}"
-                                        WifiState.Unreadable -> "Wi-Fi com nome escondido pelo Android"
-                                        WifiState.NotConnected -> "Sem Wi-Fi"
+                                        is WifiState.Connected -> stringResource(R.string.wifi_name, currentWifi.ssid)
+                                        WifiState.Unreadable -> stringResource(R.string.wifi_hidden)
+                                        WifiState.NotConnected -> stringResource(R.string.wifi_none)
                                         null -> null
                                     },
-                                    if (leaving) "confirmando a saída em até ${durationLabel(s.awayDelayMinutes)}" else null,
-                                ).joinToString(" · ").ifEmpty { "Verificando o Wi-Fi…" },
+                                    if (leaving) stringResource(R.string.notif_confirming_leave, durationLabel(s.awayDelayMinutes)) else null,
+                                ).joinToString(" · ").ifEmpty { str(R.string.wifi_checking) },
                             )
                         },
                         leadingContent = {
@@ -438,7 +444,7 @@ fun NotificationSettingsScreen(
                 }
                 item(key = "away-mode") {
                     NavRow(
-                        title = "Fora de casa",
+                        title = stringResource(R.string.presence_away),
                         subtitle = awayModeLabel(s.awayMode),
                         icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                         onClick = { awayDialog = true },
@@ -446,7 +452,7 @@ fun NotificationSettingsScreen(
                 }
                 item(key = "away-delay") {
                     NavRow(
-                        title = "Tempo para contar como fora",
+                        title = stringResource(R.string.notif_away_delay),
                         subtitle = awayDelayLabel(s.awayDelayMinutes),
                         icon = Icons.Filled.Timer,
                         onClick = { awayDelayDialog = true },
@@ -455,7 +461,7 @@ fun NotificationSettingsScreen(
                 if (s.awayMode == AwayMode.SCHEDULE) {
                     item(key = "away-schedule") {
                         NavRow(
-                            title = "Horário fora de casa",
+                            title = stringResource(R.string.notif_away_schedule),
                             subtitle = describeSchedule(s.awaySchedule),
                             icon = Icons.Filled.EditCalendar,
                             onClick = onOpenAwaySchedule,
@@ -465,10 +471,10 @@ fun NotificationSettingsScreen(
             }
 
             // ---------- Como ----------
-            item(key = "h-how") { SectionHeader("Como") }
+            item(key = "h-how") { SectionHeader(stringResource(R.string.notif_how)) }
             item(key = "cooldown") {
                 NavRow(
-                    title = "Intervalo por câmera",
+                    title = stringResource(R.string.notif_cooldown),
                     subtitle = cooldownLabel(s.cooldownMinutes),
                     icon = Icons.Filled.Timer,
                     onClick = { cooldownDialog = true },
@@ -476,8 +482,8 @@ fun NotificationSettingsScreen(
             }
             item(key = "image") {
                 SwitchRow(
-                    title = "Mostrar imagem",
-                    subtitle = "Quadro da detecção na notificação",
+                    title = stringResource(R.string.notif_show_image),
+                    subtitle = stringResource(R.string.notif_show_image_desc),
                     icon = Icons.Filled.Image,
                     checked = s.showImage,
                     onCheckedChange = { v -> update { it.copy(showImage = v) } },
@@ -485,16 +491,16 @@ fun NotificationSettingsScreen(
             }
             item(key = "sound-alerts") {
                 NavRow(
-                    title = "Som e vibração dos alertas",
-                    subtitle = "Ajustes do canal no Android",
+                    title = stringResource(R.string.notif_sound_alerts),
+                    subtitle = stringResource(R.string.notif_channel_settings),
                     icon = Icons.AutoMirrored.Filled.VolumeUp,
                     onClick = { openChannelSettings(context, Notifier.CHANNEL_ALERTS) },
                 )
             }
             item(key = "sound-detections") {
                 NavRow(
-                    title = "Som e vibração das detecções",
-                    subtitle = "Ajustes do canal no Android",
+                    title = stringResource(R.string.notif_sound_detections),
+                    subtitle = stringResource(R.string.notif_channel_settings),
                     icon = Icons.AutoMirrored.Filled.VolumeUp,
                     onClick = { openChannelSettings(context, Notifier.CHANNEL_DETECTIONS) },
                 )
@@ -502,8 +508,8 @@ fun NotificationSettingsScreen(
             item(key = "test") {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 NavRow(
-                    title = "Enviar notificação de teste",
-                    subtitle = "Mostra como o aviso vai aparecer",
+                    title = stringResource(R.string.notif_test),
+                    subtitle = stringResource(R.string.notif_test_desc),
                     icon = Icons.AutoMirrored.Filled.Send,
                     showArrow = false,
                     onClick = {
@@ -519,7 +525,7 @@ fun NotificationSettingsScreen(
 
         when (sheet) {
             Sheet.CAMERAS -> MultiSelectSheet(
-                title = "Câmeras",
+                title = stringResource(R.string.filter_cameras),
                 options = (cameras.map { it.name } + s.cameras).distinct()
                     .map { SelectOption(it, prettyCameraName(it)) },
                 selected = s.cameras,
@@ -527,7 +533,7 @@ fun NotificationSettingsScreen(
                 onApply = { v -> update { it.copy(cameras = v) }; sheet = null },
             )
             Sheet.LABELS -> MultiSelectSheet(
-                title = "Objetos",
+                title = stringResource(R.string.filter_objects),
                 options = (cameras.flatMap { it.trackedObjects } + s.labels).distinct().sorted()
                     .map { SelectOption(it, Labels.name(it), Labels.icon(it)) },
                 selected = s.labels,
@@ -535,7 +541,7 @@ fun NotificationSettingsScreen(
                 onApply = { v -> update { it.copy(labels = v) }; sheet = null },
             )
             Sheet.ZONES -> MultiSelectSheet(
-                title = "Zonas",
+                title = stringResource(R.string.notif_zones),
                 options = (cameras.flatMap { c -> c.zones.map { NotificationSettings.zoneKey(c.name, it) } } + s.zones)
                     .distinct()
                     .map { SelectOption(it, zoneLabel(it)) },
@@ -548,8 +554,8 @@ fun NotificationSettingsScreen(
 
         if (cooldownDialog) {
             ChoiceDialog(
-                title = "Intervalo por câmera",
-                text = "Depois de um aviso, a mesma câmera fica em silêncio por este tempo.",
+                title = stringResource(R.string.notif_cooldown),
+                text = stringResource(R.string.notif_cooldown_desc),
                 options = COOLDOWN_OPTIONS,
                 selected = s.cooldownMinutes,
                 label = ::cooldownLabel,
@@ -569,8 +575,8 @@ fun NotificationSettingsScreen(
         }
         if (awayDialog) {
             ChoiceDialog(
-                title = "Fora de casa",
-                text = "Fora do Wi-Fi de casa. Câmeras, objetos, zonas e intervalo continuam valendo.",
+                title = stringResource(R.string.presence_away),
+                text = stringResource(R.string.notif_away_mode_desc),
                 options = AwayMode.entries.map { it.ordinal },
                 selected = s.awayMode.ordinal,
                 label = { awayModeLabel(AwayMode.entries[it]) },
@@ -580,8 +586,8 @@ fun NotificationSettingsScreen(
         }
         if (awayDelayDialog) {
             ChoiceDialog(
-                title = "Tempo para contar como fora",
-                text = "Quanto tempo longe do Wi-Fi de casa até valerem as regras de fora. Evita trocar o modo numa queda rápida do Wi-Fi.",
+                title = stringResource(R.string.notif_away_delay),
+                text = stringResource(R.string.notif_away_delay_desc),
                 options = AWAY_DELAY_OPTIONS,
                 selected = s.awayDelayMinutes,
                 label = ::awayDelayLabel,
@@ -591,7 +597,7 @@ fun NotificationSettingsScreen(
         }
         if (pauseDialog) {
             ChoiceDialog(
-                title = "Pausar notificações",
+                title = stringResource(R.string.notif_pause_title),
                 text = null,
                 options = PAUSE_OPTIONS,
                 selected = null,
@@ -627,11 +633,11 @@ private fun HomeNetworksDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Wi-Fi de casa") },
+        title = { Text(stringResource(R.string.notif_home_wifi)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Conectado a uma destas redes, vale o horário normal. Fora delas, valem as regras de fora de casa.",
+                    stringResource(R.string.home_dialog_desc),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 saved.sorted().forEach { ssid ->
@@ -639,7 +645,7 @@ private fun HomeNetworksDialog(
                         Icon(Icons.Filled.Wifi, contentDescription = null)
                         Text(ssid, modifier = Modifier.weight(1f).padding(start = 16.dp))
                         IconButton(onClick = { onChange(saved - ssid) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Remover $ssid")
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.home_remove, ssid))
                         }
                     }
                 }
@@ -650,19 +656,19 @@ private fun HomeNetworksDialog(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
-                        Text("Adicionar ${wifi.ssid}", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.home_add, wifi.ssid), modifier = Modifier.padding(start = 8.dp))
                     }
                     wifi is WifiState.Connected -> Unit
                     !hasLocation -> TextButton(onClick = onRequestLocation) {
-                        Text("Permitir localização para usar a rede atual")
+                        Text(stringResource(R.string.home_allow_location))
                     }
                     wifi == WifiState.Unreadable -> Text(
-                        "Ligue a localização do aparelho para ver o nome da rede atual.",
+                        stringResource(R.string.home_location_off),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     wifi == WifiState.NotConnected -> Text(
-                        "Conecte-se ao Wi-Fi de casa para adicioná-lo, ou digite o nome abaixo.",
+                        stringResource(R.string.home_connect_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -671,29 +677,29 @@ private fun HomeNetworksDialog(
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
-                    label = { Text("Nome da rede") },
+                    label = { Text(stringResource(R.string.home_network_name)) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(
                             onClick = { add(typed); typed = "" },
                             enabled = typed.isNotBlank(),
-                        ) { Icon(Icons.Filled.Add, contentDescription = "Adicionar rede") }
+                        ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.home_add_network)) }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Concluir") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }
 
 private fun awayDelayLabel(minutes: Int) =
-    if (minutes == 0) "Na hora, ao sair do Wi-Fi" else "${durationLabel(minutes)} longe do Wi-Fi"
+    if (minutes == 0) str(R.string.away_delay_now) else str(R.string.away_delay_value, durationLabel(minutes))
 
 private fun awayModeLabel(mode: AwayMode) = when (mode) {
-    AwayMode.SAME -> "Mesmo horário de casa"
-    AwayMode.ALWAYS -> "Avisar a qualquer hora"
-    AwayMode.SCHEDULE -> "Horário próprio"
+    AwayMode.SAME -> str(R.string.away_mode_same)
+    AwayMode.ALWAYS -> str(R.string.away_mode_always)
+    AwayMode.SCHEDULE -> str(R.string.schedule_own)
 }
 
 // ---------- Linhas ----------
@@ -817,7 +823,7 @@ private fun ChoiceDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -826,14 +832,14 @@ private fun ChoiceDialog(
 private fun summary(values: Set<String>, all: String, name: (String) -> String): String = when {
     values.isEmpty() -> all
     values.size <= 3 -> values.sorted().joinToString(", ", transform = name)
-    else -> "${values.size} selecionados"
+    else -> plural(R.plurals.selected_count, values.size, values.size)
 }
 
 /** "jardim/portao" -> "Jardim · Portao". */
 private fun zoneLabel(key: String): String =
     prettyCameraName(key.substringBefore('/')) + " · " + prettyCameraName(key.substringAfter('/'))
 
-private fun cooldownLabel(minutes: Int) = if (minutes == 0) "Sem intervalo" else "${durationLabel(minutes)} entre avisos"
+private fun cooldownLabel(minutes: Int) = if (minutes == 0) str(R.string.cooldown_none) else str(R.string.cooldown_value, durationLabel(minutes))
 
 private fun durationLabel(minutes: Int) = when {
     minutes < 60 -> "$minutes min"
@@ -843,22 +849,22 @@ private fun durationLabel(minutes: Int) = when {
 
 /** "Sempre", "Todos os dias, 22h às 6h", "Seg. a sex., 8h às 18h" ou "40 h por semana". */
 fun describeSchedule(schedule: NotificationSchedule): String {
-    if (schedule.isAlways) return "Sempre"
-    if (schedule.isNever) return "Nenhum horário marcado: nada será avisado"
+    if (schedule.isAlways) return str(R.string.schedule_always)
+    if (schedule.isNever) return str(R.string.schedule_never)
     val masks = schedule.hours
     val weekdays = masks.take(5).distinct()
     val days = when {
-        masks.distinct().size == 1 -> "Todos os dias" to masks[0]
-        weekdays.size == 1 && masks[5] == 0 && masks[6] == 0 -> "Seg. a sex." to weekdays[0]
+        masks.distinct().size == 1 -> str(R.string.schedule_every_day) to masks[0]
+        weekdays.size == 1 && masks[5] == 0 && masks[6] == 0 -> str(R.string.schedule_weekdays) to weekdays[0]
         else -> null
     }
     val ranges = days?.second?.let(::hourRanges)
-    return if (days != null && ranges != null) "${days.first}, $ranges" else "${schedule.activeHours} h por semana"
+    return if (days != null && ranges != null) "${days.first}, $ranges" else str(R.string.schedule_hours_week, schedule.activeHours)
 }
 
 /** Máscara de 24 h -> "22h às 6h" (um ou dois trechos), ou null se for picotada demais. */
 private fun hourRanges(mask: Int): String? {
-    if (mask == NotificationSchedule.ALL_DAY) return "o dia todo"
+    if (mask == NotificationSchedule.ALL_DAY) return str(R.string.schedule_all_day)
     val on = (0 until 24).map { mask and (1 shl it) != 0 }
     // Começa a contar de uma hora desligada, para juntar trechos que atravessam a meia-noite.
     val first = on.indexOfFirst { !it }.takeIf { it >= 0 } ?: return null
@@ -873,20 +879,13 @@ private fun hourRanges(mask: Int): String? {
         }
     }
     if (ranges.isEmpty() || ranges.size > 2) return null
-    return ranges.joinToString(" e ") { (a, b) -> "${a}h às ${b}h" }
+    return ranges.map { (a, b) -> str(R.string.schedule_hour_range, a, b) }
+        .let { if (it.size == 2) str(R.string.list_and, it[0], it[1]) else it[0] }
 }
 
 /** Nomes curtos dos dias, de segunda a domingo. */
 val DayOfWeek.shortName: String
-    get() = when (this) {
-        DayOfWeek.MONDAY -> "Seg"
-        DayOfWeek.TUESDAY -> "Ter"
-        DayOfWeek.WEDNESDAY -> "Qua"
-        DayOfWeek.THURSDAY -> "Qui"
-        DayOfWeek.FRIDAY -> "Sex"
-        DayOfWeek.SATURDAY -> "Sáb"
-        DayOfWeek.SUNDAY -> "Dom"
-    }
+    get() = getDisplayName(TextStyle.SHORT, Locale.getDefault()).removeSuffix(".").replaceFirstChar { it.uppercase() }
 
 // ---------- Sistema ----------
 

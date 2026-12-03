@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.ui.search
 
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.AssistChip
@@ -129,16 +131,16 @@ fun SearchScreen(
 
     CollapsingHeaderScaffold(
         header = {
-            TopAppBar(windowInsets = WindowInsets(0), title = { Text("Pesquisa") })
+            TopAppBar(windowInsets = WindowInsets(0), title = { Text(stringResource(R.string.tab_search)) })
             OutlinedTextField(
                 value = state.input,
                 onValueChange = vm::onInputChange,
-                placeholder = { Text("Descreva o que procura…") },
+                placeholder = { Text(stringResource(R.string.search_placeholder)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.input.isNotEmpty() || state.hasSearch) {
                         IconButton(onClick = vm::clearSearch) {
-                            Icon(Icons.Filled.Close, contentDescription = "Limpar busca")
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
                         }
                     }
                 },
@@ -168,13 +170,13 @@ fun SearchScreen(
                     FilterChip(
                         selected = state.period != SearchPeriod.ALL,
                         onClick = { periodMenu = true },
-                        label = { Text("Período: ${state.period.label}") },
+                        label = { Text(stringResource(R.string.search_period, stringResource(state.period.label))) },
                         trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
                     )
                     DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
                         SearchPeriod.entries.forEach { p ->
                             DropdownMenuItem(
-                                text = { Text(p.label) },
+                                text = { Text(stringResource(p.label)) },
                                 onClick = {
                                     vm.setPeriod(p)
                                     periodMenu = false
@@ -183,16 +185,16 @@ fun SearchScreen(
                         }
                     }
                 }
-                FilterButton("Câmeras", "Todas", cameraOptions, state.cameras, { openSheet = SearchSheet.CAMERAS })
-                FilterButton("Objetos", "Todos", labelOptions, state.labels, { openSheet = SearchSheet.LABELS })
+                FilterButton(stringResource(R.string.filter_cameras), stringResource(R.string.all_cameras), cameraOptions, state.cameras, { openSheet = SearchSheet.CAMERAS })
+                FilterButton(stringResource(R.string.filter_objects), stringResource(R.string.all_objects), labelOptions, state.labels, { openSheet = SearchSheet.LABELS })
                 if (plateOptions.isNotEmpty()) {
-                    FilterButton("Placa", "Todas", plateOptions, state.plates, { openSheet = SearchSheet.PLATES })
+                    FilterButton(stringResource(R.string.label_license_plate), stringResource(R.string.all_plates), plateOptions, state.plates, { openSheet = SearchSheet.PLATES })
                 }
                 if (subLabelOptions.isNotEmpty()) {
-                    FilterButton("Identificado", "Todos", subLabelOptions, state.subLabels, { openSheet = SearchSheet.SUB_LABELS })
+                    FilterButton(stringResource(R.string.filter_identified), stringResource(R.string.all_objects), subLabelOptions, state.subLabels, { openSheet = SearchSheet.SUB_LABELS })
                 }
                 if (state.hasFilters) {
-                    TextButton(onClick = vm::clearFilters) { Text("Limpar") }
+                    TextButton(onClick = vm::clearFilters) { Text(stringResource(R.string.clear)) }
                 }
             }
 
@@ -221,7 +223,7 @@ fun SearchScreen(
                 )
                 state.results.isEmpty() -> MessageState(
                     icon = Icons.Filled.SearchOff,
-                    message = "Nenhum evento encontrado.",
+                    message = stringResource(R.string.no_events_found),
                 )
                 else -> LazyVerticalGrid(
                     state = gridState,
@@ -253,10 +255,10 @@ fun SearchScreen(
     val sheet = openSheet
     if (sheet != null) {
         val (title, options, selected, apply) = when (sheet) {
-            SearchSheet.CAMERAS -> SheetSpec("Câmeras", cameraOptions, state.cameras, vm::setCameras)
-            SearchSheet.LABELS -> SheetSpec("Objetos", labelOptions, state.labels, vm::setLabels)
-            SearchSheet.PLATES -> SheetSpec("Placas", plateOptions, state.plates, vm::setPlates)
-            SearchSheet.SUB_LABELS -> SheetSpec("Identificados", subLabelOptions, state.subLabels, vm::setSubLabels)
+            SearchSheet.CAMERAS -> SheetSpec(stringResource(R.string.filter_cameras), cameraOptions, state.cameras, vm::setCameras)
+            SearchSheet.LABELS -> SheetSpec(stringResource(R.string.filter_objects), labelOptions, state.labels, vm::setLabels)
+            SearchSheet.PLATES -> SheetSpec(stringResource(R.string.filter_plates), plateOptions, state.plates, vm::setPlates)
+            SearchSheet.SUB_LABELS -> SheetSpec(stringResource(R.string.filter_identified_plural), subLabelOptions, state.subLabels, vm::setSubLabels)
         }
         MultiSelectSheet(
             title = title,
@@ -288,8 +290,8 @@ private fun RecentSearches(
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Recentes", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClear) { Text("Limpar") }
+            Text(stringResource(R.string.recent_searches), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClear) { Text(stringResource(R.string.clear)) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             recent.forEach { q ->
@@ -318,13 +320,13 @@ private fun SimilarBanner(event: FrigateEvent, thumbnailUrl: String, onClear: ()
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Parecidos com", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.similar_to), style = MaterialTheme.typography.labelMedium)
                 Text(
                     "${Labels.name(event.label)} · ${prettyCameraName(event.camera)}",
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
-            IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = "Sair da busca por parecidos") }
+            IconButton(onClick = onClear) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.exit_similar_search)) }
         }
     }
 }

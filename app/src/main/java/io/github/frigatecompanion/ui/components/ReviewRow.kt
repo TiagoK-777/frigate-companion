@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,10 +47,10 @@ import io.github.frigatecompanion.data.prettyCameraName
 fun reviewSubject(item: ReviewSegment): String {
     val labels = item.labels.map(Labels::name)
     val what = when {
-        labels.isEmpty() -> if (item.severity == Severity.ALERT) "Alerta" else "Detecção"
+        labels.isEmpty() -> str(if (item.severity == Severity.ALERT) R.string.alert else R.string.detection)
         labels.size == 1 -> labels[0]
         else -> labels.mapIndexed { i, l -> if (i == 0) l else l.lowercase() }
-            .let { it.dropLast(1).joinToString(", ") + " e " + it.last() }
+            .let { str(R.string.list_and, it.dropLast(1).joinToString(", "), it.last()) }
     }
     val who = item.subLabels.takeIf { it.isNotEmpty() }?.joinToString(", ")
     return if (who != null) "$who ($what)" else what
@@ -59,11 +65,12 @@ fun ReviewRow(
     onToggleReviewed: () -> Unit,
 ) {
     val dim = if (item.reviewed) 0.6f else 1f
+    val reviewedState = stringResource(if (item.reviewed) R.string.reviewed else R.string.not_reviewed)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = if (item.reviewed) "Revisto" else "Não revisto" }
+            .semantics { stateDescription = reviewedState }
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -134,7 +141,7 @@ fun ReviewRow(
         IconButton(onClick = onToggleReviewed) {
             Icon(
                 if (item.reviewed) Icons.Filled.RemoveDone else Icons.Filled.Done,
-                contentDescription = if (item.reviewed) "Marcar como não revisto" else "Marcar como revisto",
+                contentDescription = stringResource(if (item.reviewed) R.string.mark_unreviewed else R.string.mark_reviewed),
             )
         }
     }

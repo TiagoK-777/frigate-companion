@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.review
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.frigatecompanion.AppContainer
@@ -153,13 +159,13 @@ class ReviewViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             try {
                 if (reviewed) container.api.markReviewed(ids) else ids.forEach { container.api.markUnreviewed(it) }
-                if (!quiet && ids.size > 1) _state.update { it.copy(message = "${ids.size} itens marcados como revistos") }
+                if (!quiet && ids.size > 1) _state.update { it.copy(message = plural(R.plurals.items_marked_reviewed, ids.size, ids.size)) }
                 container.reviews.refresh()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 apply(!reviewed)
-                _state.update { it.copy(message = "Não foi possível marcar: ${e.friendlyMessage()}") }
+                _state.update { it.copy(message = str(R.string.mark_failed, e.friendlyMessage())) }
             }
         }
     }

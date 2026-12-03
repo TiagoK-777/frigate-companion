@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.ui.review
 
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,7 +104,7 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
 
     when (openSheet) {
         FilterSheet.CAMERAS -> MultiSelectSheet(
-            title = "Câmeras",
+            title = stringResource(R.string.filter_cameras),
             options = cameraOptions,
             selected = state.cameras,
             onDismiss = { openSheet = null },
@@ -111,7 +114,7 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
             },
         )
         FilterSheet.LABELS -> MultiSelectSheet(
-            title = "Objetos",
+            title = stringResource(R.string.filter_objects),
             options = labelOptions,
             selected = state.labels,
             onDismiss = { openSheet = null },
@@ -141,10 +144,10 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
         header = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text("Revisão") },
+                title = { Text(stringResource(R.string.tab_review)) },
                 actions = {
                     IconButton(onClick = vm::markAllReviewed, enabled = state.unreviewedLoaded.isNotEmpty()) {
-                        Icon(Icons.Filled.DoneAll, contentDescription = "Marcar todos da lista como revistos")
+                        Icon(Icons.Filled.DoneAll, contentDescription = stringResource(R.string.mark_all_reviewed))
                     }
                 },
             )
@@ -156,7 +159,7 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = Severity.entries.size),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(severity.label)
+                            Text(stringResource(severity.label))
                             // Não revistos nas últimas 24 h, como no Frigate.
                             val count = summary?.unreviewed(severity) ?: 0
                             if (count > 0) {
@@ -179,7 +182,7 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                 FilterChip(
                     selected = state.onlyUnreviewed,
                     onClick = { vm.setOnlyUnreviewed(!state.onlyUnreviewed) },
-                    label = { Text("Não revistos") },
+                    label = { Text(stringResource(R.string.filter_unreviewed)) },
                     leadingIcon = if (state.onlyUnreviewed) {
                         { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
                     } else {
@@ -187,21 +190,21 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                     },
                 )
                 FilterButton(
-                    title = "Câmeras",
-                    allLabel = "Todas",
+                    title = stringResource(R.string.filter_cameras),
+                    allLabel = stringResource(R.string.all_cameras),
                     options = cameraOptions,
                     selected = state.cameras,
                     onClick = { openSheet = FilterSheet.CAMERAS },
                 )
                 FilterButton(
-                    title = "Objetos",
-                    allLabel = "Todos",
+                    title = stringResource(R.string.filter_objects),
+                    allLabel = stringResource(R.string.all_objects),
                     options = labelOptions,
                     selected = state.labels,
                     onClick = { openSheet = FilterSheet.LABELS },
                 )
                 if (state.cameras.isNotEmpty() || state.labels.isNotEmpty()) {
-                    TextButton(onClick = vm::clearFilters) { Text("Limpar") }
+                    TextButton(onClick = vm::clearFilters) { Text(stringResource(R.string.clear)) }
                 }
             }
         },
@@ -221,11 +224,11 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                 state.items.isEmpty() && !state.loading -> MessageState(
                     icon = Icons.Filled.TaskAlt,
                     message = when {
-                        !state.onlyUnreviewed -> "Nada por aqui."
-                        state.severity == Severity.ALERT -> "Nenhum alerta para revisar."
-                        else -> "Nenhuma detecção para revisar."
+                        !state.onlyUnreviewed -> stringResource(R.string.review_empty)
+                        state.severity == Severity.ALERT -> stringResource(R.string.review_no_alerts)
+                        else -> stringResource(R.string.review_no_detections)
                     },
-                    actionLabel = if (state.onlyUnreviewed) "Ver os já revistos" else null,
+                    actionLabel = if (state.onlyUnreviewed) stringResource(R.string.review_show_reviewed) else null,
                     onAction = if (state.onlyUnreviewed) ({ vm.setOnlyUnreviewed(false) }) else null,
                 )
                 else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {

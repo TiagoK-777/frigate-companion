@@ -1,5 +1,9 @@
 package io.github.frigatecompanion.ui.player
 
+import androidx.compose.ui.res.pluralStringResource
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -263,7 +267,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 )
                 Toast.makeText(
                     context,
-                    if (ok) "Foto salva em Imagens/Frigate Companion" else "Não foi possível salvar a foto",
+                    context.getString(if (ok) R.string.photo_saved else R.string.photo_save_failed),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -318,14 +322,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
                     title = {
                         Column {
                             Text(camera?.displayName ?: prettyCameraName(cameraName))
                             Text(
-                                "Reprodução",
+                                stringResource(R.string.playback),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -336,7 +340,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                             onClick = { showDownload = true },
                             enabled = playhead != null && downloadState !is DownloadState.Running,
                         ) {
-                            Icon(Icons.Filled.Download, contentDescription = "Baixar trecho")
+                            Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.download_range))
                         }
                     },
                 )
@@ -380,7 +384,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                     )
                 } else {
                     Text(
-                        if (loading) "Carregando…" else "Escolha um horário na linha do tempo ou um evento",
+                        stringResource(if (loading) R.string.loading else R.string.playback_hint),
                         color = Color.White,
                         modifier = Modifier.align(Alignment.Center).padding(16.dp),
                     )
@@ -425,14 +429,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                             BadgedBox(badge = { if (labelFilter.isNotEmpty()) Badge { Text("${labelFilter.size}") } }) {
                                 Icon(
                                     Icons.Filled.FilterList,
-                                    contentDescription = if (labelFilter.isEmpty()) "Filtrar objetos" else "Filtrar objetos (${labelFilter.size} ativos)",
+                                    contentDescription = if (labelFilter.isEmpty()) stringResource(R.string.filter_objects_action) else pluralStringResource(R.plurals.filter_objects_active, labelFilter.size, labelFilter.size),
                                 )
                             }
                         }
                     }
                     TextButton(onClick = { showCalendar = true }) {
                         Text(formatMonth(YearMonth.from(day)), style = MaterialTheme.typography.titleMedium)
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "Abrir calendário")
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.open_calendar))
                     }
                 }
 
@@ -452,7 +456,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         modifier = Modifier.padding(16.dp),
                     )
                     visibleEvents.isEmpty() -> Text(
-                        if (events.isEmpty()) "Nenhum evento neste dia." else "Nenhum evento com esse filtro.",
+                        stringResource(if (events.isEmpty()) R.string.no_events_day else R.string.no_events_filter),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -497,7 +501,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         var rangeSeconds by remember { mutableLongStateOf(DOWNLOAD_DURATIONS[1]) }
         val rangeEnd = minOf(rangeStart + rangeSeconds, Instant.now().epochSecond)
         DownloadClipSheet(
-            title = "Baixar trecho",
+            title = stringResource(R.string.download_range),
             onDismiss = { showDownload = false },
             header = {
                 RangePicker(
@@ -523,7 +527,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
 
     if (showFilter) {
         MultiSelectSheet(
-            title = "Objetos",
+            title = stringResource(R.string.filter_objects),
             options = availableLabels.map { label ->
                 SelectOption(
                     value = label,
@@ -571,18 +575,18 @@ private fun ColumnScope.RangePicker(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
     ) {
         IconButton(onClick = { onStartChange(start - 10) }) {
-            Icon(Icons.Filled.Replay10, contentDescription = "Começar 10 segundos antes")
+            Icon(Icons.Filled.Replay10, contentDescription = stringResource(R.string.range_start_earlier))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${formatTime(start.toDouble())} – ${formatTime(end.toDouble())}", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Duração: ${formatDuration(start.toDouble(), end.toDouble())}",
+                stringResource(R.string.duration_value, formatDuration(start.toDouble(), end.toDouble())),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = { onStartChange(start + 10) }) {
-            Icon(Icons.Filled.Forward10, contentDescription = "Começar 10 segundos depois")
+            Icon(Icons.Filled.Forward10, contentDescription = stringResource(R.string.range_start_later))
         }
     }
     FlowRow(
@@ -656,27 +660,27 @@ private fun PlaybackControls(
             modifier = Modifier.fillMaxWidth(),
         ) {
             IconButton(onClick = { onSkip(-10_000) }) {
-                Icon(Icons.Filled.Replay10, contentDescription = "Voltar 10 segundos", tint = contentColor)
+                Icon(Icons.Filled.Replay10, contentDescription = stringResource(R.string.rewind_10), tint = contentColor)
             }
             IconButton(onClick = onTogglePause) {
                 Icon(
                     if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    contentDescription = if (paused) "Continuar" else "Pausar",
+                    contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
                     tint = contentColor,
                 )
             }
             IconButton(onClick = { onSkip(10_000) }) {
-                Icon(Icons.Filled.Forward10, contentDescription = "Avançar 10 segundos", tint = contentColor)
+                Icon(Icons.Filled.Forward10, contentDescription = stringResource(R.string.forward_10), tint = contentColor)
             }
             IconButton(onClick = onToggleMute) {
                 Icon(
                     if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (muted) "Ativar som" else "Silenciar",
+                    contentDescription = stringResource(if (muted) R.string.unmute else R.string.mute),
                     tint = contentColor,
                 )
             }
             IconButton(onClick = onSnapshot) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = "Salvar foto", tint = contentColor)
+                Icon(Icons.Filled.PhotoCamera, contentDescription = stringResource(R.string.save_photo), tint = contentColor)
             }
             TextButton(onClick = onCycleSpeed) {
                 Text("${speed.toInt()}x", color = contentColor, fontWeight = FontWeight.Bold)
@@ -684,7 +688,7 @@ private fun PlaybackControls(
             IconButton(onClick = onToggleFullscreen) {
                 Icon(
                     if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                    contentDescription = "Tela cheia",
+                    contentDescription = stringResource(R.string.fullscreen),
                     tint = contentColor,
                 )
             }
@@ -759,8 +763,8 @@ private fun nearestEventIndex(events: List<FrigateEvent>, t: Double): Int {
 private fun dayTitle(day: LocalDate): String {
     val today = LocalDate.now()
     return when (day) {
-        today -> "Hoje"
-        today.minusDays(1) -> "Ontem"
-        else -> day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d 'de' MMM", java.util.Locale.forLanguageTag("pt-BR")))
+        today -> str(R.string.today)
+        today.minusDays(1) -> str(R.string.yesterday)
+        else -> day.format(java.time.format.DateTimeFormatter.ofPattern(str(R.string.day_title_pattern), java.util.Locale.getDefault()))
     }
 }

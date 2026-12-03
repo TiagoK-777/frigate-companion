@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.view.ViewGroup
 import androidx.compose.foundation.background
@@ -148,14 +154,14 @@ private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSou
 private fun PlaybackException.friendly(): String = when (errorCode) {
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-    -> "Sem conexão com a câmera"
-    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Sem gravação neste horário"
-    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "Vídeo não encontrado"
+    -> str(R.string.player_no_connection)
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> str(R.string.player_no_recording)
+    PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> str(R.string.player_not_found)
     PlaybackException.ERROR_CODE_DECODING_FAILED,
     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-    -> "Formato de vídeo não suportado pelo aparelho"
-    PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> cause?.message ?: "Falha na conexão com a câmera"
-    else -> "Falha ao reproduzir ($errorCodeName)"
+    -> str(R.string.player_unsupported_format)
+    PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> cause?.message ?: str(R.string.player_connection_failed)
+    else -> str(R.string.player_failed, errorCodeName)
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -265,7 +271,7 @@ fun VideoPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(message, color = Color.White, textAlign = TextAlign.Center)
-                TextButton(onClick = { retryKey++ }) { Text("Tentar novamente") }
+                TextButton(onClick = { retryKey++ }) { Text(stringResource(R.string.retry)) }
             }
         }
     }

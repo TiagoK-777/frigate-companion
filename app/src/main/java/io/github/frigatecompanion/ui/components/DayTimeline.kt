@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -70,9 +76,9 @@ fun DayTimeline(
     Column(modifier) {
         Text(
             text = when {
-                scrub != null -> "Soltar para ir a ${formatTime(scrub!!)}"
+                scrub != null -> stringResource(R.string.timeline_release_to, formatTime(scrub!!))
                 playhead != null -> formatTime(playhead)
-                else -> "Arraste ou toque para escolher o horário"
+                else -> stringResource(R.string.timeline_hint)
             },
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (scrub != null) FontWeight.Bold else FontWeight.Normal,

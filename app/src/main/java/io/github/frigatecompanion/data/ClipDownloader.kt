@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.data
 
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaMetadataRetriever
@@ -128,7 +130,7 @@ class ClipDownloader(
         coroutineContext[Job]?.invokeOnCompletion { call.cancel() }
         call.execute().use { r ->
             if (!r.isSuccessful) throw FrigateException(r.code, "HTTP ${r.code}")
-            val body = r.body ?: throw FrigateException(r.code, "Resposta vazia do servidor")
+            val body = r.body ?: throw FrigateException(r.code, str(R.string.error_empty_response))
             val total = body.contentLength().takeIf { it > 0 }
             var read = 0L
             var lastReport = 0L
@@ -148,7 +150,7 @@ class ClipDownloader(
                     }
                 }
             }
-            if (read == 0L) throw FrigateException(r.code, "O servidor não devolveu vídeo para este trecho")
+            if (read == 0L) throw FrigateException(r.code, str(R.string.error_no_video_for_range))
         }
     }
 
@@ -246,10 +248,10 @@ class ClipDownloader(
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("Não foi possível criar o arquivo em Filmes")
+            ?: throw IllegalStateException(str(R.string.error_create_movie_file))
         try {
             resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-                ?: throw IllegalStateException("Não foi possível gravar o vídeo")
+                ?: throw IllegalStateException(str(R.string.error_write_video))
             resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
             uri
         } catch (e: Exception) {

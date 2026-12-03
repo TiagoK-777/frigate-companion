@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.ui.setup
 
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -109,22 +111,22 @@ fun ScheduleScreen(camera: String?, onBack: () -> Unit, away: Boolean = false) {
                 title = {
                     Text(
                         when {
-                            away -> "Fora de casa"
-                            camera == null -> "Horário padrão"
+                            away -> stringResource(R.string.presence_away)
+                            camera == null -> stringResource(R.string.schedule_default)
                             else -> prettyCameraName(camera)
                         },
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.Close, contentDescription = "Descartar")
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.discard))
                     }
                 },
                 actions = {
                     TextButton(
                         enabled = draft != null,
                         onClick = { draft?.let(::save) },
-                    ) { Text("Salvar") }
+                    ) { Text(stringResource(R.string.save)) }
                 },
             )
         },
@@ -142,13 +144,13 @@ fun ScheduleScreen(camera: String?, onBack: () -> Unit, away: Boolean = false) {
         ) {
             if (camera != null) {
                 ListItem(
-                    headlineContent = { Text("Horário próprio") },
+                    headlineContent = { Text(stringResource(R.string.schedule_own)) },
                     supportingContent = {
                         Text(
                             if (own) {
-                                "Esta câmera ignora o horário padrão"
+                                stringResource(R.string.schedule_own_on)
                             } else {
-                                "Segue o horário padrão: ${describeSchedule(defaultSchedule).replaceFirstChar { it.lowercase() }}"
+                                stringResource(R.string.schedule_follows_default, describeSchedule(defaultSchedule).replaceFirstChar { it.lowercase() })
                             },
                         )
                     },
@@ -161,7 +163,7 @@ fun ScheduleScreen(camera: String?, onBack: () -> Unit, away: Boolean = false) {
                 )
             } else {
                 Text(
-                    "Vale para as câmeras sem horário próprio. ${describeSchedule(schedule)}.",
+                    stringResource(R.string.schedule_default_desc, describeSchedule(schedule)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -185,10 +187,10 @@ fun ScheduleScreen(camera: String?, onBack: () -> Unit, away: Boolean = false) {
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Preset("Sempre", schedule, NotificationSchedule.ALWAYS) { draft = it }
-                    Preset("Noite (22h às 6h)", schedule, NotificationSchedule.everyDay(22, 6)) { draft = it }
-                    Preset("Fora do expediente", schedule, offHours()) { draft = it }
-                    Preset("Limpar", schedule, NotificationSchedule.NEVER) { draft = it }
+                    Preset(stringResource(R.string.schedule_always), schedule, NotificationSchedule.ALWAYS) { draft = it }
+                    Preset(stringResource(R.string.schedule_night), schedule, NotificationSchedule.everyDay(22, 6)) { draft = it }
+                    Preset(stringResource(R.string.schedule_off_hours), schedule, offHours()) { draft = it }
+                    Preset(stringResource(R.string.clear), schedule, NotificationSchedule.NEVER) { draft = it }
                 }
             }
 
@@ -243,6 +245,7 @@ private fun WeekGrid(
     // Lido dentro do gesto: precisa ser o valor mais recente, não o da composição em que o gesto começou.
     val current by rememberUpdatedState(schedule)
     val change by rememberUpdatedState(onChange)
+    val gridDescription = stringResource(R.string.schedule_grid_desc, describeSchedule(schedule))
 
     // Desligada (câmera seguindo o padrão), a grade só mostra o horário que vale.
     Column(modifier.alpha(if (enabled) 1f else 0.38f)) {
@@ -294,7 +297,7 @@ private fun WeekGrid(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .semantics { contentDescription = "Grade de horários. ${describeSchedule(schedule)}" }
+                    .semantics { contentDescription = gridDescription }
                     .pointerInput(enabled) {
                         if (!enabled) return@pointerInput
                         fun cellAt(o: Offset, size: IntSize): Pair<DayOfWeek, Int>? {

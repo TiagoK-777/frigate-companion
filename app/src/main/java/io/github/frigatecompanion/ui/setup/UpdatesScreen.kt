@@ -1,5 +1,9 @@
 package io.github.frigatecompanion.ui.setup
 
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -94,10 +98,10 @@ fun UpdatesScreen(onBack: () -> Unit) {
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                title = { Text("Atualizações") },
+                title = { Text(stringResource(R.string.settings_updates)) },
             )
         },
     ) { padding ->
@@ -112,17 +116,17 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     headlineContent = {
                         Text(
                             when {
-                                available != null -> "Versão ${available.version} disponível"
-                                state.checking -> "Procurando atualizações…"
-                                else -> "Nenhuma atualização encontrada"
+                                available != null -> stringResource(R.string.update_available, available.version.toString())
+                                state.checking -> stringResource(R.string.update_checking)
+                                else -> stringResource(R.string.update_none)
                             },
                         )
                     },
                     supportingContent = {
                         Text(
                             listOfNotNull(
-                                "Instalada: ${state.installed ?: "desconhecida"}",
-                                p?.lastCheck?.takeIf { it > 0 }?.let { "verificado às ${Notifier.formatClock(it)}" },
+                                stringResource(R.string.update_installed, state.installed?.toString() ?: stringResource(R.string.unknown)),
+                                p?.lastCheck?.takeIf { it > 0 }?.let { stringResource(R.string.update_checked_at, Notifier.formatClock(it)) },
                             ).joinToString(" · "),
                         )
                     },
@@ -135,14 +139,14 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     },
                     trailingContent = {
                         IconButton(onClick = { scope.launch { updates.check() } }, enabled = !state.checking) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Verificar agora")
+                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.update_check_now))
                         }
                     },
                 )
             }
             state.error?.let { error ->
                 item(key = "error") {
-                    Banner(icon = Icons.Filled.ErrorOutline, title = "Não deu certo", subtitle = error, onClick = null)
+                    Banner(icon = Icons.Filled.ErrorOutline, title = stringResource(R.string.update_error_title), subtitle = error, onClick = null)
                 }
             }
             if (available != null) {
@@ -150,9 +154,8 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     item(key = "warn-debug") {
                         Banner(
                             icon = Icons.Filled.WarningAmber,
-                            title = "Build de teste",
-                            subtitle = "Este app foi assinado com a chave de debug, então o Android não instala as " +
-                                "versões do GitHub por cima. Desinstale e instale uma vez o APK da página de releases.",
+                            title = stringResource(R.string.update_debug_title),
+                            subtitle = stringResource(R.string.update_debug_desc),
                             onClick = null,
                         )
                     }
@@ -160,8 +163,8 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     item(key = "warn-install") {
                         Banner(
                             icon = Icons.Filled.WarningAmber,
-                            title = "Permitir instalar atualizações",
-                            subtitle = "O Android pede para liberar \"Instalar apps desconhecidos\" para este app uma vez",
+                            title = stringResource(R.string.update_allow_install),
+                            subtitle = stringResource(R.string.update_allow_install_desc),
                             onClick = {
                                 context.startActivity(
                                     Intent(
@@ -183,7 +186,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                             progress != null -> {
                                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                                 Text(
-                                    "Baixando… ${(progress * 100).toInt()}%",
+                                    stringResource(R.string.update_downloading, (progress * 100).toInt()),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -191,7 +194,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                             state.installing -> {
                                 LinearProgressIndicator(Modifier.fillMaxWidth())
                                 Text(
-                                    "Aguardando a confirmação do Android…",
+                                    stringResource(R.string.update_waiting_confirmation),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -202,8 +205,11 @@ fun UpdatesScreen(onBack: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    "Baixar e instalar" +
-                                        if (available.apkSize > 0) " (${String.format(Locale.getDefault(), "%.1f MB", available.apkSize / 1_048_576.0)})" else "",
+                                    if (available.apkSize > 0) {
+                                        stringResource(R.string.update_download_install_size, available.apkSize / 1_048_576.0)
+                                    } else {
+                                        stringResource(R.string.update_download_install)
+                                    },
                                 )
                             }
                         }
@@ -211,7 +217,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                 }
                 val notes = plainReleaseNotes(available.notes)
                 if (notes.isNotEmpty()) {
-                    item(key = "h-notes") { Header("Novidades da ${available.tag}") }
+                    item(key = "h-notes") { Header(stringResource(R.string.update_whats_new, available.tag)) }
                     item(key = "notes") {
                         Text(
                             notes,
@@ -223,7 +229,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                 available.pageUrl?.let { url ->
                     item(key = "page") {
                         ListItem(
-                            headlineContent = { Text("Ver a release no GitHub") },
+                            headlineContent = { Text(stringResource(R.string.update_view_github)) },
                             leadingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
                             modifier = Modifier.clickable(role = Role.Button) {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -234,11 +240,11 @@ fun UpdatesScreen(onBack: () -> Unit) {
             }
 
             if (p != null) {
-                item(key = "h-settings") { Header("Ajustes") }
+                item(key = "h-settings") { Header(stringResource(R.string.tab_settings)) }
                 item(key = "auto") {
                     ListItem(
-                        headlineContent = { Text("Verificar automaticamente") },
-                        supportingContent = { Text("Uma vez por dia, no GitHub. Avisa por notificação.") },
+                        headlineContent = { Text(stringResource(R.string.update_auto_check)) },
+                        supportingContent = { Text(stringResource(R.string.update_auto_check_desc)) },
                         leadingContent = { Icon(Icons.Filled.Update, contentDescription = null) },
                         trailingContent = { Switch(checked = p.autoCheck, onCheckedChange = null) },
                         modifier = Modifier.toggleable(value = p.autoCheck, role = Role.Switch) { on ->
@@ -248,8 +254,8 @@ fun UpdatesScreen(onBack: () -> Unit) {
                 }
                 item(key = "channel") {
                     ListItem(
-                        headlineContent = { Text("Canal") },
-                        supportingContent = { Text("${p.channel.label}: ${p.channel.description.lowercase()}") },
+                        headlineContent = { Text(stringResource(R.string.update_channel)) },
+                        supportingContent = { Text(stringResource(R.string.label_value, stringResource(p.channel.label), stringResource(p.channel.description))) },
                         leadingContent = { Icon(Icons.Filled.Science, contentDescription = null) },
                         trailingContent = {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -259,8 +265,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                 }
                 item(key = "footnote") {
                     Text(
-                        "O Android confirma cada instalação e só aceita versões assinadas com a mesma chave " +
-                            "deste app. Voltar do beta para uma versão estável mais antiga exige desinstalar.",
+                        stringResource(R.string.update_footnote),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -272,13 +277,13 @@ fun UpdatesScreen(onBack: () -> Unit) {
         if (channelDialog && p != null) {
             AlertDialog(
                 onDismissRequest = { channelDialog = false },
-                title = { Text("Canal de atualização") },
+                title = { Text(stringResource(R.string.update_channel_title)) },
                 text = {
                     Column(Modifier.selectableGroup()) {
                         UpdateChannel.entries.forEach { channel ->
                             ListItem(
-                                headlineContent = { Text(channel.label) },
-                                supportingContent = { Text(channel.description) },
+                                headlineContent = { Text(stringResource(channel.label)) },
+                                supportingContent = { Text(stringResource(channel.description)) },
                                 leadingContent = { RadioButton(selected = channel == p.channel, onClick = null) },
                                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                                 modifier = Modifier
@@ -293,7 +298,7 @@ fun UpdatesScreen(onBack: () -> Unit) {
                     }
                 },
                 confirmButton = {},
-                dismissButton = { TextButton(onClick = { channelDialog = false }) { Text("Cancelar") } },
+                dismissButton = { TextButton(onClick = { channelDialog = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
     }

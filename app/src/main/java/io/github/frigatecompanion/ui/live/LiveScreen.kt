@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.ui.live
 
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,7 +93,7 @@ fun LiveScreen(
 
     LaunchedEffect(cameraName) { if (camera == null) container.cameras.refresh() }
 
-    val streams = camera?.streams?.toList() ?: listOf("Principal" to cameraName)
+    val streams = camera?.streams?.toList() ?: listOf(stringResource(R.string.stream_main) to cameraName)
     var streamIndex by rememberSaveable { mutableIntStateOf(0) }
     val stream = streams[streamIndex.coerceIn(0, streams.lastIndex)]
     var muted by rememberSaveable { mutableStateOf(true) }
@@ -139,7 +142,7 @@ fun LiveScreen(
             val ok = saveSnapshot(context, api, cameraName)
             Toast.makeText(
                 context,
-                if (ok) "Foto salva em Imagens/Frigate Companion" else "Não foi possível salvar a foto",
+                context.getString(if (ok) R.string.photo_saved else R.string.photo_save_failed),
                 Toast.LENGTH_SHORT,
             ).show()
         }
@@ -153,14 +156,14 @@ fun LiveScreen(
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
                     title = {
                         Column {
                             Text(camera?.displayName ?: prettyCameraName(cameraName))
                             Text(
-                                "Ao vivo · ${stream.first}",
+                                stringResource(R.string.live_stream, stream.first),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -168,7 +171,7 @@ fun LiveScreen(
                     },
                     actions = {
                         IconButton(onClick = onOpenGrid) {
-                            Icon(Icons.Filled.GridView, contentDescription = "Grade com todas as câmeras")
+                            Icon(Icons.Filled.GridView, contentDescription = stringResource(R.string.grid_all_cameras))
                         }
                     },
                 )
@@ -199,7 +202,7 @@ fun LiveScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                     Text(
-                        "Sem go2rtc: imagem a cada segundo",
+                        stringResource(R.string.no_go2rtc_snapshots),
                         color = Color.White,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier
@@ -217,7 +220,7 @@ fun LiveScreen(
                     )
                 } else {
                     Text(
-                        "Endereço do Frigate inválido",
+                        stringResource(R.string.invalid_frigate_address),
                         color = Color.White,
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -284,7 +287,7 @@ fun LiveScreen(
                     FilledTonalButton(onClick = onOpenPlayback, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.History, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Reprodução")
+                        Text(stringResource(R.string.playback))
                     }
                 }
                 val info = ptzInfo
@@ -300,11 +303,11 @@ fun LiveScreen(
                             selected = !showPtz,
                             onClick = { showPtz = false },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        ) { Text("Eventos recentes") }
+                        ) { Text(stringResource(R.string.recent_events)) }
                     }
                 } else {
                     Text(
-                        "Eventos recentes",
+                        stringResource(R.string.recent_events),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )

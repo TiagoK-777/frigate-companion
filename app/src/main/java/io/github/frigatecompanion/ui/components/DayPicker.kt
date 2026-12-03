@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -47,11 +53,9 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val ptBr = Locale.forLanguageTag("pt-BR")
-private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", ptBr)
 
 fun formatMonth(month: YearMonth): String =
-    month.format(monthFormat).replaceFirstChar { it.uppercase() }
+    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).replaceFirstChar { it.uppercase() }
 
 /**
  * Faixa horizontal com os dias do mês do dia selecionado.
@@ -126,12 +130,15 @@ fun MonthCalendar(
 ) {
     val today = LocalDate.now()
     var month by remember(selected) { mutableStateOf(YearMonth.from(selected)) }
-    val weekdays = listOf("D", "S", "T", "Q", "Q", "S", "S")
+    // Domingo a sábado, com as iniciais do idioma do app.
+    val weekdays = remember {
+        (0L..6L).map { java.time.DayOfWeek.SUNDAY.plus(it).getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()) }
+    }
 
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { month = month.minusMonths(1) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_month))
             }
             Text(
                 formatMonth(month),
@@ -143,7 +150,7 @@ fun MonthCalendar(
                 onClick = { month = month.plusMonths(1) },
                 enabled = month < YearMonth.from(today),
             ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo mês")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_month))
             }
         }
         Row(Modifier.padding(vertical = 8.dp)) {
@@ -192,7 +199,7 @@ fun MonthCalendar(
             Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
             Spacer(Modifier.width(6.dp))
             Text(
-                "Dia com gravação",
+                stringResource(R.string.day_with_recording),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

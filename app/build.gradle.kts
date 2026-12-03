@@ -92,6 +92,13 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // O idioma é escolhido dentro do app: todos os idiomas precisam estar no pacote.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildFeatures {
         compose = true
     }

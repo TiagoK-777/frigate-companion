@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.live
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -74,24 +80,24 @@ fun PtzPanel(
         ) {
             if (info.canPanTilt) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    HoldButton(Icons.Filled.KeyboardArrowUp, "Mover para cima", buttonSize, colors,
+                    HoldButton(Icons.Filled.KeyboardArrowUp, stringResource(R.string.ptz_up), buttonSize, colors,
                         onPress = { controller.move(Direction.UP) }, onRelease = controller::stop)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        HoldButton(Icons.Filled.KeyboardArrowLeft, "Mover para a esquerda", buttonSize, colors,
+                        HoldButton(Icons.Filled.KeyboardArrowLeft, stringResource(R.string.ptz_left), buttonSize, colors,
                             onPress = { controller.move(Direction.LEFT) }, onRelease = controller::stop)
                         Spacer(Modifier.size(buttonSize))
-                        HoldButton(Icons.Filled.KeyboardArrowRight, "Mover para a direita", buttonSize, colors,
+                        HoldButton(Icons.Filled.KeyboardArrowRight, stringResource(R.string.ptz_right), buttonSize, colors,
                             onPress = { controller.move(Direction.RIGHT) }, onRelease = controller::stop)
                     }
-                    HoldButton(Icons.Filled.KeyboardArrowDown, "Mover para baixo", buttonSize, colors,
+                    HoldButton(Icons.Filled.KeyboardArrowDown, stringResource(R.string.ptz_down), buttonSize, colors,
                         onPress = { controller.move(Direction.DOWN) }, onRelease = controller::stop)
                 }
             }
             if (info.canZoom) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HoldButton(Icons.Filled.Add, "Aproximar", buttonSize, colors,
+                    HoldButton(Icons.Filled.Add, stringResource(R.string.ptz_zoom_in), buttonSize, colors,
                         onPress = controller::zoomIn, onRelease = controller::stop)
-                    HoldButton(Icons.Filled.Remove, "Afastar", buttonSize, colors,
+                    HoldButton(Icons.Filled.Remove, stringResource(R.string.ptz_zoom_out), buttonSize, colors,
                         onPress = controller::zoomOut, onRelease = controller::stop)
                 }
             }

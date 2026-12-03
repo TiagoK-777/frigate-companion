@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.cameras
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.WindowInsets
 import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import androidx.compose.foundation.background
@@ -79,14 +85,14 @@ fun CamerasScreen(
         header = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text("Câmeras") },
+                title = { Text(stringResource(R.string.tab_cameras)) },
                 actions = {
                     IconButton(onClick = {
                         scope.launch { container.settings.setGridColumns(if (columns == 1) 2 else 1) }
                     }) {
                         Icon(
                             if (columns == 1) Icons.Filled.GridView else Icons.Filled.ViewAgenda,
-                            contentDescription = "Alternar layout",
+                            contentDescription = stringResource(R.string.toggle_layout),
                         )
                     }
                 },
@@ -102,12 +108,12 @@ fun CamerasScreen(
                 error != null && cameras.isEmpty() -> MessageState(
                     icon = Icons.Filled.CloudOff,
                     message = error.orEmpty(),
-                    actionLabel = "Tentar novamente",
+                    actionLabel = stringResource(R.string.retry),
                     onAction = ::refresh,
                 )
                 cameras.isEmpty() && !refreshing -> MessageState(
                     icon = Icons.Filled.VideocamOff,
-                    message = "Nenhuma câmera encontrada no Frigate.",
+                    message = stringResource(R.string.no_cameras),
                 )
                 else -> LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
@@ -162,7 +168,7 @@ private fun CameraCard(
             )
             if (!camera.enabled) {
                 Text(
-                    "Desativada",
+                    stringResource(R.string.camera_disabled),
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
@@ -177,7 +183,7 @@ private fun CameraCard(
                         contentColor = Color.White,
                     ),
                 ) {
-                    Icon(Icons.Filled.History, contentDescription = "Reprodução")
+                    Icon(Icons.Filled.History, contentDescription = stringResource(R.string.playback))
                 }
             }
         }

@@ -45,6 +45,8 @@ pensada para o celular.
 - **Atualizações**: consulta o GitHub Releases uma vez por dia (canal estável ou beta), avisa,
   baixa o APK, confere o SHA-256 e entrega ao instalador do Android, que pede confirmação.
   Pode ser desligada.
+- **Idiomas**: inglês, espanhol e português do Brasil. Segue o idioma do sistema por padrão,
+  ou escolha em Ajustes > Idioma (no Android 13+ também nas configurações do app no sistema).
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
   senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
   confiados depois de conferir a impressão digital SHA-256.
@@ -114,6 +116,7 @@ Feito:
 - [x] Status do servidor (`/api/stats`)
 - [x] Modo em casa / fora pelo Wi-Fi (só no app, nada muda no servidor)
 - [x] Atualizações pelo GitHub Releases (estável / beta)
+- [x] Traduções: inglês, espanhol e português
 
 A fazer (mais importantes primeiro):
 
@@ -128,7 +131,14 @@ A fazer (mais importantes primeiro):
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
-- [ ] Traduções (strings para `strings.xml`)
+
+## Como traduzir
+
+Traduções são bem-vindas. Copie `app/src/main/res/values/strings.xml` (inglês) para
+`app/src/main/res/values-XX/strings.xml`, em que `XX` é o código do idioma (por exemplo
+`values-fr` ou `values-de`), traduza os textos, acrescente o idioma em
+`app/src/main/res/xml/locales_config.xml` e em `AppLanguage` no `Language.kt` e abra um
+pull request. Mantenha os marcadores como `%1$s` e `%1$d`.
 
 ## Licença
 

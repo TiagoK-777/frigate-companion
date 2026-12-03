@@ -42,6 +42,7 @@ class CompanionApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         container = AppContainer(this)
     }
 
@@ -50,6 +51,11 @@ class CompanionApp : Application(), ImageLoaderFactory {
             .okHttpClient(container.api.client)
             .crossfade(true)
             .build()
+
+    companion object {
+        lateinit var instance: CompanionApp
+            private set
+    }
 }
 
 val Context.container: AppContainer

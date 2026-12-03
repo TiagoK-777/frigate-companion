@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.ui.components
 
+import java.time.format.FormatStyle
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CenterFocusWeak
@@ -22,23 +25,23 @@ import kotlin.math.roundToInt
 
 object Labels {
     private val names = mapOf(
-        "person" to "Pessoa",
-        "car" to "Carro",
-        "motorcycle" to "Moto",
-        "bicycle" to "Bicicleta",
-        "truck" to "Caminhão",
-        "bus" to "Ônibus",
-        "dog" to "Cachorro",
-        "cat" to "Gato",
-        "bird" to "Pássaro",
-        "horse" to "Cavalo",
-        "package" to "Pacote",
-        "face" to "Rosto",
-        "license_plate" to "Placa",
+        "person" to R.string.label_person,
+        "car" to R.string.label_car,
+        "motorcycle" to R.string.label_motorcycle,
+        "bicycle" to R.string.label_bicycle,
+        "truck" to R.string.label_truck,
+        "bus" to R.string.label_bus,
+        "dog" to R.string.label_dog,
+        "cat" to R.string.label_cat,
+        "bird" to R.string.label_bird,
+        "horse" to R.string.label_horse,
+        "package" to R.string.label_package,
+        "face" to R.string.label_face,
+        "license_plate" to R.string.label_license_plate,
     )
 
     fun name(label: String): String =
-        names[label] ?: label.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        names[label]?.let { str(it) } ?: label.replace('_', ' ').replaceFirstChar { it.uppercase() }
 
     fun icon(label: String): ImageVector = when (label) {
         "person" -> Icons.Filled.Person
@@ -64,7 +67,6 @@ object Labels {
 }
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
-private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 private fun Double.toLocalDateTime() =
     Instant.ofEpochMilli((this * 1000).toLong()).atZone(ZoneId.systemDefault())
@@ -75,9 +77,10 @@ fun formatDay(epochSeconds: Double): String {
     val date = epochSeconds.toLocalDateTime().toLocalDate()
     val today = LocalDate.now()
     return when (date) {
-        today -> "Hoje"
-        today.minusDays(1) -> "Ontem"
-        else -> date.format(dateFormat)
+        today -> str(R.string.today)
+        today.minusDays(1) -> str(R.string.yesterday)
+        // Formato curto do idioma do app (dd/MM/yyyy, MM/dd/yyyy...).
+        else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
     }
 }
 
@@ -85,7 +88,7 @@ fun formatDateTime(epochSeconds: Double): String =
     "${formatDay(epochSeconds)}, ${formatTime(epochSeconds)}"
 
 fun formatDuration(start: Double, end: Double?): String {
-    if (end == null) return "Em andamento"
+    if (end == null) return str(R.string.event_in_progress)
     val total = (end - start).roundToInt().coerceAtLeast(0)
     val m = total / 60
     val s = total % 60

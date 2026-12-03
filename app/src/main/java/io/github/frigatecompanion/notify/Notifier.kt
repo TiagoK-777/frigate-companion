@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.notify
 
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,11 +29,11 @@ data class MonitorStatus(val state: State, val detail: String? = null) {
 
     val text: String
         get() = when (state) {
-            State.STOPPED -> "Desligadas"
-            State.NOT_CONFIGURED -> "Configure a conexão com o servidor"
-            State.CONNECTING -> "Conectando ao Frigate…"
-            State.CONNECTED -> "Conectado ao Frigate"
-            State.RECONNECTING -> "Sem conexão, tentando de novo" + (detail?.let { " ($it)" } ?: "")
+            State.STOPPED -> str(R.string.status_off)
+            State.NOT_CONFIGURED -> str(R.string.status_not_configured)
+            State.CONNECTING -> str(R.string.status_connecting)
+            State.CONNECTED -> str(R.string.status_connected)
+            State.RECONNECTING -> detail?.let { str(R.string.status_reconnecting_detail, it) } ?: str(R.string.status_reconnecting)
         }
 
     companion object {
@@ -53,15 +55,15 @@ object Notifier {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(CHANNEL_ALERTS, "Alertas", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Revisões marcadas como alerta pelo Frigate"
+                NotificationChannel(CHANNEL_ALERTS, str(R.string.severity_alerts), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = str(R.string.channel_alerts_desc)
                 },
-                NotificationChannel(CHANNEL_DETECTIONS, "Detecções", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Revisões marcadas como detecção (menos importantes)"
+                NotificationChannel(CHANNEL_DETECTIONS, str(R.string.severity_detections), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = str(R.string.channel_detections_desc)
                 },
-                NotificationChannel(CHANNEL_SERVICE, "Conexão em segundo plano", NotificationManager.IMPORTANCE_MIN)
+                NotificationChannel(CHANNEL_SERVICE, str(R.string.channel_service), NotificationManager.IMPORTANCE_MIN)
                     .apply {
-                        description = "Aviso fixo exigido pelo Android enquanto o app escuta o Frigate"
+                        description = str(R.string.channel_service_desc)
                         setShowBadge(false)
                     },
             ),
@@ -87,11 +89,11 @@ object Notifier {
         presence: String? = null,
     ): android.app.Notification {
         val paused = pausedUntil > System.currentTimeMillis()
-        val title = if (paused) "Notificações pausadas até ${formatClock(pausedUntil)}" else status.text
+        val title = if (paused) str(R.string.notifications_paused_until, formatClock(pausedUntil)) else status.text
         val builder = NotificationCompat.Builder(context, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(presence?.let { "$it · toque para ajustar" } ?: "Toque para ajustar as notificações")
+            .setContentText(presence?.let { str(R.string.service_presence_tap, it) } ?: str(R.string.service_tap))
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
@@ -100,9 +102,9 @@ object Notifier {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(context, MainActivity.OPEN_NOTIFICATION_SETTINGS, null, 0))
         if (paused) {
-            builder.addAction(0, "Retomar", NotificationActions.resume(context))
+            builder.addAction(0, str(R.string.resume_notifications), NotificationActions.resume(context))
         } else {
-            builder.addAction(0, "Pausar 1 h", NotificationActions.snooze(context, 60))
+            builder.addAction(0, str(R.string.pause_one_hour), NotificationActions.snooze(context, 60))
         }
         return builder.build()
     }
@@ -128,8 +130,8 @@ object Notifier {
             .setContentIntent(
                 openApp(context, if (eventId != null) MainActivity.OPEN_EVENT else MainActivity.OPEN_REVIEW, eventId, id, review.id),
             )
-            .addAction(0, "Marcar como revisto", NotificationActions.markReviewed(context, review.id, id))
-            .addAction(0, "Pausar 1 h", NotificationActions.snooze(context, 60))
+            .addAction(0, str(R.string.mark_reviewed), NotificationActions.markReviewed(context, review.id, id))
+            .addAction(0, str(R.string.pause_one_hour), NotificationActions.snooze(context, 60))
         if (image != null) {
             builder.setLargeIcon(image)
                 .setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))
@@ -145,10 +147,10 @@ object Notifier {
     fun reviewTitle(review: ReviewMessage): String {
         val labels = review.labels.map(Labels::name)
         val what = when {
-            labels.isEmpty() -> if (review.severity == ReviewMessage.ALERT) "Alerta" else "Detecção"
+            labels.isEmpty() -> str(if (review.severity == ReviewMessage.ALERT) R.string.alert else R.string.detection)
             labels.size == 1 -> labels[0]
             else -> labels.mapIndexed { i, l -> if (i == 0) l else l.lowercase() }
-                .let { it.dropLast(1).joinToString(", ") + " e " + it.last() }
+                .let { str(R.string.list_and, it.dropLast(1).joinToString(", "), it.last()) }
         }
         val who = review.subLabels.takeIf { it.isNotEmpty() }?.joinToString(", ")
         val subject = if (who != null) "$who ($what)" else what
@@ -156,10 +158,10 @@ object Notifier {
     }
 
     fun reviewText(review: ReviewMessage): String = listOfNotNull(
-        if (review.severity == ReviewMessage.ALERT) "Alerta" else "Detecção",
+        str(if (review.severity == ReviewMessage.ALERT) R.string.alert else R.string.detection),
         review.zones.takeIf { it.isNotEmpty() }
             ?.joinToString(", ") { prettyCameraName(it) }
-            ?.let { (if (review.zones.size == 1) "zona " else "zonas ") + it },
+            ?.let { plural(R.plurals.zones_list, review.zones.size, it) },
     ).joinToString(" · ")
 
     private fun openApp(

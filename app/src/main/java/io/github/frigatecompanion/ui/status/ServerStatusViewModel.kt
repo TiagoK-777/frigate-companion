@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.status
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import io.github.frigatecompanion.AppContainer
 import io.github.frigatecompanion.data.CameraStorage
@@ -54,7 +60,7 @@ class ServerStatusViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
         try {
-            val stats = api.getStats() ?: throw IllegalStateException("Resposta inesperada do servidor.")
+            val stats = api.getStats() ?: throw IllegalStateException(str(R.string.error_unexpected_response))
             _state.update { s ->
                 val fresh = s.stats?.lastUpdated == null || stats.lastUpdated != s.stats.lastUpdated
                 s.copy(

@@ -1,5 +1,9 @@
 package io.github.frigatecompanion.data
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
@@ -120,7 +124,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         }.toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url("${s.baseUrl}/api/login").post(body).build()
         baseClient.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) throw FrigateException(r.code, "Falha no login (HTTP ${r.code})")
+            if (!r.isSuccessful) throw FrigateException(r.code, str(R.string.error_login_failed, r.code))
             val newToken = r.headers("Set-Cookie")
                 .firstOrNull { it.startsWith("$COOKIE_NAME=") }
                 ?.substringAfter("=")
@@ -503,7 +507,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
             }
             if (streams.isEmpty()) {
                 val legacy = (live?.get("stream_name") as? JsonPrimitive)?.contentOrNull
-                streams["Principal"] = legacy ?: name
+                streams[str(R.string.stream_main)] = legacy ?: name
             }
 
             // Entrada do ffmpeg com papel "detect": costuma ser o sub. Se vier do restream
@@ -548,21 +552,21 @@ class UntrustedCertificateException(
     val fingerprint: String,
     val subject: String,
     val selfSigned: Boolean,
-) : Exception("Certificado não reconhecido")
+) : Exception("Untrusted certificate")
 
 /** Mensagem de erro amigável para mostrar na interface. */
 fun Throwable.friendlyMessage(): String = when (this) {
     is FrigateException -> when (code) {
-        401, 403 -> "Acesso negado. Verifique usuário e senha."
-        404 -> "Não encontrado no servidor (404)."
-        else -> message ?: "Erro do servidor (HTTP $code)."
+        401, 403 -> str(R.string.error_access_denied)
+        404 -> str(R.string.error_not_found)
+        else -> message ?: str(R.string.error_server_http, code)
     }
-    is UnknownHostException -> "Endereço não encontrado."
-    is ConnectException -> "Não foi possível conectar. Verifique o IP e a porta."
-    is SocketTimeoutException -> "O servidor demorou demais para responder."
-    is SerializationException -> "Resposta inesperada do servidor."
-    is UntrustedCertificateException -> "O certificado do servidor não é reconhecido pelo Android."
-    is SSLException -> "Falha na conexão segura (https). Confira se a porta usa TLS."
-    is IllegalArgumentException -> "Endereço inválido."
+    is UnknownHostException -> str(R.string.error_unknown_host)
+    is ConnectException -> str(R.string.error_connect)
+    is SocketTimeoutException -> str(R.string.error_timeout)
+    is SerializationException -> str(R.string.error_unexpected_response)
+    is UntrustedCertificateException -> str(R.string.error_untrusted_certificate)
+    is SSLException -> str(R.string.error_ssl)
+    is IllegalArgumentException -> str(R.string.error_invalid_address)
     else -> message ?: javaClass.simpleName
 }

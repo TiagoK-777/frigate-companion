@@ -1,5 +1,9 @@
 package io.github.frigatecompanion.ui.setup
 
+import io.github.frigatecompanion.plural
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -103,7 +107,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     fun submit() {
         val settings = build()
         if (!settings.isConfigured || settings.host == null) {
-            message = "Informe o endereço do Frigate."
+            message = str(R.string.connection_enter_address)
             isError = true
             return
         }
@@ -115,7 +119,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     container.settings.save(settings)
                     container.cameras.clear()
                     container.cameras.refresh()
-                    message = "Conectado! $count câmera(s) encontrada(s)."
+                    message = plural(R.plurals.connection_ok, count, count)
                     isError = false
                     onDone()
                 }
@@ -134,11 +138,11 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (onBack == null) "Conectar ao Frigate" else "Conexão com o servidor") },
+                title = { Text(stringResource(if (onBack == null) R.string.connection_connect_title else R.string.settings_connection)) },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
                 },
@@ -158,16 +162,15 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         ) {
             val fieldModifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
 
-            SectionTitle("Servidor")
+            SectionTitle(stringResource(R.string.connection_server))
             OutlinedTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("Endereço do Frigate") },
+                label = { Text(stringResource(R.string.connection_address)) },
                 placeholder = { Text("192.168.1.10:5000") },
                 supportingText = {
                     Text(
-                        "Porta 5000: sem login, só na rede local. Porta 8971 ou endereço https " +
-                            "(proxy reverso): com usuário e senha.",
+                        stringResource(R.string.connection_address_hint),
                     )
                 },
                 singleLine = true,
@@ -177,14 +180,14 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
-                label = { Text("Usuário (opcional)") },
+                label = { Text(stringResource(R.string.connection_username)) },
                 singleLine = true,
                 modifier = fieldModifier,
             )
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Senha (opcional)") },
+                label = { Text(stringResource(R.string.connection_password)) },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -192,7 +195,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
                             if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (showPassword) "Ocultar senha" else "Mostrar senha",
+                            contentDescription = stringResource(if (showPassword) R.string.hide_password else R.string.show_password),
                         )
                     }
                 },
@@ -201,7 +204,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
             if (pinned.isNotBlank()) {
                 ListItem(
-                    headlineContent = { Text("Certificado autoassinado confiado") },
+                    headlineContent = { Text(stringResource(R.string.connection_trusted_cert)) },
                     supportingContent = {
                         Text(
                             formatFingerprint(pinned).take(47) + "…",
@@ -210,17 +213,17 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                         )
                     },
                     leadingContent = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                    trailingContent = { TextButton(onClick = { pinned = "" }) { Text("Esquecer") } },
+                    trailingContent = { TextButton(onClick = { pinned = "" }) { Text(stringResource(R.string.forget)) } },
                 )
             }
 
             HorizontalDivider()
-            SectionTitle("Vídeo ao vivo")
+            SectionTitle(stringResource(R.string.connection_live_video))
             Column(Modifier.selectableGroup()) {
                 LiveMode.entries.forEach { mode ->
                     ListItem(
-                        headlineContent = { Text(mode.label) },
-                        supportingContent = { Text(mode.description) },
+                        headlineContent = { Text(stringResource(mode.label)) },
+                        supportingContent = { Text(stringResource(mode.description)) },
                         leadingContent = { RadioButton(selected = liveMode == mode, onClick = null) },
                         modifier = Modifier.selectable(
                             selected = liveMode == mode,
@@ -233,14 +236,13 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
             if (usesRtsp) {
                 TextButton(onClick = { rtspOptions = !rtspOptions }, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text("Opções do RTSP")
+                    Text(stringResource(R.string.connection_rtsp_options))
                     Spacer(Modifier.width(4.dp))
                     Icon(if (rtspOptions) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
                 }
                 if (rtspOptions) {
                     Text(
-                        "O RTSP vem do go2rtc embutido no Frigate. Só preencha usuário e senha " +
-                            "se você configurou autenticação RTSP no go2rtc.",
+                        stringResource(R.string.connection_rtsp_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -248,7 +250,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     OutlinedTextField(
                         value = rtspPort,
                         onValueChange = { rtspPort = it.filter(Char::isDigit) },
-                        label = { Text("Porta RTSP") },
+                        label = { Text(stringResource(R.string.connection_rtsp_port)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = fieldModifier,
@@ -256,14 +258,14 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     OutlinedTextField(
                         value = rtspUser,
                         onValueChange = { rtspUser = it },
-                        label = { Text("Usuário RTSP") },
+                        label = { Text(stringResource(R.string.connection_rtsp_username)) },
                         singleLine = true,
                         modifier = fieldModifier,
                     )
                     OutlinedTextField(
                         value = rtspPassword,
                         onValueChange = { rtspPassword = it },
-                        label = { Text("Senha RTSP") },
+                        label = { Text(stringResource(R.string.connection_rtsp_password)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = fieldModifier,
@@ -289,7 +291,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(if (testing) "Testando…" else "Testar e salvar")
+                    Text(stringResource(if (testing) R.string.connection_testing else R.string.connection_test_save))
                 }
             }
         }
@@ -299,17 +301,13 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         AlertDialog(
             onDismissRequest = { untrusted = null },
             icon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-            title = { Text("Certificado não reconhecido") },
+            title = { Text(stringResource(R.string.connection_untrusted_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        if (cert.selfSigned) {
-                            "O servidor usa um certificado autoassinado, como o que o Frigate gera na " +
-                                "porta 8971. Confie só se esta impressão digital (SHA-256) for a do seu servidor:"
-                        } else {
-                            "O Android não reconhece o certificado deste servidor. Confie só se esta " +
-                                "impressão digital (SHA-256) for a do seu servidor:"
-                        },
+                        stringResource(
+                            if (cert.selfSigned) R.string.connection_self_signed else R.string.connection_unknown_cert,
+                        ),
                     )
                     Text(
                         formatFingerprint(cert.fingerprint),
@@ -323,10 +321,10 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     untrusted = null
                     pinned = cert.fingerprint
                     submit()
-                }) { Text("Confiar e conectar") }
+                }) { Text(stringResource(R.string.connection_trust_connect)) }
             },
             dismissButton = {
-                TextButton(onClick = { untrusted = null }) { Text("Cancelar") }
+                TextButton(onClick = { untrusted = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

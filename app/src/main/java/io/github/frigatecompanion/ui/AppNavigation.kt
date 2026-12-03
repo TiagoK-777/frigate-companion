@@ -1,5 +1,8 @@
 package io.github.frigatecompanion.ui
 
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -98,13 +101,13 @@ sealed interface OpenRequest {
 }
 
 /** [route] = padrão registrado no NavHost; [target] = para onde a aba navega. */
-private data class Tab(val route: String, val label: String, val icon: ImageVector, val target: String = route)
+private data class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector, val target: String = route)
 
 private val tabs = listOf(
-    Tab(Routes.CAMERAS, "Câmeras", Icons.Filled.Videocam),
-    Tab(Routes.REVIEW, "Revisão", Icons.Filled.Inbox),
-    Tab(Routes.SEARCH, "Pesquisa", Icons.Filled.Search, target = Routes.search()),
-    Tab(Routes.SETTINGS, "Ajustes", Icons.Filled.Settings),
+    Tab(Routes.CAMERAS, R.string.tab_cameras, Icons.Filled.Videocam),
+    Tab(Routes.REVIEW, R.string.tab_review, Icons.Filled.Inbox),
+    Tab(Routes.SEARCH, R.string.tab_search, Icons.Filled.Search, target = Routes.search()),
+    Tab(Routes.SETTINGS, R.string.tab_settings, Icons.Filled.Settings),
 )
 
 @Composable
@@ -192,7 +195,7 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                                     Icon(tab.icon, contentDescription = null)
                                 }
                             },
-                            label = { Text(tab.label) },
+                            label = { Text(stringResource(tab.label)) },
                         )
                     }
                 }

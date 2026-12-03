@@ -8,8 +8,6 @@ live cameras, events and continuous recording playback, built for the phone.
 > **Unofficial project.** Not affiliated with the Frigate project or its maintainers.
 > "Frigate" is used only to indicate compatibility.
 
-> The app interface is currently in Brazilian Portuguese only. Translations are planned.
-
 ## Features (v0.1)
 
 - **Cameras**: large cards with a near-live image and "Xs ago" since the last
@@ -47,6 +45,8 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Updates**: checks GitHub Releases once a day (stable or beta channel), notifies, downloads
   the APK, checks its SHA-256 and hands it to the Android installer, which asks for confirmation.
   Can be turned off.
+- **Languages**: English, Spanish and Brazilian Portuguese. Follows the system language by
+  default, or pick one in Settings > Language (on Android 13+ also in the system app settings).
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
   password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
   after checking their SHA-256 fingerprint.
@@ -116,6 +116,7 @@ Done:
 - [x] Server status (`/api/stats`)
 - [x] Home / away mode by Wi-Fi (in the app only, nothing changes on the server)
 - [x] Updates from GitHub Releases (stable / beta)
+- [x] Translations: English, Spanish and Portuguese
 
 Next (most important first):
 
@@ -130,7 +131,14 @@ Next (most important first):
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
-- [ ] Translations (move strings to `strings.xml`)
+
+## Translating
+
+Translations are welcome. Copy `app/src/main/res/values/strings.xml` (English) to
+`app/src/main/res/values-XX/strings.xml`, where `XX` is the language code (for example
+`values-fr` or `values-de`), translate the texts, add the language to
+`app/src/main/res/xml/locales_config.xml` and to `AppLanguage` in `Language.kt`, and open a
+pull request. Keep placeholders such as `%1$s` and `%1$d` as they are.
 
 ## License
 

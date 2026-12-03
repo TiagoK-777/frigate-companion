@@ -1,5 +1,11 @@
 package io.github.frigatecompanion.ui.components
 
+import io.github.frigatecompanion.plural
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
+import io.github.frigatecompanion.str
+import io.github.frigatecompanion.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -67,14 +73,14 @@ fun FilterButton(
     val summary = when (selected.size) {
         0 -> allLabel
         1 -> options.firstOrNull { it.value in selected }?.label ?: selected.first()
-        else -> "${selected.size} selecionados"
+        else -> pluralStringResource(R.plurals.selected_count, selected.size, selected.size)
     }
     FilterChip(
         selected = selected.isNotEmpty(),
         onClick = onClick,
         label = {
             Text(
-                "$title: $summary",
+                stringResource(R.string.label_value, title, summary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -116,19 +122,19 @@ fun MultiSelectSheet(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { draft = emptySet() }) { Text("Limpar") }
+                TextButton(onClick = { draft = emptySet() }) { Text(stringResource(R.string.clear)) }
             }
 
             if (options.size > 8) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Buscar") },
+                    placeholder = { Text(stringResource(R.string.search)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Limpar busca")
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
                             }
                         }
                     },
@@ -167,7 +173,7 @@ fun MultiSelectSheet(
                 if (filtered.isEmpty()) {
                     item {
                         Text(
-                            "Nada encontrado.",
+                            stringResource(R.string.nothing_found),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(24.dp),
                         )
@@ -180,11 +186,11 @@ fun MultiSelectSheet(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             ) {
                 Text(
-                    if (draft.isEmpty()) "Sem filtro: mostra todos" else "${draft.size} selecionado(s)",
+                    if (draft.isEmpty()) stringResource(R.string.no_filter_all) else pluralStringResource(R.plurals.selected_count, draft.size, draft.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
                 )
-                Button(onClick = { onApply(draft) }) { Text("Aplicar") }
+                Button(onClick = { onApply(draft) }) { Text(stringResource(R.string.apply)) }
             }
         }
     }
