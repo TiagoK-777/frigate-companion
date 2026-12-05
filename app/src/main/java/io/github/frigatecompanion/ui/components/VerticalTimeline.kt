@@ -393,7 +393,8 @@ private fun EventTimelineCard(
                 model = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f),
+                // A miniatura do Frigate é quadrada, centrada no objeto: em 16:9 cortava cabeça e pés.
+                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
             )
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
