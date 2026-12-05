@@ -18,9 +18,11 @@ pensada para o celular.
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
   barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia),
   zoom com pinça e janela flutuante (picture-in-picture).
-- **Reprodução**: faixa dos últimos 14 dias + calendário, cards dos eventos do dia,
-  linha do tempo de 24h com marcadores coloridos por objeto. Toque para assistir
-  à gravação contínua (HLS) a partir daquele horário.
+- **Reprodução**: vídeo no topo e, embaixo, uma linha do tempo vertical que junta as gravações,
+  os marcadores coloridos por objeto e as miniaturas dos eventos no horário em que aconteceram.
+  Role (ou arraste a agulha) para assistir à gravação contínua (HLS) a partir daquele horário;
+  pinça muda a escala (10 min a 24 h). Controles e filtro por objeto ficam em botões
+  flutuantes; o dia é escolhido no calendário.
 - **Revisão**: alertas e detecções do Frigate (0.14+), por padrão só os não revistos, com
   contador na aba. Abrir um item marca como revisto; também dá para marcar (ou desmarcar) pela
   lista, todos de uma vez ou direto na notificação. Filtros por câmera e objeto, rolagem
@@ -134,8 +136,7 @@ A fazer (mais importantes primeiro):
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
-- [ ] Talvez: linha do tempo arrastável (arrastar com prévia, zoom entre 1h e 24h,
-      pular ±10 s e para o evento anterior / próximo)
+- [ ] Talvez: prévia ao arrastar a linha do tempo e pular para o evento anterior / próximo
 
 ## Como traduzir
 

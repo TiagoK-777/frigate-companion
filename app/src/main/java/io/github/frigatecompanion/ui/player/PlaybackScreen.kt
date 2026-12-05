@@ -25,16 +25,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Forward10
@@ -45,7 +44,12 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Badge
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -90,8 +94,7 @@ import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.RecordingRange
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.data.prettyCameraName
-import io.github.frigatecompanion.ui.components.DayStrip
-import io.github.frigatecompanion.ui.components.DayTimeline
+import io.github.frigatecompanion.ui.components.VerticalTimeline
 import io.github.frigatecompanion.ui.components.DownloadClipSheet
 import io.github.frigatecompanion.ui.components.DownloadProgress
 import io.github.frigatecompanion.ui.components.DownloadResultEffect
@@ -153,7 +156,6 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var labelFilter by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showFilter by remember { mutableStateOf(false) }
-    var selectedEventId by rememberSaveable { mutableStateOf<String?>(null) }
     val availableLabels = (camera?.trackedObjects.orEmpty() + events.map { it.label }).distinct()
     val visibleEvents = if (labelFilter.isEmpty()) events else events.filter { it.label in labelFilter }
 
@@ -201,7 +203,6 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
             val current = playStart
             if (current == null || current < dayStart || current >= dayEnd) {
                 val latest = events.lastOrNull()
-                selectedEventId = latest?.id
                 if (latest != null) playFrom(latest.startTime.toLong() - PRE_ROLL_SECONDS) else playStart = null
             }
         } catch (e: CancellationException) {
@@ -250,12 +251,30 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     }
     val playhead = playStart?.let { it + positionMs / 1000.0 }
 
-    // Os cards acompanham a agulha: o instante sob o dedo ao arrastar, senão o da reprodução.
-    var scrubTime by remember { mutableStateOf<Double?>(null) }
-    val focusIndex = (scrubTime ?: playhead)?.let { nearestEventIndex(visibleEvents, it) } ?: -1
-    val cardsState = rememberLazyListState()
-    LaunchedEffect(focusIndex, visibleEvents) {
-        if (focusIndex >= 0) cardsState.animateScrollToItem((focusIndex - 1).coerceAtLeast(0))
+    var showControls by rememberSaveable { mutableStateOf(false) }
+
+    /** Vai a um instante: dentro do trecho carregado só avança o player; fora, abre outro trecho. */
+    fun seekToTime(t: Double) {
+        val start = playStart
+        val end = playEnd
+        if (start != null && end != null && source != null && t >= start && t < end - 1) {
+            val ms = ((t - start) * 1000).toLong()
+            handle.seekTo(ms)
+            positionMs = ms
+            paused = false
+        } else {
+            // Os últimos segundos ainda não foram gravados: começa um pouco antes.
+            playFrom(minOf(t.toLong(), Instant.now().epochSecond - MIN_NEXT_SECONDS * 2))
+        }
+    }
+
+    fun togglePause() {
+        // Parado no fim do trecho: "play" volta ao início em vez de não fazer nada.
+        if (paused && durationMs > 0 && positionMs >= durationMs - 1_000) {
+            handle.seekTo(0)
+            positionMs = 0
+        }
+        paused = !paused
     }
 
     val onSnapshot: () -> Unit = {
@@ -294,14 +313,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 positionMs = ms
             },
             paused = paused,
-            onTogglePause = {
-                // Parado no fim do trecho: "play" volta ao início em vez de não fazer nada.
-                if (paused && durationMs > 0 && positionMs >= durationMs - 1_000) {
-                    handle.seekTo(0)
-                    positionMs = 0
-                }
-                paused = !paused
-            },
+            onTogglePause = ::togglePause,
             muted = muted,
             onToggleMute = { muted = !muted },
             speed = speed,
@@ -332,13 +344,16 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         Column {
                             Text(camera?.displayName ?: prettyCameraName(cameraName))
                             Text(
-                                stringResource(R.string.playback),
+                                "${stringResource(R.string.playback)} · ${dayTitle(day)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showCalendar = true }) {
+                            Icon(Icons.Filled.CalendarMonth, contentDescription = stringResource(R.string.open_calendar))
+                        }
                         IconButton(
                             onClick = { showDownload = true },
                             enabled = playhead != null && downloadState !is DownloadState.Running,
@@ -355,9 +370,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(top = if (fullscreen) 0.dp else padding.calculateTopPadding())
                 // Rola por trás da barra do sistema; o espaço dela fica no fim do conteúdo.
-                .then(
-                    if (fullscreen) Modifier else Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
-                ),
+
         ) {
             // O player fica sempre na mesma posição da árvore para não ser recriado na tela cheia.
             Box(
@@ -415,87 +428,90 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
             }
 
             if (!fullscreen) {
-                Controls(contentColor = MaterialTheme.colorScheme.onSurface)
-                DownloadProgress(Modifier.padding(bottom = 8.dp))
-
-                // Cabeçalho: dia escolhido + mês (abre o calendário). "Reprodução" já está na barra do topo.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
-                ) {
-                    Text(
-                        dayTitle(day),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                DownloadProgress()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    VerticalTimeline(
+                        dayStart = dayStart,
+                        dayEnd = dayEnd,
+                        events = visibleEvents,
+                        recordings = recordings,
+                        playhead = playhead,
+                        thumbnailUrl = { api.eventThumbnailUrl(it.id) },
+                        onSeek = ::seekToTime,
+                        onEventClick = { playFrom(it.startTime.toLong() - PRE_ROLL_SECONDS) },
+                        modifier = Modifier.fillMaxSize(),
                     )
-                    // Filtro por objeto num botão só (em vez de uma fileira de chips).
-                    if (availableLabels.size > 1) {
-                        IconButton(onClick = { showFilter = true }) {
-                            BadgedBox(badge = { if (labelFilter.isNotEmpty()) Badge { Text("${labelFilter.size}") } }) {
+                    when {
+                        loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        error != null -> Text(
+                            error.orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                        )
+                        visibleEvents.isEmpty() -> Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp),
+                        ) {
+                            Text(
+                                stringResource(if (events.isEmpty()) R.string.no_events_day else R.string.no_events_filter),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+
+                    // Controles e filtro ficam em botões flutuantes, para a linha do tempo ocupar a tela.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(16.dp),
+                    ) {
+                        AnimatedVisibility(visible = showControls) {
+                            Surface(
+                                shape = MaterialTheme.shapes.extraLarge,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                tonalElevation = 3.dp,
+                                shadowElevation = 6.dp,
+                            ) {
+                                Controls(contentColor = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            if (availableLabels.size > 1) {
+                                SmallFloatingActionButton(onClick = { showFilter = true }) {
+                                    BadgedBox(badge = { if (labelFilter.isNotEmpty()) Badge { Text("${labelFilter.size}") } }) {
+                                        Icon(
+                                            Icons.Filled.FilterList,
+                                            contentDescription = if (labelFilter.isEmpty()) stringResource(R.string.filter_objects_action) else pluralStringResource(R.plurals.filter_objects_active, labelFilter.size, labelFilter.size),
+                                        )
+                                    }
+                                }
+                            } else {
+                                Spacer(Modifier.size(40.dp))
+                            }
+                            FloatingActionButton(onClick = ::togglePause) {
                                 Icon(
-                                    Icons.Filled.FilterList,
-                                    contentDescription = if (labelFilter.isEmpty()) stringResource(R.string.filter_objects_action) else pluralStringResource(R.plurals.filter_objects_active, labelFilter.size, labelFilter.size),
+                                    if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                    contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
+                                )
+                            }
+                            SmallFloatingActionButton(onClick = { showControls = !showControls }) {
+                                Icon(
+                                    if (showControls) Icons.Filled.Close else Icons.Filled.Tune,
+                                    contentDescription = stringResource(R.string.playback_controls),
                                 )
                             }
                         }
                     }
-                    TextButton(onClick = { showCalendar = true }) {
-                        Text(formatMonth(YearMonth.from(day)), style = MaterialTheme.typography.titleMedium)
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.open_calendar))
-                    }
                 }
-
-                DayStrip(
-                    selected = day,
-                    onSelect = { selectedDay = it.toEpochDay() },
-                )
-
-                // Cards dos eventos do dia
-                when {
-                    loading -> Box(Modifier.fillMaxWidth().height(130.dp), Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                    error != null -> Text(
-                        error.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                    visibleEvents.isEmpty() -> Text(
-                        stringResource(if (events.isEmpty()) R.string.no_events_day else R.string.no_events_filter),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                    else -> LazyRow(
-                        state = cardsState,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        itemsIndexed(visibleEvents, key = { _, e -> e.id }) { index, event ->
-                            EventCard(
-                                event = event,
-                                thumbnailUrl = api.eventThumbnailUrl(event.id),
-                                selected = index == focusIndex,
-                                onClick = {
-                                    selectedEventId = event.id
-                                    playFrom(event.startTime.toLong() - PRE_ROLL_SECONDS)
-                                },
-                            )
-                        }
-                    }
-                }
-
-                DayTimeline(
-                    dayStart = dayStart,
-                    events = visibleEvents,
-                    recordings = recordings,
-                    playhead = playhead,
-                    onSeek = { t ->
-                        selectedEventId = null
-                        playFrom(t.toLong())
-                    },
-                    onScrub = { scrubTime = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                )
             }
         }
     }
@@ -699,69 +715,6 @@ private fun PlaybackControls(
             }
         }
     }
-}
-
-@Composable
-private fun EventCard(
-    event: FrigateEvent,
-    thumbnailUrl: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.width(150.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            AsyncImage(
-                model = thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Icon(
-                Labels.icon(event.label),
-                contentDescription = Labels.name(event.label),
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Labels.color(event.label).copy(alpha = 0.85f))
-                    .padding(3.dp)
-                    .size(14.dp),
-            )
-            Text(
-                formatDuration(event.startTime, event.endTime),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 4.dp),
-            )
-        }
-        Text(
-            formatTime(event.startTime),
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(8.dp),
-        )
-    }
-}
-
-/**
- * Evento que contém o instante [t]; se nenhum contiver, o de início mais próximo.
- * Retorna -1 se a lista estiver vazia.
- */
-private fun nearestEventIndex(events: List<FrigateEvent>, t: Double): Int {
-    if (events.isEmpty()) return -1
-    val containing = events.indexOfLast { t >= it.startTime - PRE_ROLL_SECONDS && t <= (it.endTime ?: (it.startTime + 30)) }
-    if (containing >= 0) return containing
-    return events.indices.minBy { kotlin.math.abs(events[it].startTime - t) }
 }
 
 /** "Hoje", "Ontem" ou o dia por extenso (ex.: "sáb., 28 de nov."). */

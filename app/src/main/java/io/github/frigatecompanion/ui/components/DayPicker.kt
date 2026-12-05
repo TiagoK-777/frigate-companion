@@ -57,69 +57,6 @@ import java.util.Locale
 fun formatMonth(month: YearMonth): String =
     month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).replaceFirstChar { it.uppercase() }
 
-/**
- * Faixa horizontal com os dias do mês do dia selecionado.
- * Dias futuros ficam apagados; dias com gravação ganham um ponto; o selecionado é sublinhado.
- */
-@Composable
-fun DayStrip(
-    selected: LocalDate,
-    onSelect: (LocalDate) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val today = LocalDate.now()
-    val month = YearMonth.from(selected)
-    val days = remember(month) { (1..month.lengthOfMonth()).map { month.atDay(it) } }
-    val state = rememberLazyListState()
-
-    // Mantém o dia selecionado visível, com alguns dias anteriores à esquerda.
-    LaunchedEffect(selected) {
-        state.animateScrollToItem((selected.dayOfMonth - 5).coerceAtLeast(0))
-    }
-
-    Column(modifier) {
-        LazyRow(state = state, contentPadding = PaddingValues(horizontal = 8.dp)) {
-            items(days, key = { it.toEpochDay() }) { day ->
-                val future = day.isAfter(today)
-                val isSelected = day == selected
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .width(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .selectable(
-                            selected = isSelected,
-                            enabled = !future,
-                            role = Role.Tab,
-                            onClick = { onSelect(day) },
-                        )
-                        .padding(top = 10.dp, bottom = 6.dp),
-                ) {
-                    Text(
-                        "${day.dayOfMonth}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = when {
-                            future -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                            isSelected -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    // Só o indicador do dia escolhido; dias com gravação aparecem no calendário.
-                    Box(
-                        Modifier
-                            .size(width = 22.dp, height = 3.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
-                    )
-                }
-            }
-        }
-        HorizontalDivider()
-    }
-}
-
 /** Calendário de um mês com os dias que têm gravação marcados por um ponto. */
 @Composable
 fun MonthCalendar(

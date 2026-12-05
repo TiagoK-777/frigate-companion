@@ -57,8 +57,6 @@
     <string name="thumb_offline_ago">Offline · há %1$ds</string>
     <string name="thumb_ago">há %1$ds</string>
     <string name="no_image">Sem imagem</string>
-    <string name="timeline_release_to">Soltar para ir a %1$s</string>
-    <string name="timeline_hint">Arraste ou toque para escolher o horário</string>
     <string name="resume">Continuar</string>
     <string name="pause">Pausar</string>
     <string name="unmute">Ativar som</string>
@@ -144,6 +142,11 @@
     <string name="exit_fullscreen">Sair da tela cheia</string>
     <string name="picture_in_picture">Janela flutuante</string>
     <string name="picture_in_picture_unavailable">A janela flutuante (picture-in-picture) está desligada nos ajustes do sistema</string>
+    <string name="playback_controls">Controles de reprodução</string>
+    <plurals name="timeline_more_events">
+        <item quantity="one">+%d</item>
+        <item quantity="other">+%d</item>
+    </plurals>
     <string name="item_selected">Selecionado</string>
     <string name="no_go2rtc">Sem go2rtc</string>
     <string name="no_sub_stream">Sem stream sub</string>

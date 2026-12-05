@@ -59,8 +59,6 @@
     <string name="thumb_offline_ago">Offline · %1$ds ago</string>
     <string name="thumb_ago">%1$ds ago</string>
     <string name="no_image">No image</string>
-    <string name="timeline_release_to">Release to go to %1$s</string>
-    <string name="timeline_hint">Drag or tap to choose the time</string>
     <string name="resume">Resume</string>
     <string name="pause">Pause</string>
     <string name="unmute">Unmute</string>
@@ -144,6 +142,11 @@
     <string name="exit_fullscreen">Exit full screen</string>
     <string name="picture_in_picture">Picture-in-picture</string>
     <string name="picture_in_picture_unavailable">Picture-in-picture is turned off in the system settings</string>
+    <string name="playback_controls">Playback controls</string>
+    <plurals name="timeline_more_events">
+        <item quantity="one">+%d</item>
+        <item quantity="other">+%d</item>
+    </plurals>
     <string name="item_selected">Selected</string>
     <string name="no_go2rtc">No go2rtc</string>
     <string name="no_sub_stream">No sub stream</string>

@@ -17,9 +17,11 @@ live cameras, events and continuous recording playback, built for the phone.
   go2rtc streams it falls back to a snapshot refreshed every second. With a control
   bar (pause, sound, snapshot, main/sub stream switch, fullscreen),
   pinch to zoom and picture-in-picture.
-- **Playback**: strip of the last 14 days + calendar, cards for the day's events and
-  a 24h timeline with markers colored by object. Tap to watch the continuous
-  recording (HLS) from that moment.
+- **Playback**: video on top and a vertical timeline below that merges the recordings, the
+  markers colored by object and the event thumbnails at the time they happened. Scroll it
+  (or drag the needle) to watch the continuous recording (HLS) from that moment; pinch to
+  change the scale (10 min to 24 h). Controls and the object filter sit in floating buttons;
+  the day is picked from a calendar.
 - **Review**: Frigate's alerts and detections (0.14+), showing only unreviewed items by
   default, with an unreviewed count on the tab. Opening an item marks it as reviewed; it can
   also be marked (or unmarked) from the list, all at once, or straight from the notification.
@@ -134,8 +136,7 @@ Next (most important first):
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
-- [ ] Maybe: draggable timeline (scrubbing with a preview, zoom between 1h and 24h,
-      jump ±10 s and to the previous / next event)
+- [ ] Maybe: preview while scrubbing the timeline and jump to the previous / next event
 
 ## Translating
 

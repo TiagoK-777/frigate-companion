@@ -57,8 +57,6 @@
     <string name="thumb_offline_ago">Sin conexión · hace %1$d s</string>
     <string name="thumb_ago">hace %1$d s</string>
     <string name="no_image">Sin imagen</string>
-    <string name="timeline_release_to">Suelta para ir a %1$s</string>
-    <string name="timeline_hint">Arrastra o toca para elegir la hora</string>
     <string name="resume">Reanudar</string>
     <string name="pause">Pausar</string>
     <string name="unmute">Activar sonido</string>
@@ -144,6 +142,11 @@
     <string name="exit_fullscreen">Salir de pantalla completa</string>
     <string name="picture_in_picture">Ventana flotante</string>
     <string name="picture_in_picture_unavailable">La ventana flotante (picture-in-picture) está desactivada en los ajustes del sistema</string>
+    <string name="playback_controls">Controles de reproducción</string>
+    <plurals name="timeline_more_events">
+        <item quantity="one">+%d</item>
+        <item quantity="other">+%d</item>
+    </plurals>
     <string name="item_selected">Seleccionado</string>
     <string name="no_go2rtc">Sin go2rtc</string>
     <string name="no_sub_stream">Sin transmisión secundaria</string>
