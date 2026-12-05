@@ -40,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.DownloadState
+import io.github.frigatecompanion.data.formatMegabytes
 import kotlin.math.roundToInt
+
+private const val MEGABYTE = 1024.0 * 1024
 
 /** Escolha do formato do download: recodificado (compatível) ou o arquivo original. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,8 +107,17 @@ fun DownloadProgress(modifier: Modifier = Modifier) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            val bytes = running.bytes
+            val detail = when {
+                bytes != null -> {
+                    val total = running.totalBytes
+                    formatMegabytes(bytes / MEGABYTE) + (total?.let { " / " + formatMegabytes(it / MEGABYTE) } ?: "")
+                }
+                running.progress != null -> "${(running.progress * 100).roundToInt()}%"
+                else -> null
+            }
             Text(
-                running.progress?.let { "$label… ${(it * 100).roundToInt()}%" } ?: "$label…",
+                if (detail != null) "$label… $detail" else "$label…",
                 style = MaterialTheme.typography.labelLarge,
             )
             val progress = running.progress

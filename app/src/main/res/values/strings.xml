@@ -143,6 +143,10 @@
     <string name="picture_in_picture">Picture-in-picture</string>
     <string name="picture_in_picture_unavailable">Picture-in-picture is turned off in the system settings</string>
     <string name="playback_controls">Playback controls</string>
+    <string name="clip_range_start">Start %1$s</string>
+    <string name="clip_range_end">End %1$s</string>
+    <string name="download_duration">Download %1$s</string>
+    <string name="download_range_hint">Drag the edges on the timeline to choose the clip</string>
     <plurals name="timeline_more_events">
         <item quantity="one">+%d</item>
         <item quantity="other">+%d</item>
@@ -339,9 +343,6 @@
     <string name="open_calendar">Open calendar</string>
     <string name="no_events_day">No events on this day.</string>
     <string name="no_events_filter">No events match this filter.</string>
-    <string name="range_start_earlier">Start 10 seconds earlier</string>
-    <string name="duration_value">Duration: %1$s</string>
-    <string name="range_start_later">Start 10 seconds later</string>
     <string name="rewind_10">Back 10 seconds</string>
     <string name="forward_10">Forward 10 seconds</string>
     <string name="day_title_pattern">EEE, MMM d</string>

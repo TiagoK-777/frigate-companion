@@ -143,6 +143,10 @@
     <string name="picture_in_picture">Janela flutuante</string>
     <string name="picture_in_picture_unavailable">A janela flutuante (picture-in-picture) está desligada nos ajustes do sistema</string>
     <string name="playback_controls">Controles de reprodução</string>
+    <string name="clip_range_start">Início %1$s</string>
+    <string name="clip_range_end">Fim %1$s</string>
+    <string name="download_duration">Baixar %1$s</string>
+    <string name="download_range_hint">Arraste as bordas na linha do tempo para escolher o trecho</string>
     <plurals name="timeline_more_events">
         <item quantity="one">+%d</item>
         <item quantity="other">+%d</item>
@@ -341,9 +345,6 @@
     <string name="open_calendar">Abrir calendário</string>
     <string name="no_events_day">Nenhum evento neste dia.</string>
     <string name="no_events_filter">Nenhum evento com esse filtro.</string>
-    <string name="range_start_earlier">Começar 10 segundos antes</string>
-    <string name="duration_value">Duração: %1$s</string>
-    <string name="range_start_later">Começar 10 segundos depois</string>
     <string name="rewind_10">Voltar 10 segundos</string>
     <string name="forward_10">Avançar 10 segundos</string>
     <string name="day_title_pattern">EEE, d \'de\' MMM</string>

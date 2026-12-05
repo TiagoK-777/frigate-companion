@@ -21,7 +21,9 @@ live cameras, events and continuous recording playback, built for the phone.
   markers colored by object and the event thumbnails at the time they happened. Scroll it
   (or drag the needle) to watch the continuous recording (HLS) from that moment; pinch to
   change the scale (10 min to 24 h). Controls and the object filter sit in floating buttons;
-  the day is picked from a calendar.
+  the day is picked from a calendar. To download a clip, mark the range on the timeline
+  itself (draggable start and end, with the first and last frames previewed) and pick
+  "compatible" (re-encoded) or the original file.
 - **Review**: Frigate's alerts and detections (0.14+), showing only unreviewed items by
   default, with an unreviewed count on the tab. Opening an item marks it as reviewed; it can
   also be marked (or unmarked) from the list, all at once, or straight from the notification.

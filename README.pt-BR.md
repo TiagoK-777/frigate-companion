@@ -22,7 +22,9 @@ pensada para o celular.
   os marcadores coloridos por objeto e as miniaturas dos eventos no horário em que aconteceram.
   Role (ou arraste a agulha) para assistir à gravação contínua (HLS) a partir daquele horário;
   pinça muda a escala (10 min a 24 h). Controles e filtro por objeto ficam em botões
-  flutuantes; o dia é escolhido no calendário.
+  flutuantes; o dia é escolhido no calendário. Para baixar um trecho, marque o intervalo na
+  própria linha do tempo (início e fim arrastáveis, com prévia do primeiro e do último quadro)
+  e escolha "compatível" (recodificado) ou o arquivo original.
 - **Revisão**: alertas e detecções do Frigate (0.14+), por padrão só os não revistos, com
   contador na aba. Abrir um item marca como revisto; também dá para marcar (ou desmarcar) pela
   lista, todos de uma vez ou direto na notificação. Filtros por câmera e objeto, rolagem

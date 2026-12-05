@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -122,7 +124,6 @@ import java.time.ZoneId
 
 private const val WINDOW_SECONDS = 3_600L // cada trecho reproduzido tem até 1h
 private const val PRE_ROLL_SECONDS = 5L
-private val DOWNLOAD_DURATIONS = listOf(30L, 60L, 120L, 300L, 600L)
 private const val MIN_NEXT_SECONDS = 15L // só emenda o próximo trecho se já houver gravação suficiente // começa um pouco antes do evento
 private val SPEEDS = listOf(1f, 2f, 4f, 8f)
 
@@ -301,6 +302,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     DownloadResultEffect(snackbar)
     val downloadState by container.downloads.state.collectAsStateWithLifecycle()
     var showDownload by remember { mutableStateOf(false) }
+    // Trecho marcado na linha do tempo para baixar (início, fim); null = fora do modo de seleção.
+    var clipRange by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    // As prévias do primeiro e do último quadro só atualizam quando a alça para de mexer.
+    var previewRange by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    LaunchedEffect(clipRange) {
+        if (clipRange == null) previewRange = null else delay(400)
+        previewRange = clipRange
+    }
 
     @Composable
     fun Controls(contentColor: Color, modifier: Modifier = Modifier) {
@@ -355,7 +364,13 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                             Icon(Icons.Filled.CalendarMonth, contentDescription = stringResource(R.string.open_calendar))
                         }
                         IconButton(
-                            onClick = { showDownload = true },
+                            onClick = {
+                                // Dois minutos terminando no ponto atual (logo abaixo da agulha); o usuário ajusta as bordas.
+                                val now = Instant.now().epochSecond - 5.0
+                                val end = minOf(playhead ?: now, now)
+                                clipRange = maxOf(end - 120, dayStart) to end
+                                showControls = false
+                            },
                             enabled = playhead != null && downloadState !is DownloadState.Running,
                         ) {
                             Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.download_range))
@@ -406,6 +421,10 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         modifier = Modifier.align(Alignment.Center).padding(16.dp),
                     )
                 }
+                val preview = previewRange
+                if (preview != null && !fullscreen) {
+                    ClipPreviews(cameraName = cameraName, range = preview, modifier = Modifier.fillMaxSize())
+                }
                 if (fullscreen) {
                     Box(
                         Modifier
@@ -439,6 +458,8 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         thumbnailUrl = { api.eventThumbnailUrl(it.id) },
                         onSeek = ::seekToTime,
                         onEventClick = { playFrom(it.startTime.toLong() - PRE_ROLL_SECONDS) },
+                        selection = clipRange,
+                        onSelectionChange = { start, end -> clipRange = start to end },
                         modifier = Modifier.fillMaxSize(),
                     )
                     when {
@@ -471,43 +492,53 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                             .navigationBarsPadding()
                             .padding(16.dp),
                     ) {
-                        AnimatedVisibility(visible = showControls) {
-                            Surface(
-                                shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                tonalElevation = 3.dp,
-                                shadowElevation = 6.dp,
-                            ) {
-                                Controls(contentColor = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        ) {
-                            if (availableLabels.size > 1) {
-                                SmallFloatingActionButton(onClick = { showFilter = true }) {
-                                    BadgedBox(badge = { if (labelFilter.isNotEmpty()) Badge { Text("${labelFilter.size}") } }) {
-                                        Icon(
-                                            Icons.Filled.FilterList,
-                                            contentDescription = if (labelFilter.isEmpty()) stringResource(R.string.filter_objects_action) else pluralStringResource(R.plurals.filter_objects_active, labelFilter.size, labelFilter.size),
-                                        )
-                                    }
+                        val range = clipRange
+                        if (range != null) {
+                            ClipRangeBar(
+                                range = range,
+                                enabled = downloadState !is DownloadState.Running,
+                                onCancel = { clipRange = null },
+                                onDownload = { showDownload = true },
+                            )
+                        } else {
+                            AnimatedVisibility(visible = showControls) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    tonalElevation = 3.dp,
+                                    shadowElevation = 6.dp,
+                                ) {
+                                    Controls(contentColor = MaterialTheme.colorScheme.onSurface)
                                 }
-                            } else {
-                                Spacer(Modifier.size(40.dp))
                             }
-                            FloatingActionButton(onClick = ::togglePause) {
-                                Icon(
-                                    if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                                    contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
-                                )
-                            }
-                            SmallFloatingActionButton(onClick = { showControls = !showControls }) {
-                                Icon(
-                                    if (showControls) Icons.Filled.Close else Icons.Filled.Tune,
-                                    contentDescription = stringResource(R.string.playback_controls),
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            ) {
+                                if (availableLabels.size > 1) {
+                                    SmallFloatingActionButton(onClick = { showFilter = true }) {
+                                        BadgedBox(badge = { if (labelFilter.isNotEmpty()) Badge { Text("${labelFilter.size}") } }) {
+                                            Icon(
+                                                Icons.Filled.FilterList,
+                                                contentDescription = if (labelFilter.isEmpty()) stringResource(R.string.filter_objects_action) else pluralStringResource(R.plurals.filter_objects_active, labelFilter.size, labelFilter.size),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Spacer(Modifier.size(40.dp))
+                                }
+                                FloatingActionButton(onClick = ::togglePause) {
+                                    Icon(
+                                        if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                        contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
+                                    )
+                                }
+                                SmallFloatingActionButton(onClick = { showControls = !showControls }) {
+                                    Icon(
+                                        if (showControls) Icons.Filled.Close else Icons.Filled.Tune,
+                                        contentDescription = stringResource(R.string.playback_controls),
+                                    )
+                                }
                             }
                         }
                     }
@@ -516,32 +547,21 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         }
     }
 
-    if (showDownload) {
-        // Começa um pouco antes do ponto atual do vídeo; o usuário ajusta na folha.
-        var rangeStart by remember { mutableLongStateOf((playhead ?: dayStart).toLong() - PRE_ROLL_SECONDS) }
-        var rangeSeconds by remember { mutableLongStateOf(DOWNLOAD_DURATIONS[1]) }
-        val rangeEnd = minOf(rangeStart + rangeSeconds, Instant.now().epochSecond)
+    val range = clipRange
+    if (showDownload && range != null) {
         DownloadClipSheet(
             title = stringResource(R.string.download_range),
             onDismiss = { showDownload = false },
-            header = {
-                RangePicker(
-                    start = rangeStart,
-                    end = rangeEnd,
-                    onStartChange = { rangeStart = minOf(it, Instant.now().epochSecond - 1) },
-                    seconds = rangeSeconds,
-                    onSecondsChange = { rangeSeconds = it },
-                )
-            },
             onChoose = { reencode ->
                 showDownload = false
-                if (rangeEnd > rangeStart) {
-                    container.downloads.start(
-                        url = api.recordingClipUrl(cameraName, rangeStart, rangeEnd),
-                        fileName = "${cameraName}_${rangeStart}_${rangeEnd - rangeStart}s.mp4",
-                        reencode = reencode,
-                    )
-                }
+                clipRange = null
+                val start = range.first.toLong()
+                val end = range.second.toLong()
+                container.downloads.start(
+                    url = api.recordingClipUrl(cameraName, start, end),
+                    fileName = "${cameraName}_${start}_${end - start}s.mp4",
+                    reencode = reencode,
+                )
             },
         )
     }
@@ -581,45 +601,70 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
     }
 }
 
-/** Escolha do trecho a baixar: início (ajustável de 10 em 10 s) e duração. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Primeiro e último quadro do trecho a baixar, lado a lado no lugar do vídeo. */
 @Composable
-private fun ColumnScope.RangePicker(
-    start: Long,
-    end: Long,
-    onStartChange: (Long) -> Unit,
-    seconds: Long,
-    onSecondsChange: (Long) -> Unit,
-) {
+private fun ClipPreviews(cameraName: String, range: Pair<Double, Double>, modifier: Modifier = Modifier) {
+    val api = LocalContext.current.container.api
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.background(Color.Black).padding(8.dp),
     ) {
-        IconButton(onClick = { onStartChange(start - 10) }) {
-            Icon(Icons.Filled.Replay10, contentDescription = stringResource(R.string.range_start_earlier))
-        }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${formatTime(start.toDouble())} – ${formatTime(end.toDouble())}", style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.duration_value, formatDuration(start.toDouble(), end.toDouble())),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = { onStartChange(start + 10) }) {
-            Icon(Icons.Filled.Forward10, contentDescription = stringResource(R.string.range_start_later))
+        listOf(R.string.clip_range_start to range.first, R.string.clip_range_end to range.second).forEach { (label, time) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                AsyncImage(
+                    model = api.recordingSnapshotUrl(cameraName, time) + "?height=270",
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small),
+                )
+                Text(
+                    stringResource(label, formatTime(time)),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
     }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+}
+
+/** Barra do modo de seleção: dica, cancelar e baixar (abre a escolha do formato). */
+@Composable
+private fun ClipRangeBar(
+    range: Pair<Double, Double>,
+    enabled: Boolean,
+    onCancel: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        DOWNLOAD_DURATIONS.forEach { d ->
-            FilterChip(
-                selected = d == seconds,
-                onClick = { onSecondsChange(d) },
-                label = { Text(if (d < 60) "${d}s" else "${d / 60} min") },
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)) {
+            Text(
+                stringResource(R.string.download_range_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+                Button(
+                    onClick = onDownload,
+                    enabled = enabled,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.download_duration, formatDuration(range.first, range.second)))
+                }
+            }
         }
     }
 }

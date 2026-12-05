@@ -57,7 +57,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -79,6 +81,10 @@ private const val MIN_SPAN = 10 * 60.0
 private const val MAX_SPAN = 24 * 3_600.0
 private const val DEFAULT_SPAN = 3_600.0
 
+/** Limites do trecho a baixar: o Frigate monta o clipe na hora, e trechos longos demoram. */
+const val MIN_CLIP = 5.0
+const val MAX_CLIP = 30 * 60.0
+
 /** Intervalos possíveis entre as marcas de horário, em segundos. */
 private val TICK_STEPS = listOf(60, 300, 600, 900, 1_800, 3_600, 7_200, 10_800, 21_600)
 
@@ -95,7 +101,8 @@ private data class Cluster(val lead: FrigateEvent, val count: Int)
  * Linha do tempo vertical do dia: o mais recente fica em cima e uma linha fixa no topo marca o
  * instante em reprodução. Arrastar rola o tempo por baixo da linha; ao parar, o vídeo vai para
  * aquele horário. As miniaturas dos eventos ficam presas no horário em que aconteceram.
- * Pinça muda a escala (10 min a 24 h na altura da tela).
+ * Pinça muda a escala (10 min a 24 h na altura da tela). Com [selection], mostra a faixa do
+ * trecho a baixar, com alças de início e fim que se arrastam pela linha do tempo.
  *
  * @param playhead instante em reprodução, em segundos Unix (null = nenhum)
  * @param onSeek recebe o instante escolhido ao soltar ou tocar
@@ -111,6 +118,9 @@ fun VerticalTimeline(
     onSeek: (Double) -> Unit,
     onEventClick: (FrigateEvent) -> Unit,
     modifier: Modifier = Modifier,
+    /** Trecho marcado para baixar (início, fim), com alças arrastáveis; null = sem seleção. */
+    selection: Pair<Double, Double>? = null,
+    onSelectionChange: (start: Double, end: Double) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
     var span by rememberSaveable { mutableDoubleStateOf(DEFAULT_SPAN) }
@@ -121,6 +131,13 @@ fun VerticalTimeline(
     var needleDragging by remember { mutableStateOf(false) }
     val currentPlayhead by rememberUpdatedState(playhead)
     val seek by rememberUpdatedState(onSeek)
+    val currentSelection by rememberUpdatedState(selection)
+    val selecting = selection != null
+    LaunchedEffect(selecting) {
+        val sel = selection
+        if (sel != null) span = ((sel.second - sel.first) * 5).coerceIn(MIN_SPAN, MAX_SPAN)
+    }
+    val selectionChange by rememberUpdatedState(onSelectionChange)
 
     fun latest() = minOf(dayEnd, Instant.now().epochSecond.toDouble())
     fun cursor() = (dragCursor ?: currentPlayhead ?: latest()).coerceIn(dayStart, maxOf(dayStart, latest()))
@@ -190,6 +207,7 @@ fun VerticalTimeline(
         val recordingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
         val tickColor = MaterialTheme.colorScheme.onSurfaceVariant
         val fade = MaterialTheme.colorScheme.surface
+        val selectionColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
         val textMeasurer = rememberTextMeasurer()
         val labelStyle = MaterialTheme.typography.labelSmall.copy(color = tickColor)
 
@@ -296,6 +314,10 @@ fun VerticalTimeline(
             }
             // Conector de cada card até o trilho.
             Canvas(Modifier.fillMaxSize()) {
+                selection?.let { (start, end) ->
+                    val y1 = yOf(end)
+                    drawRect(selectionColor, Offset(0f, y1), Size(size.width, yOf(start) - y1))
+                }
                 visible.forEach { cluster ->
                     val y = yOf(cluster.lead.startTime)
                     drawLine(Labels.color(cluster.lead.label), Offset(trackX + 4.dp.toPx(), y), Offset(trackX + 20.dp.toPx(), y), 2.dp.toPx())
@@ -319,6 +341,43 @@ fun VerticalTimeline(
                     needleDragging = false
                 },
             )
+            selection?.let { (start, end) ->
+                // Duração no meio da faixa.
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset { IntOffset(0, ((yOf(start) + yOf(end)) / 2 - 12.dp.toPx()).roundToInt()) },
+                ) {
+                    Text(
+                        formatDuration(start, end),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                SelectionHandle(
+                    label = R.string.clip_range_end,
+                    time = end,
+                    y = { yOf(end) },
+                    onDrag = { delta ->
+                        val (s0, e0) = currentSelection ?: return@SelectionHandle
+                        // Para baixo = mais antigo.
+                        val next = (e0 - delta / currentPps).coerceIn(s0 + MIN_CLIP, minOf(s0 + MAX_CLIP, latest()))
+                        selectionChange(s0, next)
+                    },
+                )
+                SelectionHandle(
+                    label = R.string.clip_range_start,
+                    time = start,
+                    y = { yOf(start) },
+                    onDrag = { delta ->
+                        val (s0, e0) = currentSelection ?: return@SelectionHandle
+                        val next = (s0 - delta / currentPps).coerceIn(maxOf(e0 - MAX_CLIP, dayStart), e0 - MIN_CLIP)
+                        selectionChange(next, e0)
+                    },
+                )
+            }
         }
     }
 }
@@ -368,6 +427,44 @@ private fun CursorLine(
                     Icon(Icons.Filled.UnfoldMore, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(formatTime(time()), style = MaterialTheme.typography.labelLarge)
                 }
+            }
+        }
+    }
+}
+
+/** Borda arrastável do trecho a baixar: linha de ponta a ponta com o horário à esquerda. */
+@Composable
+private fun SelectionHandle(
+    @StringRes label: Int,
+    time: Double,
+    y: () -> Float,
+    onDrag: (Float) -> Unit,
+) {
+    val dragState = rememberDraggableState(onDrag)
+    val color = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier
+            .offset { IntOffset(0, (y() - 24.dp.toPx()).roundToInt()) }
+            .fillMaxWidth()
+            .height(48.dp)
+            .draggable(dragState, Orientation.Vertical),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(color),
+        )
+        Surface(
+            color = color,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)) {
+                Icon(Icons.Filled.UnfoldMore, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(stringResource(label, formatTime(time)), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

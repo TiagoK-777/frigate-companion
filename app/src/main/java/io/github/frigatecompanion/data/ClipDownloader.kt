@@ -41,7 +41,13 @@ import kotlin.coroutines.resumeWithException
 
 /** Estado do download em andamento (ou o resultado, até a tela mostrar). */
 sealed interface DownloadState {
-    data class Running(val phase: Phase, val progress: Float?) : DownloadState
+    /** [bytes] e [totalBytes]: quanto já veio do Frigate (o total nem sempre é informado). */
+    data class Running(
+        val phase: Phase,
+        val progress: Float?,
+        val bytes: Long? = null,
+        val totalBytes: Long? = null,
+    ) : DownloadState
     data class Done(val uri: Uri, val reencoded: Boolean, val reencodeFailed: Boolean) : DownloadState
     data class Failed(val message: String) : DownloadState
 
@@ -143,9 +149,14 @@ class ClipDownloader(
                         if (n < 0) break
                         output.write(buffer, 0, n)
                         read += n
-                        if (total != null && read - lastReport > 256 * 1024) {
+                        if (read - lastReport > 256 * 1024) {
                             lastReport = read
-                            _state.value = DownloadState.Running(DownloadState.Phase.DOWNLOADING, read.toFloat() / total)
+                            _state.value = DownloadState.Running(
+                                DownloadState.Phase.DOWNLOADING,
+                                total?.let { read.toFloat() / it },
+                                bytes = read,
+                                totalBytes = total,
+                            )
                         }
                     }
                 }

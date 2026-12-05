@@ -143,6 +143,10 @@
     <string name="picture_in_picture">Ventana flotante</string>
     <string name="picture_in_picture_unavailable">La ventana flotante (picture-in-picture) está desactivada en los ajustes del sistema</string>
     <string name="playback_controls">Controles de reproducción</string>
+    <string name="clip_range_start">Inicio %1$s</string>
+    <string name="clip_range_end">Fin %1$s</string>
+    <string name="download_duration">Descargar %1$s</string>
+    <string name="download_range_hint">Arrastra los bordes en la línea de tiempo para elegir el fragmento</string>
     <plurals name="timeline_more_events">
         <item quantity="one">+%d</item>
         <item quantity="other">+%d</item>
@@ -341,9 +345,6 @@
     <string name="open_calendar">Abrir calendario</string>
     <string name="no_events_day">No hay eventos este día.</string>
     <string name="no_events_filter">No hay eventos con este filtro.</string>
-    <string name="range_start_earlier">Empezar 10 segundos antes</string>
-    <string name="duration_value">Duración: %1$s</string>
-    <string name="range_start_later">Empezar 10 segundos después</string>
     <string name="rewind_10">Retroceder 10 segundos</string>
     <string name="forward_10">Avanzar 10 segundos</string>
     <string name="day_title_pattern">EEE, d \'de\' MMM</string>
