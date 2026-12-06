@@ -6,6 +6,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.ClipDownloader
+import io.github.frigatecompanion.data.CrashLog
 import io.github.frigatecompanion.data.FrigateApi
 import io.github.frigatecompanion.data.NotificationSettingsRepository
 import io.github.frigatecompanion.data.PresenceStatus
@@ -42,6 +43,8 @@ class CompanionApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // Primeiro de tudo, para registrar também falhas na inicialização.
+        CrashLog.install(this)
         instance = this
         container = AppContainer(this)
     }

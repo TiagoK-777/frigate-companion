@@ -428,4 +428,35 @@
     <string name="schedule_hours_week">%1$d h per week</string>
     <string name="schedule_all_day">all day</string>
     <string name="schedule_hour_range">%1$d:00 to %2$d:00</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_diagnostics_desc">App crashes and closures</string>
+    <string name="diagnostics_crashes">Recorded crashes</string>
+    <string name="diagnostics_no_crashes">No crashes recorded. When the app crashes, the details are saved here, on this phone only.</string>
+    <string name="diagnostics_exits">App closures (Android)</string>
+    <string name="diagnostics_exits_hint">History kept by Android for each time the app process ended. Crashes and ANRs can be opened to see the details.</string>
+    <string name="diagnostics_exits_unsupported">The closure history needs Android 11 or newer.</string>
+    <string name="diagnostics_clear">Delete crashes</string>
+    <string name="diagnostics_clear_title">Delete recorded crashes?</string>
+    <string name="diagnostics_clear_text">The Android closure history is not affected.</string>
+    <string name="diagnostics_copy">Copy</string>
+    <string name="diagnostics_copied">Copied</string>
+    <string name="diagnostics_no_trace">Android did not keep details for this closure</string>
+    <string name="exit_reason_crash">Crash</string>
+    <string name="exit_reason_crash_native">Native crash</string>
+    <string name="exit_reason_anr">App not responding (ANR)</string>
+    <string name="exit_reason_low_memory">Closed due to low memory</string>
+    <string name="exit_reason_resources">Closed for excessive resource use</string>
+    <string name="exit_reason_user_requested">Stopped by an install or update</string>
+    <string name="exit_reason_user_stopped">Force stopped</string>
+    <string name="exit_reason_exit_self">Closed by itself</string>
+    <string name="exit_reason_signaled">Ended by the system</string>
+    <string name="exit_reason_dependency">A dependency ended</string>
+    <string name="exit_reason_permission">A permission changed</string>
+    <string name="exit_reason_init_failure">Failed to start</string>
+    <string name="exit_reason_freezer">Frozen by the system</string>
+    <string name="exit_reason_other">Other reason</string>
+    <plurals name="diagnostics_crash_count">
+        <item quantity="one">%d crash recorded</item>
+        <item quantity="other">%d crashes recorded</item>
+    </plurals>
 </resources>

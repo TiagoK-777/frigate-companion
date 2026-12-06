@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.res.pluralStringResource
+import io.github.frigatecompanion.data.CrashLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
@@ -60,6 +66,7 @@ fun SettingsScreen(
     onOpenNotifications: () -> Unit,
     onOpenStatus: () -> Unit,
     onOpenUpdates: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
@@ -72,6 +79,8 @@ fun SettingsScreen(
     }
     val language = remember { Languages.current(context) }
     var choosingLanguage by rememberSaveable { mutableStateOf(false) }
+    // Quantas falhas o app gravou (lido do disco fora da thread principal).
+    val crashCount by produceState(0) { value = withContext(Dispatchers.IO) { CrashLog.list(context).size } }
 
     if (choosingLanguage) {
         LanguageDialog(
@@ -161,6 +170,22 @@ fun SettingsScreen(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = onOpenUpdates),
+                )
+            }
+            item(key = "diagnostics") {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_diagnostics)) },
+                    supportingContent = {
+                        OneLine(
+                            if (crashCount > 0) pluralStringResource(R.plurals.diagnostics_crash_count, crashCount, crashCount)
+                            else stringResource(R.string.settings_diagnostics_desc),
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.BugReport, contentDescription = null) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenDiagnostics),
                 )
             }
             item(key = "about") {

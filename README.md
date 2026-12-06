@@ -50,6 +50,9 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Updates**: checks GitHub Releases once a day (stable or beta channel), notifies, downloads
   the APK, checks its SHA-256 and hands it to the Android installer, which asks for confirmation.
   Can be turned off.
+- **Diagnostics**: crashes are saved on the phone with the full stack trace (nothing is sent
+  anywhere), alongside Android's history of why the app closed (crash, ANR, low memory,
+  force stop). Reports can be copied or shared to open an issue.
 - **Languages**: English, Spanish and Brazilian Portuguese. Follows the system language by
   default, or pick one in Settings > Language (on Android 13+ also in the system app settings).
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and

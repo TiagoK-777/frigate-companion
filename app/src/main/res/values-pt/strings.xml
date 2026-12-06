@@ -432,4 +432,36 @@
     <string name="schedule_hours_week">%1$d h por semana</string>
     <string name="schedule_all_day">o dia todo</string>
     <string name="schedule_hour_range">%1$dh às %2$dh</string>
+    <string name="settings_diagnostics">Diagnóstico</string>
+    <string name="settings_diagnostics_desc">Falhas e encerramentos do app</string>
+    <string name="diagnostics_crashes">Falhas registradas</string>
+    <string name="diagnostics_no_crashes">Nenhuma falha registrada. Quando o app falha, os detalhes ficam guardados aqui, só neste celular.</string>
+    <string name="diagnostics_exits">Encerramentos do app (Android)</string>
+    <string name="diagnostics_exits_hint">Histórico guardado pelo Android de cada vez que o processo do app terminou. Falhas e ANRs podem ser abertos para ver os detalhes.</string>
+    <string name="diagnostics_exits_unsupported">O histórico de encerramentos precisa do Android 11 ou mais novo.</string>
+    <string name="diagnostics_clear">Apagar falhas</string>
+    <string name="diagnostics_clear_title">Apagar as falhas registradas?</string>
+    <string name="diagnostics_clear_text">O histórico de encerramentos do Android não é afetado.</string>
+    <string name="diagnostics_copy">Copiar</string>
+    <string name="diagnostics_copied">Copiado</string>
+    <string name="diagnostics_no_trace">O Android não guardou detalhes deste encerramento</string>
+    <string name="exit_reason_crash">Falha</string>
+    <string name="exit_reason_crash_native">Falha nativa</string>
+    <string name="exit_reason_anr">App sem resposta (ANR)</string>
+    <string name="exit_reason_low_memory">Fechado por falta de memória</string>
+    <string name="exit_reason_resources">Fechado por uso excessivo de recursos</string>
+    <string name="exit_reason_user_requested">Parado por instalação ou atualização</string>
+    <string name="exit_reason_user_stopped">Parada forçada</string>
+    <string name="exit_reason_exit_self">Fechou sozinho</string>
+    <string name="exit_reason_signaled">Encerrado pelo sistema</string>
+    <string name="exit_reason_dependency">Uma dependência terminou</string>
+    <string name="exit_reason_permission">Uma permissão mudou</string>
+    <string name="exit_reason_init_failure">Falha ao iniciar</string>
+    <string name="exit_reason_freezer">Congelado pelo sistema</string>
+    <string name="exit_reason_other">Outro motivo</string>
+    <plurals name="diagnostics_crash_count">
+        <item quantity="one">%d falha registrada</item>
+        <item quantity="many">%d falhas registradas</item>
+        <item quantity="other">%d falhas registradas</item>
+    </plurals>
 </resources>

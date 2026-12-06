@@ -42,6 +42,7 @@ app/src/main/java/io/github/frigatecompanion/
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
     Presence.kt          modo em casa / fora: estado do Wi-Fi e PresenceTracker (atraso na saída)
+    CrashLog.kt          falhas gravadas em arquivo (handler de exceções) e histórico ApplicationExitInfo
   update/                atualização pelo GitHub Releases (UpdateManager, PackageInstaller)
   notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers e WifiMonitor (SSID)
   ui/

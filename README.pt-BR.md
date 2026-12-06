@@ -50,6 +50,9 @@ pensada para o celular.
 - **Atualizações**: consulta o GitHub Releases uma vez por dia (canal estável ou beta), avisa,
   baixa o APK, confere o SHA-256 e entrega ao instalador do Android, que pede confirmação.
   Pode ser desligada.
+- **Diagnóstico**: as falhas ficam guardadas no celular com a pilha completa (nada é enviado
+  para lugar nenhum), junto com o histórico do Android de por que o app fechou (falha, ANR,
+  falta de memória, parada forçada). Dá para copiar ou compartilhar o relatório e abrir uma issue.
 - **Idiomas**: inglês, espanhol e português do Brasil. Segue o idioma do sistema por padrão,
   ou escolha em Ajustes > Idioma (no Android 13+ também nas configurações do app no sistema).
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
