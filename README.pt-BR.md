@@ -12,7 +12,8 @@ pensada para o celular.
 ## Funcionalidades (v0.1)
 
 - **Câmeras**: cards grandes com imagem quase ao vivo e "há Xs" desde a última
-  atualização; alterna entre 1 e 2 colunas.
+  atualização; alterna entre 1 e 2 colunas. A ordem pode ser mudada arrastando (fica salva
+  só no celular) e a grade ao vivo segue a mesma.
 - **Ao vivo**: stream do go2rtc, por RTSP direto (menor latência) ou pelo servidor do
   Frigate via WebSocket (MSE), que funciona em https e atrás de proxy reverso. Sem
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
@@ -130,6 +131,7 @@ Feito:
 - [x] Zoom com pinça no vídeo ao vivo e gravado
 - [x] Picture-in-picture no ao vivo
 - [x] Prévia ao arrastar a linha do tempo e pular para o evento anterior / próximo
+- [x] Ordem personalizada das câmeras no início, seguida também pela grade ao vivo
 
 A fazer (mais importantes primeiro):
 
@@ -139,7 +141,7 @@ A fazer (mais importantes primeiro):
 - [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
       para pausar as notificações
-- [ ] Câmeras favoritas e ordem personalizada no início (guardado só no celular)
+- [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate

@@ -128,7 +128,7 @@ fun ServerStatusScreen(onBack: () -> Unit) {
                 systemSection(stats, state.cpuHistory)
                 detectorSection(stats, state.inferenceHistory)
                 storageSection(stats.storage)
-                val order = cameras.associate { it.name to it.order }
+                val order = cameras.withIndex().associate { it.value.name to it.index } // ordem do início
                 cameraSection(
                     stats.cameras.sortedWith(compareBy({ order[it.name] ?: Int.MAX_VALUE }, { it.name })),
                     state.cameraStorage,

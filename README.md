@@ -11,7 +11,8 @@ live cameras, events and continuous recording playback, built for the phone.
 ## Features (v0.1)
 
 - **Cameras**: large cards with a near-live image and "Xs ago" since the last
-  update; switch between 1 and 2 columns.
+  update; switch between 1 and 2 columns. The order can be changed by dragging (saved on the
+  phone only) and is followed by the live grid.
 - **Live**: go2rtc stream, either direct RTSP (lowest latency) or through the Frigate
   server over WebSocket (MSE), which works over HTTPS and reverse proxies. Without
   go2rtc streams it falls back to a snapshot refreshed every second. With a control
@@ -130,6 +131,7 @@ Done:
 - [x] Pinch to zoom on live and recorded video
 - [x] Picture-in-picture for live view
 - [x] Preview while scrubbing the timeline and jump to the previous / next event
+- [x] Custom camera order on the home screen, also used by the live grid
 
 Next (most important first):
 
@@ -139,7 +141,7 @@ Next (most important first):
 - [ ] App lock with fingerprint / screen lock (BiometricPrompt)
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile
       to pause notifications
-- [ ] Favorite cameras and custom order on the home screen (stored on the phone only)
+- [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers

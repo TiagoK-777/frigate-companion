@@ -461,4 +461,10 @@
     </plurals>
     <string name="jump_previous_event">Previous event</string>
     <string name="jump_next_event">Next event</string>
+    <string name="reorder_cameras">Reorder cameras</string>
+    <string name="camera_order_title">Camera order</string>
+    <string name="camera_order_hint">Drag the handle on the right to change the order. The live grid follows the same order. It is saved on this phone only.</string>
+    <string name="camera_order_reset">Restore Frigate order</string>
+    <string name="camera_move_up">Move up</string>
+    <string name="camera_move_down">Move down</string>
 </resources>

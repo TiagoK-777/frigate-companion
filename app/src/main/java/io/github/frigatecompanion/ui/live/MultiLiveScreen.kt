@@ -92,7 +92,7 @@ fun MultiLiveScreen(
     LaunchedEffect(Unit) { go2rtcStreams = container.api.getGo2rtcStreams() }
     FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
 
-    val cameras = remember(allCameras) { allCameras.filter { it.enabled }.sortedBy { it.order } }
+    val cameras = remember(allCameras) { allCameras.filter { it.enabled } }
 
     Scaffold(
         topBar = {

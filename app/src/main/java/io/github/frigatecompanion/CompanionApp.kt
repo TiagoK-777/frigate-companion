@@ -24,7 +24,7 @@ class AppContainer(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = SettingsRepository(context, scope)
     val api = FrigateApi { settings.current }
-    val cameras = CameraStore(api)
+    val cameras = CameraStore(api, settings.cameraOrder, scope)
     val reviews = ReviewStore(api)
     val downloads = ClipDownloader(context, api, scope)
     val notificationSettings = NotificationSettingsRepository(context)

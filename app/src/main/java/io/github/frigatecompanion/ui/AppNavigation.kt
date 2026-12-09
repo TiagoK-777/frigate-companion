@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.frigatecompanion.container
+import io.github.frigatecompanion.ui.cameras.CameraOrderScreen
 import io.github.frigatecompanion.ui.cameras.CamerasScreen
 import io.github.frigatecompanion.ui.review.ReviewScreen
 import io.github.frigatecompanion.ui.live.LiveScreen
@@ -70,6 +71,7 @@ import androidx.navigation.navArgument
 private object Routes {
     const val SETUP = "setup"
     const val CAMERAS = "cameras"
+    const val CAMERA_ORDER = "cameras/order"
     const val REVIEW = "review"
     const val SEARCH = "search?similar={similar}"
     const val SETTINGS = "settings"
@@ -227,7 +229,11 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                 CamerasScreen(
                     onOpenLive = { navController.navigate(Routes.live(it)) },
                     onOpenPlayback = { navController.navigate(Routes.playback(it)) },
+                    onReorder = { navController.navigate(Routes.CAMERA_ORDER) },
                 )
+            }
+            composable(Routes.CAMERA_ORDER) {
+                CameraOrderScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.REVIEW) {
                 ReviewScreen(

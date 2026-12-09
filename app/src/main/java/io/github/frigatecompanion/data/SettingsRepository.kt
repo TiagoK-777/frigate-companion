@@ -84,6 +84,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val MULTI_LAYOUT = stringPreferencesKey("multi_view_layout")
         val MULTI_FILL = booleanPreferencesKey("multi_view_fill")
+        val CAMERA_ORDER = stringPreferencesKey("camera_order")
         val LIVE_MODE = stringPreferencesKey("live_mode")
         val PINNED_CERT = stringPreferencesKey("pinned_certificate")
     }
@@ -150,6 +151,17 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
 
     suspend fun clearRecentSearches() {
         context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
+    }
+
+    /** Ordem das câmeras escolhida pelo usuário (nomes); vazia = a ordem do Frigate. */
+    val cameraOrder: Flow<List<String>> = context.dataStore.data.map { p ->
+        p[Keys.CAMERA_ORDER]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    suspend fun setCameraOrder(names: List<String>) {
+        context.dataStore.edit { p ->
+            if (names.isEmpty()) p.remove(Keys.CAMERA_ORDER) else p[Keys.CAMERA_ORDER] = names.joinToString("\n")
+        }
     }
 
     suspend fun setGridColumns(columns: Int) {

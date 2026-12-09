@@ -466,4 +466,10 @@
     </plurals>
     <string name="jump_previous_event">Evento anterior</string>
     <string name="jump_next_event">Próximo evento</string>
+    <string name="reorder_cameras">Reordenar câmeras</string>
+    <string name="camera_order_title">Ordem das câmeras</string>
+    <string name="camera_order_hint">Arraste pela alça à direita para mudar a ordem. A grade ao vivo segue a mesma ordem. Fica salva só neste celular.</string>
+    <string name="camera_order_reset">Restaurar ordem do Frigate</string>
+    <string name="camera_move_up">Mover para cima</string>
+    <string name="camera_move_down">Mover para baixo</string>
 </resources>

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Card
@@ -63,6 +64,7 @@ import kotlinx.coroutines.launch
 fun CamerasScreen(
     onOpenLive: (String) -> Unit,
     onOpenPlayback: (String) -> Unit,
+    onReorder: () -> Unit,
 ) {
     val container = LocalContext.current.container
     val cameras by container.cameras.state.collectAsStateWithLifecycle()
@@ -87,6 +89,11 @@ fun CamerasScreen(
                 windowInsets = WindowInsets(0),
                 title = { Text(stringResource(R.string.tab_cameras)) },
                 actions = {
+                    if (cameras.size > 1) {
+                        IconButton(onClick = onReorder) {
+                            Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.reorder_cameras))
+                        }
+                    }
                     IconButton(onClick = {
                         scope.launch { container.settings.setGridColumns(if (columns == 1) 2 else 1) }
                     }) {

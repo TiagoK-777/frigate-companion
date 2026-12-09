@@ -466,4 +466,10 @@
     </plurals>
     <string name="jump_previous_event">Evento anterior</string>
     <string name="jump_next_event">Evento siguiente</string>
+    <string name="reorder_cameras">Reordenar cámaras</string>
+    <string name="camera_order_title">Orden de las cámaras</string>
+    <string name="camera_order_hint">Arrastra el asa de la derecha para cambiar el orden. La cuadrícula en vivo sigue el mismo orden. Se guarda solo en este teléfono.</string>
+    <string name="camera_order_reset">Restaurar el orden de Frigate</string>
+    <string name="camera_move_up">Mover hacia arriba</string>
+    <string name="camera_move_down">Mover hacia abajo</string>
 </resources>
