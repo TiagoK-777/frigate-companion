@@ -19,8 +19,10 @@ live cameras, events and continuous recording playback, built for the phone.
   pinch to zoom and picture-in-picture.
 - **Playback**: video on top and a vertical timeline below that merges the recordings, the
   markers colored by object and the event thumbnails at the time they happened. Scroll it
-  (or drag the needle) to watch the continuous recording (HLS) from that moment; pinch to
-  change the scale (10 min to 24 h). Controls and the object filter sit in floating buttons;
+  (or drag the needle) to watch the continuous recording (HLS) from that moment; while the
+  finger moves, the video shows Frigate's low-res preview of that instant (motion recordings
+  included, not just events). Pinch to change the scale (10 min to 24 h); buttons jump to the
+  previous / next event. Controls and the object filter sit in floating buttons;
   the day is picked from a calendar. To download a clip, mark the range on the timeline
   itself (draggable start and end, with the first and last frames previewed) and pick
   "compatible" (re-encoded) or the original file.
@@ -127,6 +129,7 @@ Done:
 - [x] Translations: English, Spanish and Portuguese
 - [x] Pinch to zoom on live and recorded video
 - [x] Picture-in-picture for live view
+- [x] Preview while scrubbing the timeline and jump to the previous / next event
 
 Next (most important first):
 
@@ -141,7 +144,6 @@ Next (most important first):
 - [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
-- [ ] Maybe: preview while scrubbing the timeline and jump to the previous / next event
 
 ## Translating
 

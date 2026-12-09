@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -106,6 +107,8 @@ private data class Cluster(val lead: FrigateEvent, val count: Int)
  *
  * @param playhead instante em reprodução, em segundos Unix (null = nenhum)
  * @param onSeek recebe o instante escolhido ao soltar ou tocar
+ * @param onScrub instante sob o dedo enquanto o usuário rola ou arrasta a agulha (null ao soltar),
+ *   para mostrar a prévia; vem antes do [onSeek] ao soltar
  */
 @Composable
 fun VerticalTimeline(
@@ -121,6 +124,7 @@ fun VerticalTimeline(
     /** Trecho marcado para baixar (início, fim), com alças arrastáveis; null = sem seleção. */
     selection: Pair<Double, Double>? = null,
     onSelectionChange: (start: Double, end: Double) -> Unit = { _, _ -> },
+    onScrub: (Double?) -> Unit = {},
 ) {
     val density = LocalDensity.current
     var span by rememberSaveable { mutableDoubleStateOf(DEFAULT_SPAN) }
@@ -166,6 +170,17 @@ fun VerticalTimeline(
                 dragCursor?.let(seek)
                 dragCursor = null
             }
+        }
+        // Instante sob o dedo para a prévia: rolando, é o da linha; arrastando a agulha, o dela.
+        val scrub by rememberUpdatedState(onScrub)
+        LaunchedEffect(Unit) {
+            snapshotFlow {
+                when {
+                    needleDragging -> cursor() - needleOffset / currentPps
+                    dragCursor != null -> dragCursor
+                    else -> null
+                }
+            }.collect { scrub(it) }
         }
 
         // Segmentos de gravação colados (o Frigate grava em pedaços de ~10 s) viram uma barra só.

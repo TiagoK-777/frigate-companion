@@ -372,6 +372,37 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         }
 
     /**
+     * Prévias (MP4 de baixa resolução, uma por hora) entre dois instantes. O Frigate responde
+     * 404 quando não há nenhuma; servidores antigos também não têm a rota: lista vazia.
+     */
+    suspend fun getPreviews(camera: String, after: Double, before: Double): List<PreviewClip> =
+        withContext(Dispatchers.IO) {
+            try {
+                val text = getString(url("/api/preview/$camera/start/${after.toLong()}/end/${before.toLong() + 1}"))
+                json.decodeFromString(ListSerializer(PreviewClip.serializer()), text).sortedBy { it.start }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+    /** Quadros soltos da hora atual (ainda sem MP4), ordenados por tempo. */
+    suspend fun getPreviewFrames(camera: String, after: Double, before: Double): List<PreviewFrame> =
+        withContext(Dispatchers.IO) {
+            try {
+                val text = getString(url("/api/preview/$camera/start/${after.toLong()}/end/${before.toLong() + 1}/frames"))
+                json.decodeFromString(ListSerializer(String.serializer()), text)
+                    .mapNotNull(::parsePreviewFrame)
+                    .sortedBy { it.time }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+    /**
      * Dias que têm gravação, para marcar no calendário.
      * Aceita os dois formatos que o Frigate já usou em `/recordings/summary`:
      * uma lista `[{"day": "2026-11-28", ...}]` ou um objeto `{"2026-11-28": true}`.
@@ -449,6 +480,12 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     /** Gravação contínua em HLS (VOD) entre dois instantes, em segundos Unix. */
     fun vodUrl(camera: String, start: Long, end: Long) =
         url("/vod/$camera/start/$start/end/$end/index.m3u8")
+
+    /** MP4 de uma prévia; `src` já vem como caminho do servidor (`/clips/previews/...`). */
+    fun previewClipUrl(clip: PreviewClip) = url("/" + clip.src.trimStart('/'))
+
+    /** Imagem de um quadro solto da prévia da hora atual. */
+    fun previewFrameUrl(frame: PreviewFrame) = url("/api/preview/${frame.name}/thumbnail.webp")
 
     /** Quadro da gravação em um instante (segundos Unix). */
     fun recordingSnapshotUrl(camera: String, time: Double) =

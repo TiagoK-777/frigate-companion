@@ -459,4 +459,6 @@
         <item quantity="one">%d crash recorded</item>
         <item quantity="other">%d crashes recorded</item>
     </plurals>
+    <string name="jump_previous_event">Previous event</string>
+    <string name="jump_next_event">Next event</string>
 </resources>

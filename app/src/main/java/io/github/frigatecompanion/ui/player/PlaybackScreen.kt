@@ -94,6 +94,13 @@ import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.DownloadState
 import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.RecordingRange
+import io.github.frigatecompanion.data.PreviewClip
+import io.github.frigatecompanion.data.PreviewFrame
+import io.github.frigatecompanion.ui.components.ScrubPreview
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.FilledTonalIconButton
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.data.prettyCameraName
 import io.github.frigatecompanion.ui.components.VerticalTimeline
@@ -231,6 +238,36 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         }
     }
 
+    // ----- Prévia ao arrastar a linha do tempo -----
+    var previews by remember { mutableStateOf<List<PreviewClip>>(emptyList()) }
+    var previewFrames by remember { mutableStateOf<List<PreviewFrame>>(emptyList()) }
+    var scrubTime by remember { mutableStateOf<Double?>(null) }
+    // Depois de soltar, a prévia fica até o vídeo de verdade voltar a tocar no novo ponto.
+    var heldPreview by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(selectedDay) {
+        previewFrames = emptyList()
+        previews = api.getPreviews(cameraName, dayStart, dayEnd)
+    }
+    val scrubbing = scrubTime != null
+    LaunchedEffect(scrubbing) {
+        if (!scrubbing) return@LaunchedEffect
+        paused = true // o vídeo de baixo não precisa seguir baixando enquanto o dedo está na tela
+        // Hoje a prévia cresce: atualiza as horas fechadas e os quadros soltos da hora atual.
+        val now = Instant.now().epochSecond.toDouble()
+        if (dayEnd > now) {
+            previews = api.getPreviews(cameraName, dayStart, dayEnd)
+            previewFrames = api.getPreviewFrames(cameraName, previews.lastOrNull()?.end ?: dayStart, now)
+        }
+    }
+    LaunchedEffect(heldPreview) {
+        if (heldPreview == null) return@LaunchedEffect
+        delay(300)
+        withTimeoutOrNull(4_000) {
+            while (handle.player?.isPlaying != true) delay(100)
+        }
+        heldPreview = null
+    }
+
     LaunchedEffect(handle.player, speed) { handle.setSpeed(speed) }
 
     FullscreenEffect(enabled = fullscreen, onExit = { fullscreen = false })
@@ -267,6 +304,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
             // Os últimos segundos ainda não foram gravados: começa um pouco antes.
             playFrom(minOf(t.toLong(), Instant.now().epochSecond - MIN_NEXT_SECONDS * 2))
         }
+    }
+
+    /** Pula para o evento anterior ou o próximo (dos visíveis com o filtro) a partir da agulha. */
+    fun jumpToEvent(forward: Boolean) {
+        val t = playhead ?: return
+        val starts = visibleEvents.map { it.startTime - PRE_ROLL_SECONDS }
+        val target = if (forward) nextEventStart(starts, t) else previousEventStart(starts, t)
+        if (target != null) seekToTime(target)
     }
 
     fun togglePause() {
@@ -421,6 +466,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         modifier = Modifier.align(Alignment.Center).padding(16.dp),
                     )
                 }
+                if (!fullscreen) {
+                    ScrubPreview(
+                        time = scrubTime ?: heldPreview,
+                        clips = previews,
+                        frames = previewFrames,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 val preview = previewRange
                 if (preview != null && !fullscreen) {
                     ClipPreviews(cameraName = cameraName, range = preview, modifier = Modifier.fillMaxSize())
@@ -460,6 +513,10 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                         onEventClick = { playFrom(it.startTime.toLong() - PRE_ROLL_SECONDS) },
                         selection = clipRange,
                         onSelectionChange = { start, end -> clipRange = start to end },
+                        onScrub = { t ->
+                            if (t == null) heldPreview = scrubTime
+                            scrubTime = t
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                     when {
@@ -513,7 +570,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (availableLabels.size > 1) {
                                     SmallFloatingActionButton(onClick = { showFilter = true }) {
@@ -527,11 +584,24 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                                 } else {
                                     Spacer(Modifier.size(40.dp))
                                 }
+                                val starts = visibleEvents.map { it.startTime - PRE_ROLL_SECONDS }
+                                FilledTonalIconButton(
+                                    onClick = { jumpToEvent(forward = false) },
+                                    enabled = playhead?.let { previousEventStart(starts, it) } != null,
+                                ) {
+                                    Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.jump_previous_event))
+                                }
                                 FloatingActionButton(onClick = ::togglePause) {
                                     Icon(
                                         if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                                         contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
                                     )
+                                }
+                                FilledTonalIconButton(
+                                    onClick = { jumpToEvent(forward = true) },
+                                    enabled = playhead?.let { nextEventStart(starts, it) } != null,
+                                ) {
+                                    Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.jump_next_event))
                                 }
                                 SmallFloatingActionButton(onClick = { showControls = !showControls }) {
                                     Icon(
@@ -761,6 +831,20 @@ private fun PlaybackControls(
         }
     }
 }
+
+/**
+ * Início do próximo evento depois de [t] (já com o pré-roll). A folga de 1 s evita "pular" para
+ * o evento onde a agulha acabou de parar.
+ */
+internal fun nextEventStart(starts: List<Double>, t: Double): Double? =
+    starts.filter { it > t + 1 }.minOrNull()
+
+/**
+ * Início do evento anterior a [t]. Como no botão "anterior" de um player de música: com mais
+ * de 3 s dentro de um evento, volta ao começo dele; logo no começo, vai para o de antes.
+ */
+internal fun previousEventStart(starts: List<Double>, t: Double): Double? =
+    starts.filter { it < t - 3 }.maxOrNull()
 
 /** "Hoje", "Ontem" ou o dia por extenso (ex.: "sáb., 28 de nov."). */
 private fun dayTitle(day: LocalDate): String {

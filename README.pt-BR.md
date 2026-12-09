@@ -21,7 +21,9 @@ pensada para o celular.
 - **Reprodução**: vídeo no topo e, embaixo, uma linha do tempo vertical que junta as gravações,
   os marcadores coloridos por objeto e as miniaturas dos eventos no horário em que aconteceram.
   Role (ou arraste a agulha) para assistir à gravação contínua (HLS) a partir daquele horário;
-  pinça muda a escala (10 min a 24 h). Controles e filtro por objeto ficam em botões
+  enquanto o dedo se move, o vídeo mostra a prévia em baixa resolução do Frigate daquele
+  instante (inclusive gravação por movimento, não só eventos). Pinça muda a escala (10 min a
+  24 h); botões pulam para o evento anterior / próximo. Controles e filtro por objeto ficam em botões
   flutuantes; o dia é escolhido no calendário. Para baixar um trecho, marque o intervalo na
   própria linha do tempo (início e fim arrastáveis, com prévia do primeiro e do último quadro)
   e escolha "compatível" (recodificado) ou o arquivo original.
@@ -127,6 +129,7 @@ Feito:
 - [x] Traduções: inglês, espanhol e português
 - [x] Zoom com pinça no vídeo ao vivo e gravado
 - [x] Picture-in-picture no ao vivo
+- [x] Prévia ao arrastar a linha do tempo e pular para o evento anterior / próximo
 
 A fazer (mais importantes primeiro):
 
@@ -141,7 +144,6 @@ A fazer (mais importantes primeiro):
 - [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
-- [ ] Talvez: prévia ao arrastar a linha do tempo e pular para o evento anterior / próximo
 
 ## Como traduzir
 

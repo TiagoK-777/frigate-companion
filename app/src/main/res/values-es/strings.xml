@@ -464,4 +464,6 @@
         <item quantity="many">%d fallos registrados</item>
         <item quantity="other">%d fallos registrados</item>
     </plurals>
+    <string name="jump_previous_event">Evento anterior</string>
+    <string name="jump_next_event">Evento siguiente</string>
 </resources>
