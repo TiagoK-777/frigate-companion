@@ -6,6 +6,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.ClipDownloader
+import io.github.frigatecompanion.data.AppLock
 import io.github.frigatecompanion.data.CrashLog
 import io.github.frigatecompanion.data.FrigateApi
 import io.github.frigatecompanion.data.NotificationSettingsRepository
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class AppContainer(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = SettingsRepository(context, scope)
+    val appLock = AppLock(settings, scope)
     val api = FrigateApi { settings.current }
     val cameras = CameraStore(api, settings.cameraOrder, scope)
     val reviews = ReviewStore(api)

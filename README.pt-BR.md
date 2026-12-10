@@ -53,6 +53,9 @@ pensada para o celular.
 - **Atualizações**: consulta o GitHub Releases uma vez por dia (canal estável ou beta), avisa,
   baixa o APK, confere o SHA-256 e entrega ao instalador do Android, que pede confirmação.
   Pode ser desligada.
+- **Bloqueio do app** (opcional): pede a digital ou o bloqueio de tela do celular (PIN, padrão,
+  senha) para abrir o app, logo ao sair ou depois de 1, 5 ou 15 minutos em segundo plano. Ligado,
+  a miniatura em apps recentes esconde as câmeras (Android 13+).
 - **Diagnóstico**: as falhas ficam guardadas no celular com a pilha completa (nada é enviado
   para lugar nenhum), junto com o histórico do Android de por que o app fechou (falha, ANR,
   falta de memória, parada forçada). Dá para copiar ou compartilhar o relatório e abrir uma issue.
@@ -132,13 +135,13 @@ Feito:
 - [x] Picture-in-picture no ao vivo
 - [x] Prévia ao arrastar a linha do tempo e pular para o evento anterior / próximo
 - [x] Ordem personalizada das câmeras no início, seguida também pela grade ao vivo
+- [x] Bloqueio do app com digital / bloqueio de tela (opcional)
 
 A fazer (mais importantes primeiro):
 
 - [ ] Endereço local e remoto na mesma conexão, trocando sozinho
       (Wi-Fi de casa vs. Tailscale / proxy)
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
-- [ ] Bloqueio do app com digital / bloqueio de tela (BiometricPrompt)
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
       para pausar as notificações
 - [ ] Câmeras favoritas no início (guardado só no celular)

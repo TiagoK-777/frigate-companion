@@ -467,4 +467,18 @@
     <string name="camera_order_reset">Restore Frigate order</string>
     <string name="camera_move_up">Move up</string>
     <string name="camera_move_down">Move down</string>
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_desc">Ask for fingerprint or screen lock to open the app</string>
+    <string name="app_lock_unavailable">Set up a screen lock on your phone first</string>
+    <string name="app_lock_timeout">Lock after</string>
+    <string name="app_lock_immediately">Immediately after leaving the app</string>
+    <string name="app_lock_locked">Frigate Companion is locked</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_prompt_title">Unlock Frigate Companion</string>
+    <string name="app_lock_confirm_title">Confirm it\'s you</string>
+    <string name="app_lock_no_credential">Your phone no longer has a screen lock, so the app lock was turned off.</string>
+    <plurals name="app_lock_minutes">
+        <item quantity="one">%d minute in the background</item>
+        <item quantity="other">%d minutes in the background</item>
+    </plurals>
 </resources>

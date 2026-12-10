@@ -87,6 +87,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val CAMERA_ORDER = stringPreferencesKey("camera_order")
         val LIVE_MODE = stringPreferencesKey("live_mode")
         val PINNED_CERT = stringPreferencesKey("pinned_certificate")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
+        val APP_LOCK_TIMEOUT = intPreferencesKey("app_lock_timeout")
     }
 
     // null = ainda carregando do disco
@@ -162,6 +164,22 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         context.dataStore.edit { p ->
             if (names.isEmpty()) p.remove(Keys.CAMERA_ORDER) else p[Keys.CAMERA_ORDER] = names.joinToString("\n")
         }
+    }
+
+    /** Bloqueio do app com digital / bloqueio de tela. */
+    val appLock: Flow<AppLockPrefs> = context.dataStore.data.map { p ->
+        AppLockPrefs(
+            enabled = p[Keys.APP_LOCK] ?: false,
+            timeoutSeconds = p[Keys.APP_LOCK_TIMEOUT] ?: AppLockPrefs.DEFAULT_TIMEOUT,
+        )
+    }
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.APP_LOCK] = enabled }
+    }
+
+    suspend fun setAppLockTimeout(seconds: Int) {
+        context.dataStore.edit { it[Keys.APP_LOCK_TIMEOUT] = seconds }
     }
 
     suspend fun setGridColumns(columns: Int) {

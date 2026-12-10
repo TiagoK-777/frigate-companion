@@ -13,6 +13,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.frigatecompanion.data.AppLockPrefs
+import io.github.frigatecompanion.ui.lock.AuthResult
+import io.github.frigatecompanion.ui.lock.authenticate
+import io.github.frigatecompanion.ui.lock.canUseAppLock
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.pluralStringResource
 import io.github.frigatecompanion.data.CrashLog
@@ -82,6 +91,28 @@ fun SettingsScreen(
     // Quantas falhas o app gravou (lido do disco fora da thread principal).
     val crashCount by produceState(0) { value = withContext(Dispatchers.IO) { CrashLog.list(context).size } }
 
+    val appLock = context.container.appLock
+    val lockPrefs by appLock.prefs.collectAsStateWithLifecycle()
+    var choosingLockTimeout by rememberSaveable { mutableStateOf(false) }
+    // Revisto a cada volta à tela: o usuário pode ter criado ou removido o bloqueio de tela do celular.
+    var lockAvailable by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        lockAvailable = canUseAppLock(context)
+        onPauseOrDispose {}
+    }
+    val confirmTitle = stringResource(R.string.app_lock_confirm_title)
+
+    if (choosingLockTimeout) {
+        LockTimeoutDialog(
+            selected = lockPrefs?.timeoutSeconds ?: AppLockPrefs.DEFAULT_TIMEOUT,
+            onDismiss = { choosingLockTimeout = false },
+            onSelect = {
+                choosingLockTimeout = false
+                appLock.setTimeout(it)
+            },
+        )
+    }
+
     if (choosingLanguage) {
         LanguageDialog(
             selected = language,
@@ -141,6 +172,48 @@ fun SettingsScreen(
                     leadingContent = { Icon(Icons.Filled.Language, contentDescription = null) },
                     modifier = Modifier.clickable(onClick = { choosingLanguage = true }),
                 )
+            }
+            item(key = "app_lock") {
+                val enabled = lockPrefs?.enabled == true
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.app_lock)) },
+                    supportingContent = {
+                        OneLine(
+                            stringResource(
+                                if (lockAvailable || enabled) R.string.app_lock_desc else R.string.app_lock_unavailable,
+                            ),
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.Fingerprint, contentDescription = null) },
+                    trailingContent = { Switch(checked = enabled, onCheckedChange = null, enabled = lockAvailable || enabled) },
+                    // Ligar e desligar pedem a digital: confirma que ela funciona e que é o dono do celular.
+                    modifier = Modifier.toggleable(
+                        value = enabled,
+                        enabled = lockPrefs != null && (lockAvailable || enabled),
+                        role = Role.Switch,
+                    ) { on ->
+                        authenticate(context, confirmTitle) { result ->
+                            when (result) {
+                                AuthResult.Success -> appLock.setEnabled(on)
+                                AuthResult.Unavailable -> {
+                                    lockAvailable = false
+                                    if (!on) appLock.setEnabled(false)
+                                }
+                                else -> Unit
+                            }
+                        }
+                    },
+                )
+            }
+            if (lockPrefs?.enabled == true) {
+                item(key = "app_lock_timeout") {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.app_lock_timeout)) },
+                        supportingContent = { OneLine(lockTimeoutLabel(lockPrefs?.timeoutSeconds ?: AppLockPrefs.DEFAULT_TIMEOUT)) },
+                        leadingContent = { Icon(Icons.Filled.Timer, contentDescription = null) },
+                        modifier = Modifier.clickable(onClick = { choosingLockTimeout = true }),
+                    )
+                }
             }
             item(key = "updates") {
                 ListItem(
@@ -214,6 +287,39 @@ private fun OneLine(text: String) {
 @Composable
 private fun languageName(language: AppLanguage): String =
     language.nativeName ?: stringResource(R.string.language_system)
+
+@Composable
+private fun lockTimeoutLabel(seconds: Int): String =
+    if (seconds == 0) stringResource(R.string.app_lock_immediately)
+    else pluralStringResource(R.plurals.app_lock_minutes, seconds / 60, seconds / 60)
+
+/** Quanto tempo o app pode ficar em segundo plano antes de pedir a digital de novo. */
+@Composable
+private fun LockTimeoutDialog(selected: Int, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.app_lock_timeout)) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                AppLockPrefs.TIMEOUT_OPTIONS.forEach { option ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .selectable(selected = option == selected, role = Role.RadioButton) { onSelect(option) },
+                    ) {
+                        RadioButton(selected = option == selected, onClick = null)
+                        Text(lockTimeoutLabel(option), modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /** Idioma do app: segue o sistema ou um dos idiomas traduzidos. */
 @Composable

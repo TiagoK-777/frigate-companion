@@ -53,6 +53,9 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Updates**: checks GitHub Releases once a day (stable or beta channel), notifies, downloads
   the APK, checks its SHA-256 and hands it to the Android installer, which asks for confirmation.
   Can be turned off.
+- **App lock** (optional): asks for the fingerprint or the phone's screen lock (PIN, pattern,
+  password) to open the app, right away or after 1, 5 or 15 minutes in the background. While it
+  is on, the recent apps preview hides the cameras (Android 13+).
 - **Diagnostics**: crashes are saved on the phone with the full stack trace (nothing is sent
   anywhere), alongside Android's history of why the app closed (crash, ANR, low memory,
   force stop). Reports can be copied or shared to open an issue.
@@ -132,13 +135,13 @@ Done:
 - [x] Picture-in-picture for live view
 - [x] Preview while scrubbing the timeline and jump to the previous / next event
 - [x] Custom camera order on the home screen, also used by the live grid
+- [x] App lock with fingerprint / screen lock (optional)
 
 Next (most important first):
 
 - [ ] Local and remote address on the same connection, switching automatically
       (home Wi-Fi vs. Tailscale / proxy)
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
-- [ ] App lock with fingerprint / screen lock (BiometricPrompt)
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile
       to pause notifications
 - [ ] Favorite cameras on the home screen (stored on the phone only)

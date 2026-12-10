@@ -472,4 +472,19 @@
     <string name="camera_order_reset">Restaurar el orden de Frigate</string>
     <string name="camera_move_up">Mover hacia arriba</string>
     <string name="camera_move_down">Mover hacia abajo</string>
+    <string name="app_lock">Bloqueo de la app</string>
+    <string name="app_lock_desc">Pedir huella o bloqueo de pantalla para abrir la app</string>
+    <string name="app_lock_unavailable">Primero configura un bloqueo de pantalla en el teléfono</string>
+    <string name="app_lock_timeout">Bloquear después de</string>
+    <string name="app_lock_immediately">Justo al salir de la app</string>
+    <string name="app_lock_locked">Frigate Companion está bloqueado</string>
+    <string name="app_lock_unlock">Desbloquear</string>
+    <string name="app_lock_prompt_title">Desbloquear Frigate Companion</string>
+    <string name="app_lock_confirm_title">Confirma que eres tú</string>
+    <string name="app_lock_no_credential">El teléfono ya no tiene bloqueo de pantalla, así que se desactivó el bloqueo de la app.</string>
+    <plurals name="app_lock_minutes">
+        <item quantity="one">%d minuto en segundo plano</item>
+        <item quantity="many">%d minutos en segundo plano</item>
+        <item quantity="other">%d minutos en segundo plano</item>
+    </plurals>
 </resources>
