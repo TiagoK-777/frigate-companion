@@ -49,7 +49,7 @@ app/src/main/java/io/github/frigatecompanion/
   ui/
     AppNavigation.kt     rotas + barra inferior
     cameras/             início (cards das câmeras)
-    live/                ao vivo + barra de controles
+    live/                ao vivo + barra de controles; TalkSession = áudio bidirecional (WebRTC num WebView)
     player/              PlaybackScreen (linha do tempo 24h) e EventPlayerScreen
     review/              revisão (alertas/detecções) + ViewModel (paginação, filtros, revisto)
     lock/                tela de bloqueio e BiometricPrompt

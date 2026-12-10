@@ -19,6 +19,10 @@ pensada para o celular.
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
   barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia),
   zoom com pinça e janela flutuante (picture-in-picture).
+- **Áudio bidirecional**: em câmeras com alto-falante cujo stream no go2rtc tem backchannel,
+  o ao vivo mostra o botão **Falar**, que manda o microfone do celular para a câmera por
+  WebRTC (como a interface web do Frigate; precisa do WebRTC funcionando, porta 8555). Veja
+  [two-way talk](https://docs.frigate.video/configuration/live/#two-way-talk) na documentação do Frigate.
 - **Reprodução**: vídeo no topo e, embaixo, uma linha do tempo vertical que junta as gravações,
   os marcadores coloridos por objeto e as miniaturas dos eventos no horário em que aconteceram.
   Role (ou arraste a agulha) para assistir à gravação contínua (HLS) a partir daquele horário;
@@ -136,6 +140,7 @@ Feito:
 - [x] Prévia ao arrastar a linha do tempo e pular para o evento anterior / próximo
 - [x] Ordem personalizada das câmeras no início, seguida também pela grade ao vivo
 - [x] Bloqueio do app com digital / bloqueio de tela (opcional)
+- [x] Áudio bidirecional (backchannel do go2rtc)
 
 A fazer (mais importantes primeiro):
 
@@ -146,7 +151,6 @@ A fazer (mais importantes primeiro):
       para pausar as notificações
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
-- [ ] Áudio bidirecional (backchannel do go2rtc)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
 

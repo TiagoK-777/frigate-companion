@@ -485,4 +485,12 @@
     <string name="settings_security_on">App lock on</string>
     <string name="settings_security_off">App lock off</string>
     <string name="app_lock_recents_hint">While the lock is on, the recent apps screen doesn\'t show a preview of your cameras.</string>
+    <string name="talk">Talk</string>
+    <string name="talk_stop">Stop talking</string>
+    <string name="talk_connecting">Connecting…</string>
+    <string name="talk_active">Talking</string>
+    <string name="talk_error_permission">Allow the microphone to talk through the camera.</string>
+    <string name="talk_error_mic">Couldn\'t open the microphone.</string>
+    <string name="talk_error_refused">The camera didn\'t accept the audio. Check its backchannel in go2rtc.</string>
+    <string name="talk_error_connection">Couldn\'t connect the audio (WebRTC). Check port 8555 and the WebRTC candidates in go2rtc.</string>
 </resources>

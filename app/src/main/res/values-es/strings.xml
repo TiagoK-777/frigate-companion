@@ -149,6 +149,7 @@
     <string name="download_range_hint">Arrastra los bordes en la línea de tiempo para elegir el fragmento</string>
     <plurals name="timeline_more_events">
         <item quantity="one">+%d</item>
+        <item quantity="many">+%d</item>
         <item quantity="other">+%d</item>
     </plurals>
     <string name="item_selected">Seleccionado</string>
@@ -491,4 +492,12 @@
     <string name="settings_security_on">Bloqueo de la app activado</string>
     <string name="settings_security_off">Bloqueo de la app desactivado</string>
     <string name="app_lock_recents_hint">Con el bloqueo activado, la pantalla de apps recientes no muestra la vista previa de las cámaras.</string>
+    <string name="talk">Hablar</string>
+    <string name="talk_stop">Dejar de hablar</string>
+    <string name="talk_connecting">Conectando…</string>
+    <string name="talk_active">Hablando</string>
+    <string name="talk_error_permission">Permite el micrófono para hablar por la cámara.</string>
+    <string name="talk_error_mic">No se pudo abrir el micrófono.</string>
+    <string name="talk_error_refused">La cámara no aceptó el audio. Revisa su backchannel en go2rtc.</string>
+    <string name="talk_error_connection">No se pudo conectar el audio (WebRTC). Revisa el puerto 8555 y los candidatos WebRTC en go2rtc.</string>
 </resources>

@@ -1,5 +1,6 @@
 package io.github.frigatecompanion.data
 
+import kotlinx.serialization.json.JsonObject
 import io.github.frigatecompanion.R
 import androidx.annotation.StringRes
 import kotlinx.serialization.SerialName
@@ -74,8 +75,29 @@ fun restreamName(path: String): String? {
  * a lista vem vazia e não há vídeo ao vivo (nem RTSP nem MSE): o app mostra `latest.jpg`.
  * [names] null = não deu para consultar; aí o app tenta o vídeo mesmo assim.
  */
-data class Go2rtcStreams(val names: Set<String>?) {
+data class Go2rtcStreams(val names: Set<String>?, val talk: Set<String> = emptySet()) {
     fun has(stream: String): Boolean = names == null || stream in names
+
+    /** Se o stream tem canal de volta de áudio (alto-falante da câmera) para o áudio bidirecional. */
+    fun supportsTalk(stream: String): Boolean = stream in talk
+}
+
+/**
+ * Lê a resposta do `/api/go2rtc/streams`. Cada fonte conectada (`producers`) lista as mídias
+ * do ponto de vista do go2rtc: "audio, recvonly, ..." é o áudio que vem da câmera e
+ * "audio, sendonly, ..." é o backchannel, o áudio que o go2rtc consegue mandar para ela.
+ * É o mesmo critério da interface web do Frigate para mostrar o botão de falar.
+ */
+internal fun parseGo2rtcStreams(root: JsonElement): Go2rtcStreams {
+    val obj = root as? JsonObject ?: return Go2rtcStreams(emptySet())
+    val talk = obj.filter { (_, stream) ->
+        val producers = (stream as? JsonObject)?.get("producers") as? JsonArray ?: return@filter false
+        producers.any { producer ->
+            val medias = (producer as? JsonObject)?.get("medias") as? JsonArray ?: return@any false
+            medias.any { (it as? JsonPrimitive)?.contentOrNull?.contains("audio, sendonly") == true }
+        }
+    }.keys
+    return Go2rtcStreams(obj.keys, talk)
 }
 
 /** Quantas câmeras a grade mostra por página. */

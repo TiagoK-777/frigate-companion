@@ -1,6 +1,22 @@
 package io.github.frigatecompanion.ui.live
 
 import androidx.annotation.StringRes
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicNone
+import androidx.compose.material3.Button
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
 import android.widget.Toast
@@ -149,6 +165,45 @@ fun LiveScreen(
     val imageOnly = go2rtc?.has(stream.second) == false
     val source = remember(stream.second) { api.liveVideoSource(stream.second) }
 
+    // Áudio bidirecional: só quando o go2rtc tem backchannel para o stream (o alto-falante da câmera).
+    val talkSupported = !imageOnly && go2rtc?.supportsTalk(stream.second) == true
+    var talkSession by remember { mutableStateOf<TalkSession?>(null) }
+    var talkStatus by remember { mutableStateOf<TalkStatus?>(null) }
+    val stopTalk = {
+        talkSession?.stop()
+        talkSession = null
+        talkStatus = null
+    }
+    val startTalk = {
+        talkSession = TalkSession(context, api.client, api.webRtcUrl(stream.second)) { status ->
+            if (status is TalkStatus.Failed) {
+                talkSession = null
+                talkStatus = null
+                Toast.makeText(context, context.getString(status.message), Toast.LENGTH_LONG).show()
+            } else {
+                talkStatus = status
+            }
+        }.also { it.start() }
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            startTalk()
+        } else {
+            Toast.makeText(context, context.getString(R.string.talk_error_permission), Toast.LENGTH_LONG).show()
+        }
+    }
+    val onToggleTalk = {
+        when {
+            talkSession != null -> stopTalk()
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED -> startTalk()
+            else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // Trocar de stream, sair da tela ou do app desliga o microfone.
+    DisposableEffect(stream.second) { onDispose { stopTalk() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stopTalk() }
+
     // PTZ: só consulta o Frigate se a câmera tiver ONVIF configurado.
     var ptzInfo by remember(cameraName) { mutableStateOf<PtzInfo?>(null) }
     LaunchedEffect(cameraName, camera?.onvifConfigured) {
@@ -255,6 +310,15 @@ fun LiveScreen(
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
+                talkSession?.let { session ->
+                    // O WebView do microfone precisa estar numa janela; fica invisível atrás do vídeo.
+                    key(session) {
+                        AndroidView(factory = { session.webView }, modifier = Modifier.size(1.dp).alpha(0f))
+                    }
+                }
+                if (talkStatus == TalkStatus.Talking && !inPip) {
+                    TalkingChip(Modifier.align(Alignment.TopEnd).padding(10.dp))
+                }
                 if (fullscreen && !inPip) {
                     // Camada transparente que mostra/esconde os controles ao tocar.
                     Box(
@@ -321,6 +385,9 @@ fun LiveScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.playback))
                     }
+                    if (talkSupported) {
+                        TalkButton(status = talkStatus, active = talkSession != null, onClick = onToggleTalk, modifier = Modifier.weight(1f))
+                    }
                 }
                 val info = ptzInfo
                 if (info != null) {
@@ -369,5 +436,62 @@ fun LiveScreen(
                 }
             }
         }
+    }
+}
+
+/** Liga/desliga o microfone. Preenchido (cor principal) enquanto a câmera está ouvindo. */
+@Composable
+private fun TalkButton(status: TalkStatus?, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val content: @Composable () -> Unit = {
+        when {
+            status == TalkStatus.Connecting -> CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                color = LocalContentColor.current,
+                modifier = Modifier.size(18.dp),
+            )
+            active -> Icon(Icons.Filled.Mic, contentDescription = null)
+            else -> Icon(Icons.Filled.MicNone, contentDescription = null)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(
+                when {
+                    status == TalkStatus.Connecting -> R.string.talk_connecting
+                    active -> R.string.talk_stop
+                    else -> R.string.talk
+                },
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (active) {
+        Button(onClick = onClick, modifier = modifier) { content() }
+    } else {
+        FilledTonalButton(onClick = onClick, modifier = modifier) { content() }
+    }
+}
+
+/** Aviso sobre o vídeo de que o microfone está ligado (vale também em tela cheia). */
+@Composable
+private fun TalkingChip(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Icon(
+            Icons.Filled.Mic,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(R.string.talk_active),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
     }
 }

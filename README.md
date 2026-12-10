@@ -18,6 +18,10 @@ live cameras, events and continuous recording playback, built for the phone.
   go2rtc streams it falls back to a snapshot refreshed every second. With a control
   bar (pause, sound, snapshot, main/sub stream switch, fullscreen),
   pinch to zoom and picture-in-picture.
+- **Two-way audio**: on cameras with a speaker whose go2rtc stream has a backchannel, the
+  live view shows a **Talk** button that sends the phone's microphone to the camera over
+  WebRTC (same as the Frigate web UI; needs WebRTC working, port 8555). See
+  [two-way talk](https://docs.frigate.video/configuration/live/#two-way-talk) in the Frigate docs.
 - **Playback**: video on top and a vertical timeline below that merges the recordings, the
   markers colored by object and the event thumbnails at the time they happened. Scroll it
   (or drag the needle) to watch the continuous recording (HLS) from that moment; while the
@@ -136,6 +140,7 @@ Done:
 - [x] Preview while scrubbing the timeline and jump to the previous / next event
 - [x] Custom camera order on the home screen, also used by the live grid
 - [x] App lock with fingerprint / screen lock (optional)
+- [x] Two-way audio (go2rtc backchannel)
 
 Next (most important first):
 
@@ -146,7 +151,6 @@ Next (most important first):
       to pause notifications
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Encrypted password storage (Android Keystore)
-- [ ] Two-way audio (go2rtc backchannel)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
 

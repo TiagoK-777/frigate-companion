@@ -178,8 +178,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     /** Streams do go2rtc embutido (`GET /api/go2rtc/streams`); nomes nulos se a consulta falhar. */
     suspend fun getGo2rtcStreams(): Go2rtcStreams = withContext(Dispatchers.IO) {
         try {
-            val root = json.parseToJsonElement(getString(url("/api/go2rtc/streams")))
-            Go2rtcStreams((root as? JsonObject)?.keys ?: emptySet())
+            parseGo2rtcStreams(json.parseToJsonElement(getString(url("/api/go2rtc/streams"))))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -498,6 +497,15 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     fun mseUrl(stream: String): String {
         val base = webSocketUrl().removeSuffix("/ws")
         return "$base/live/mse/api/ws?src=${enc(stream)}"
+    }
+
+    /**
+     * Sinalização WebRTC do go2rtc pelo nginx do Frigate (o mesmo caminho da interface web).
+     * Usada só para o áudio bidirecional: o vídeo continua pelo RTSP ou MSE.
+     */
+    fun webRtcUrl(stream: String): String {
+        val base = webSocketUrl().removeSuffix("/ws")
+        return "$base/live/webrtc/api/ws?src=${enc(stream)}"
     }
 
     /** true = ao vivo pelo servidor (WebSocket); false = RTSP direto. */

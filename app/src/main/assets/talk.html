@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script>
+// Áudio bidirecional: só o microfone, numa conexão WebRTC "sendonly" com o go2rtc.
+// A sinalização (WebSocket do Frigate) fica no app; aqui só roda o RTCPeerConnection.
+let pc = null;
+let mic = null;
+
+function report(state, detail) {
+  Android.onState(state, detail || "");
+}
+
+async function start(iceServers) {
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+  } catch (e) {
+    report("mic_error", String(e));
+    return;
+  }
+  try {
+    pc = new RTCPeerConnection({ bundlePolicy: "max-bundle", iceServers: iceServers });
+    mic.getTracks().forEach((track) => pc.addTransceiver(track, { direction: "sendonly" }));
+    pc.addEventListener("icecandidate", (ev) => {
+      if (ev.candidate) Android.onCandidate(ev.candidate.candidate);
+    });
+    pc.addEventListener("connectionstatechange", () => report(pc.connectionState));
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    Android.onOffer(pc.localDescription.sdp);
+  } catch (e) {
+    report("failed", String(e));
+  }
+}
+
+function answer(sdp) {
+  if (!pc) return;
+  pc.setRemoteDescription({ type: "answer", sdp: sdp }).catch((e) => report("failed", String(e)));
+}
+
+function candidate(value) {
+  if (!pc) return;
+  pc.addIceCandidate({ candidate: value, sdpMid: "0" }).catch(() => {});
+}
+
+function stop() {
+  if (mic) mic.getTracks().forEach((track) => track.stop());
+  if (pc) pc.close();
+  mic = null;
+  pc = null;
+}
+</script>
+</body>
+</html>
