@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -31,7 +30,7 @@ class AppLock(private val settings: SettingsRepository, private val scope: Corou
     /** null = ainda carregando do disco. */
     val prefs: StateFlow<AppLockPrefs?> = settings.appLock.stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val unlocked = MutableStateFlow(false)
+    private var unlocked = false
     private var backgroundAt: Long? = null
 
     /** A tela de bloqueio abre o pedido de digital sozinha quando isto é true (e zera). */
@@ -41,9 +40,21 @@ class AppLock(private val settings: SettingsRepository, private val scope: Corou
     /** true enquanto o pedido de digital/senha está aberto (a tela de senha do sistema para a activity). */
     @Volatile var authenticating = false
 
+    // Atualizado na hora (não por um fluxo assíncrono): ao voltar ao app o bloqueio precisa valer
+    // antes de as telas receberem ON_START, senão o vídeo começa a tocar por trás.
+    private val _locked = MutableStateFlow<Boolean?>(null)
+
     /** null = ainda não se sabe; true = mostrar a tela de bloqueio. */
-    val locked: StateFlow<Boolean?> = combine(prefs, unlocked) { p, u -> p?.let { it.enabled && !u } }
-        .stateIn(scope, SharingStarted.Eagerly, null)
+    val locked: StateFlow<Boolean?> = _locked.asStateFlow()
+
+    init {
+        scope.launch { prefs.collect { refresh() } }
+    }
+
+    @Synchronized
+    private fun refresh() {
+        _locked.value = prefs.value?.let { it.enabled && !unlocked }
+    }
 
     fun onBackground() {
         if (!authenticating) backgroundAt = SystemClock.elapsedRealtime()
@@ -53,7 +64,10 @@ class AppLock(private val settings: SettingsRepository, private val scope: Corou
         val at = backgroundAt ?: return
         backgroundAt = null
         val p = prefs.value ?: return
-        if (p.enabled && shouldRelock(SystemClock.elapsedRealtime() - at, p.timeoutSeconds)) unlocked.value = false
+        if (p.enabled && shouldRelock(SystemClock.elapsedRealtime() - at, p.timeoutSeconds)) {
+            unlocked = false
+            refresh()
+        }
         // Voltou ao app ainda bloqueado (ou recém-bloqueado): pede a digital de novo.
         if (locked.value != false) _promptRequested.value = true
     }
@@ -63,12 +77,13 @@ class AppLock(private val settings: SettingsRepository, private val scope: Corou
     }
 
     fun unlock() {
-        unlocked.value = true
+        unlocked = true
+        refresh()
     }
 
     /** Liga ou desliga (depois de confirmar a digital na tela de ajustes). */
     fun setEnabled(enabled: Boolean) {
-        unlocked.value = true
+        unlock()
         scope.launch { settings.setAppLockEnabled(enabled) }
     }
 

@@ -8,7 +8,11 @@ import androidx.activity.enableEdgeToEdge
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import io.github.frigatecompanion.ui.lock.PausableLifecycle
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -42,18 +46,25 @@ class MainActivity : FragmentActivity() {
         setContent {
             CompanionTheme {
                 val locked by container.appLock.locked.collectAsStateWithLifecycle()
-                // Guarda o estado da navegação enquanto a tela de bloqueio a substitui:
-                // ao desbloquear o usuário volta para onde estava. Bloqueado, nada de vídeo tocando por trás.
-                val saveable = rememberSaveableStateHolder()
-                when (locked) {
-                    null -> Unit // ainda lendo o ajuste do disco
-                    true -> AppLockScreen()
-                    false -> saveable.SaveableStateProvider("app") {
-                        AppNavigation(
-                            openRequest = openRequest.value,
-                            onOpenRequestHandled = { openRequest.value = null },
-                        )
+                // A tela de bloqueio cobre a navegação em vez de trocá-la: ao desbloquear o usuário
+                // volta exatamente para onde estava. Por trás, o ciclo de vida fica em CREATED,
+                // então nenhum vídeo toca e o botão voltar não mexe na navegação.
+                val isLocked = locked != false
+                Box(Modifier.fillMaxSize()) {
+                    if (locked != null) {
+                        PausableLifecycle(
+                            isPaused = { container.appLock.locked.value != false },
+                            pausedFlow = container.appLock.locked,
+                        ) {
+                            Box(if (isLocked) Modifier.clearAndSetSemantics {} else Modifier) {
+                                AppNavigation(
+                                    openRequest = openRequest.value,
+                                    onOpenRequestHandled = { openRequest.value = null },
+                                )
+                            }
+                        }
                     }
+                    if (locked == true) AppLockScreen()
                 }
             }
         }
