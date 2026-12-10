@@ -487,4 +487,8 @@
         <item quantity="many">%d minutos em segundo plano</item>
         <item quantity="other">%d minutos em segundo plano</item>
     </plurals>
+    <string name="settings_security">Segurança</string>
+    <string name="settings_security_on">Bloqueio do app ligado</string>
+    <string name="settings_security_off">Bloqueio do app desligado</string>
+    <string name="app_lock_recents_hint">Com o bloqueio ligado, a tela de apps recentes não mostra a prévia das câmeras.</string>
 </resources>

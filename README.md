@@ -53,7 +53,7 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Updates**: checks GitHub Releases once a day (stable or beta channel), notifies, downloads
   the APK, checks its SHA-256 and hands it to the Android installer, which asks for confirmation.
   Can be turned off.
-- **App lock** (optional): asks for the fingerprint or the phone's screen lock (PIN, pattern,
+- **App lock** (optional, Settings > Security): asks for the fingerprint or the phone's screen lock (PIN, pattern,
   password) to open the app, right away or after 1, 5 or 15 minutes in the background. While it
   is on, the recent apps preview hides the cameras (Android 13+).
 - **Diagnostics**: crashes are saved on the phone with the full stack trace (nothing is sent

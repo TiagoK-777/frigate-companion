@@ -481,4 +481,8 @@
         <item quantity="one">%d minute in the background</item>
         <item quantity="other">%d minutes in the background</item>
     </plurals>
+    <string name="settings_security">Security</string>
+    <string name="settings_security_on">App lock on</string>
+    <string name="settings_security_off">App lock off</string>
+    <string name="app_lock_recents_hint">While the lock is on, the recent apps screen doesn\'t show a preview of your cameras.</string>
 </resources>

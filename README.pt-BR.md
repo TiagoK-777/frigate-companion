@@ -53,7 +53,7 @@ pensada para o celular.
 - **Atualizações**: consulta o GitHub Releases uma vez por dia (canal estável ou beta), avisa,
   baixa o APK, confere o SHA-256 e entrega ao instalador do Android, que pede confirmação.
   Pode ser desligada.
-- **Bloqueio do app** (opcional): pede a digital ou o bloqueio de tela do celular (PIN, padrão,
+- **Bloqueio do app** (opcional, Ajustes > Segurança): pede a digital ou o bloqueio de tela do celular (PIN, padrão,
   senha) para abrir o app, logo ao sair ou depois de 1, 5 ou 15 minutos em segundo plano. Ligado,
   a miniatura em apps recentes esconde as câmeras (Android 13+).
 - **Diagnóstico**: as falhas ficam guardadas no celular com a pilha completa (nada é enviado

@@ -62,6 +62,7 @@ import io.github.frigatecompanion.ui.setup.NotificationSettingsScreen
 import io.github.frigatecompanion.ui.setup.ScheduleScreen
 import io.github.frigatecompanion.ui.setup.SettingsScreen
 import io.github.frigatecompanion.ui.setup.DiagnosticsScreen
+import io.github.frigatecompanion.ui.setup.SecurityScreen
 import io.github.frigatecompanion.ui.setup.UpdatesScreen
 import io.github.frigatecompanion.ui.status.ServerStatusScreen
 import io.github.frigatecompanion.ui.search.SearchScreen
@@ -79,6 +80,7 @@ private object Routes {
     const val SETTINGS_STATUS = "settings/status"
     const val SETTINGS_UPDATES = "settings/updates"
     const val SETTINGS_DIAGNOSTICS = "settings/diagnostics"
+    const val SETTINGS_SECURITY = "settings/security"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}&away={away}"
     const val LIVE = "live/{camera}"
@@ -257,7 +259,11 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onOpenStatus = { navController.navigate(Routes.SETTINGS_STATUS) },
                     onOpenUpdates = { navController.navigate(Routes.SETTINGS_UPDATES) },
                     onOpenDiagnostics = { navController.navigate(Routes.SETTINGS_DIAGNOSTICS) },
+                    onOpenSecurity = { navController.navigate(Routes.SETTINGS_SECURITY) },
                 )
+            }
+            composable(Routes.SETTINGS_SECURITY) {
+                SecurityScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS_DIAGNOSTICS) {
                 DiagnosticsScreen(onBack = { navController.popBackStack() })
