@@ -72,6 +72,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
+    val usingLocal by context.container.addresses.usingLocal.collectAsStateWithLifecycle()
     val notifications by context.container.notificationSettings.settings.collectAsStateWithLifecycle(null)
     val status by context.container.notificationStatus.collectAsStateWithLifecycle()
     val update by context.container.updates.state.collectAsStateWithLifecycle()
@@ -105,7 +106,9 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_connection)) },
                     supportingContent = {
-                        OneLine(settings?.baseUrl?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_not_configured))
+                        // Mostra o endereço em uso: o local, quando o celular está na rede de casa.
+                        val inUse = settings?.let { if (usingLocal) it.withLocalAddress() else it }
+                        OneLine(inUse?.baseUrl?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_not_configured))
                     },
                     leadingContent = { Icon(Icons.Filled.Dns, contentDescription = null) },
                     trailingContent = {

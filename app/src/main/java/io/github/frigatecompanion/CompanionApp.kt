@@ -6,6 +6,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.ClipDownloader
+import io.github.frigatecompanion.data.AddressSelector
 import io.github.frigatecompanion.data.AppLock
 import io.github.frigatecompanion.data.CrashLog
 import io.github.frigatecompanion.data.FrigateApi
@@ -25,7 +26,9 @@ class AppContainer(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = SettingsRepository(context, scope)
     val appLock = AppLock(settings, scope)
-    val api = FrigateApi { settings.current }
+    // O endereço em uso pode ser o local (opcional) quando o celular alcança a rede de casa.
+    val api: FrigateApi = FrigateApi { addresses.effective }
+    val addresses = AddressSelector(context, settings, { api }, scope)
     val cameras = CameraStore(api, settings.cameraOrder, scope)
     val reviews = ReviewStore(api)
     val downloads = ClipDownloader(context, api, scope)

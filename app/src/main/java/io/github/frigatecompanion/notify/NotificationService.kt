@@ -33,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -173,6 +174,8 @@ class NotificationService : Service() {
             } else {
                 connect()
                 runCatching { connectivity.registerDefaultNetworkCallback(networkCallback) }
+                // Trocou entre o endereço local e o principal: reconecta no novo.
+                container.addresses.usingLocal.drop(1).collect { reconnectNow() }
             }
         }
     }

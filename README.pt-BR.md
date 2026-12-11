@@ -67,7 +67,10 @@ pensada para o celular.
   ou escolha em Ajustes > Idioma (no Android 13+ também nas configurações do app no sistema).
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
   senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
-  confiados depois de conferir a impressão digital SHA-256.
+  confiados depois de conferir a impressão digital SHA-256. **Endereço local** opcional:
+  quando o celular alcança esse endereço (Wi-Fi de casa, ou VPN para a rede de casa), o app usa
+  ele no lugar do principal (ex.: proxy reverso) e volta sozinho quando a rede muda. Mais rápido
+  em casa, e continua funcionando se a internet cair.
 
 ## Download
 
@@ -141,11 +144,10 @@ Feito:
 - [x] Ordem personalizada das câmeras no início, seguida também pela grade ao vivo
 - [x] Bloqueio do app com digital / bloqueio de tela (opcional)
 - [x] Áudio bidirecional (backchannel do go2rtc)
+- [x] Endereço local opcional, trocando sozinho com a rede (Wi-Fi de casa vs. proxy)
 
 A fazer (mais importantes primeiro):
 
-- [ ] Endereço local e remoto na mesma conexão, trocando sozinho
-      (Wi-Fi de casa vs. Tailscale / proxy)
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
       para pausar as notificações

@@ -67,7 +67,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     private var candidatePin: String = ""
 
     private val trust = PinningTrustManager {
-        setOf(settings().pinnedCertificate, candidatePin).filterTo(mutableSetOf()) { it.isNotBlank() }
+        (settings().pinnedCertificates + candidatePin).filterTo(mutableSetOf()) { it.isNotBlank() }
     }
 
     private val baseClient: OkHttpClient = OkHttpClient.Builder()
@@ -134,14 +134,27 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         }
     }
 
-    /** Testa uma configuração (sem salvar). Retorna o número de câmeras encontradas. */
-    suspend fun testConnection(s: ConnectionSettings): Result<Int> = withContext(Dispatchers.IO) {
+    /**
+     * Testa uma configuração (sem salvar). Retorna o número de câmeras encontradas.
+     * [loginFirst] false = só faz login se o servidor pedir (endereço local na porta 5000,
+     * que não tem autenticação e recusa o login).
+     */
+    suspend fun testConnection(s: ConnectionSettings, loginFirst: Boolean = true): Result<Int> = withContext(Dispatchers.IO) {
         candidatePin = s.pinnedCertificate
         // Conexões abertas com a confiança antiga não podem ser reaproveitadas.
         client.connectionPool.evictAll()
         try {
-            synchronized(loginLock) { loginBlocking(s) }
-            val config = getString("${s.baseUrl}/api/config")
+            val config = if (loginFirst) {
+                synchronized(loginLock) { loginBlocking(s) }
+                getString("${s.baseUrl}/api/config")
+            } else {
+                val plain = baseClient.newCall(Request.Builder().url("${s.baseUrl}/api/config").build()).execute()
+                    .use { r -> if (r.isSuccessful) r.body?.string().orEmpty() else if (r.code == 401) null else throw FrigateException(r.code, "HTTP ${r.code}") }
+                plain ?: run {
+                    synchronized(loginLock) { loginBlocking(s) }
+                    getString("${s.baseUrl}/api/config")
+                }
+            }
             Result.success(parseCameras(json.parseToJsonElement(config).jsonObject).size)
         } catch (e: CancellationException) {
             throw e
@@ -152,6 +165,36 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         } finally {
             candidatePin = ""
         }
+    }
+
+    /** Cliente com prazos curtos para saber se o endereço local responde. */
+    private val probeClient: OkHttpClient by lazy {
+        baseClient.newBuilder()
+            .connectTimeout(1500, TimeUnit.MILLISECONDS)
+            .readTimeout(2, TimeUnit.SECONDS)
+            .callTimeout(3, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /**
+     * Se um Frigate responde em [baseUrl] agora. Basta o `/api/version` responder (200, ou 401
+     * na porta 8971 com autenticação); fora de casa a conexão falha ou demora e o prazo curto corta.
+     */
+    suspend fun isReachable(baseUrl: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            probeClient.newCall(Request.Builder().url("$baseUrl/api/version").build()).execute().use { r ->
+                r.code == 401 || (r.isSuccessful && r.body?.string().orEmpty().trim().firstOrNull()?.isDigit() == true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Endereço trocou (local <-> principal): conexões abertas com o outro host não servem mais. */
+    fun onAddressChanged() {
+        client.connectionPool.evictAll()
     }
 
     /** Se o servidor usa um certificado que o sistema não reconhece, devolve os dados dele. */

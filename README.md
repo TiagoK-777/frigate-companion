@@ -67,7 +67,10 @@ live cameras, events and continuous recording playback, built for the phone.
   default, or pick one in Settings > Language (on Android 13+ also in the system app settings).
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
   password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
-  after checking their SHA-256 fingerprint.
+  after checking their SHA-256 fingerprint. Optional **local address**: when the phone can
+  reach it (home Wi-Fi, or a VPN into the home network), the app uses it instead of the main
+  one (e.g. a reverse proxy) and switches back by itself when the network changes. Faster at
+  home, and it keeps working if the internet goes down.
 
 ## Download
 
@@ -141,11 +144,10 @@ Done:
 - [x] Custom camera order on the home screen, also used by the live grid
 - [x] App lock with fingerprint / screen lock (optional)
 - [x] Two-way audio (go2rtc backchannel)
+- [x] Optional local address, switching automatically with the network (home Wi-Fi vs. proxy)
 
 Next (most important first):
 
-- [ ] Local and remote address on the same connection, switching automatically
-      (home Wi-Fi vs. Tailscale / proxy)
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] Home screen widget with a camera snapshot and a Quick Settings tile
       to pause notifications

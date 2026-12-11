@@ -39,6 +39,7 @@ app/src/main/java/io/github/frigatecompanion/
     Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)
     ServerStats.kt       métricas do /api/stats e formatação (tamanho, tempo ligado)
     SettingsRepository   DataStore com a conexão
+    AddressSelector.kt   endereço em uso: o local (opcional) quando responde, senão o principal
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
     Presence.kt          modo em casa / fora: estado do Wi-Fi e PresenceTracker (atraso na saída)

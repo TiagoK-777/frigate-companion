@@ -500,4 +500,11 @@
     <string name="talk_error_mic">Não foi possível abrir o microfone.</string>
     <string name="talk_error_refused">A câmera não aceitou o áudio. Confira o backchannel dela no go2rtc.</string>
     <string name="talk_error_connection">Não foi possível conectar o áudio (WebRTC). Confira a porta 8555 e os candidatos WebRTC no go2rtc.</string>
+    <string name="connection_local_title">Endereço local (opcional)</string>
+    <string name="connection_local_address">Endereço local</string>
+    <string name="connection_local_hint">Usado automaticamente sempre que o celular alcançar esse endereço, como no Wi-Fi de casa. Deixe vazio para usar sempre o endereço acima.</string>
+    <string name="connection_local_error">Endereço local: %1$s</string>
+    <string name="connection_local_unreachable">Salvo. O endereço local não respondeu agora; o app tenta de novo quando a rede mudar.</string>
+    <string name="connection_in_use_local">Em uso agora: endereço local</string>
+    <string name="connection_in_use_main">Em uso agora: endereço principal</string>
 </resources>

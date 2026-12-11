@@ -78,6 +78,8 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         container.appLock.onForeground()
+        // A rede pode ter mudado com o app fechado: confere se o endereço local responde.
+        container.addresses.refresh()
         // Com o app aberto o Android sempre deixa iniciar o serviço: religa se ele tiver sido parado.
         container.scope.launch { NotificationController.sync(this@MainActivity) }
         container.scope.launch { container.updates.checkIfDue() }

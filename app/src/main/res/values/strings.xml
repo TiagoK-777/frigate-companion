@@ -493,4 +493,11 @@
     <string name="talk_error_mic">Couldn\'t open the microphone.</string>
     <string name="talk_error_refused">The camera didn\'t accept the audio. Check its backchannel in go2rtc.</string>
     <string name="talk_error_connection">Couldn\'t connect the audio (WebRTC). Check port 8555 and the WebRTC candidates in go2rtc.</string>
+    <string name="connection_local_title">Local address (optional)</string>
+    <string name="connection_local_address">Local address</string>
+    <string name="connection_local_hint">Used automatically whenever the phone can reach it, such as on your home Wi-Fi. Leave empty to always use the address above.</string>
+    <string name="connection_local_error">Local address: %1$s</string>
+    <string name="connection_local_unreachable">Saved. The local address didn\'t respond right now; the app will try it again when the network changes.</string>
+    <string name="connection_in_use_local">In use now: local address</string>
+    <string name="connection_in_use_main">In use now: main address</string>
 </resources>

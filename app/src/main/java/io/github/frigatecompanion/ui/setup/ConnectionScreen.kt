@@ -25,6 +25,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Public
+import android.widget.Toast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -82,6 +86,12 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     var username by rememberSaveable { mutableStateOf(current.username) }
     var password by rememberSaveable { mutableStateOf(current.password) }
     var pinned by rememberSaveable { mutableStateOf(current.pinnedCertificate) }
+    var localUrl by rememberSaveable { mutableStateOf(current.localUrl) }
+    var localPinned by rememberSaveable { mutableStateOf(current.localPinnedCertificate) }
+    // O certificado a confirmar no diálogo é o do endereço local (true) ou o do principal.
+    var untrustedLocal by remember { mutableStateOf(false) }
+    val usingLocal by container.addresses.usingLocal.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var liveMode by rememberSaveable { mutableStateOf(current.liveMode) }
     var rtspPort by rememberSaveable { mutableStateOf(current.rtspPort.toString()) }
     var rtspUser by rememberSaveable { mutableStateOf(current.rtspUsername) }
@@ -102,7 +112,19 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         rtspPassword = rtspPassword,
         liveMode = liveMode,
         pinnedCertificate = pinned,
+        localUrl = ConnectionSettings.normalizeUrl(localUrl),
+        localPinnedCertificate = localPinned,
     )
+
+    suspend fun saveAndFinish(settings: ConnectionSettings, count: Int) {
+        container.settings.save(settings)
+        container.addresses.refresh()
+        container.cameras.clear()
+        container.cameras.refresh()
+        message = plural(R.plurals.connection_ok, count, count)
+        isError = false
+        onDone()
+    }
 
     fun submit() {
         val settings = build()
@@ -114,20 +136,38 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
         scope.launch {
             testing = true
             message = null
-            container.api.testConnection(settings)
-                .onSuccess { count ->
-                    container.settings.save(settings)
-                    container.cameras.clear()
-                    container.cameras.refresh()
-                    message = plural(R.plurals.connection_ok, count, count)
-                    isError = false
-                    onDone()
+            val main = container.api.testConnection(settings)
+            val count = main.getOrElse {
+                if (it is UntrustedCertificateException) {
+                    untrustedLocal = false
+                    untrusted = it
                 }
-                .onFailure {
-                    if (it is UntrustedCertificateException) untrusted = it
-                    message = it.friendlyMessage()
-                    isError = true
+                message = it.friendlyMessage()
+                isError = true
+                testing = false
+                return@launch
+            }
+            if (!settings.hasLocalAddress) {
+                saveAndFinish(settings, count)
+            } else {
+                // Endereço local: testa também. Fora de casa ele não responde, e tudo bem: salva assim mesmo.
+                val local = settings.copy(baseUrl = settings.localUrl, pinnedCertificate = settings.localPinnedCertificate)
+                val localResult = container.api.testConnection(local, loginFirst = false)
+                val error = localResult.exceptionOrNull()
+                when {
+                    error is UntrustedCertificateException -> {
+                        untrustedLocal = true
+                        untrusted = error
+                        message = str(R.string.connection_local_error, error.friendlyMessage())
+                        isError = true
+                    }
+                    error != null -> {
+                        Toast.makeText(context, str(R.string.connection_local_unreachable), Toast.LENGTH_LONG).show()
+                        saveAndFinish(settings, count)
+                    }
+                    else -> saveAndFinish(settings, count)
                 }
+            }
             testing = false
         }
     }
@@ -214,6 +254,46 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                     },
                     leadingContent = { Icon(Icons.Filled.Lock, contentDescription = null) },
                     trailingContent = { TextButton(onClick = { pinned = "" }) { Text(stringResource(R.string.forget)) } },
+                )
+            }
+
+            HorizontalDivider()
+            SectionTitle(stringResource(R.string.connection_local_title))
+            OutlinedTextField(
+                value = localUrl,
+                onValueChange = { localUrl = it },
+                label = { Text(stringResource(R.string.connection_local_address)) },
+                placeholder = { Text("192.168.1.10:5000") },
+                supportingText = { Text(stringResource(R.string.connection_local_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = fieldModifier,
+            )
+            if (localPinned.isNotBlank()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.connection_trusted_cert)) },
+                    supportingContent = {
+                        Text(
+                            formatFingerprint(localPinned).take(47) + "…",
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                    trailingContent = { TextButton(onClick = { localPinned = "" }) { Text(stringResource(R.string.forget)) } },
+                )
+            }
+            // Qual dos dois está em uso agora (só faz sentido com o local já salvo).
+            if (current.hasLocalAddress) {
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            stringResource(if (usingLocal) R.string.connection_in_use_local else R.string.connection_in_use_main),
+                        )
+                    },
+                    leadingContent = {
+                        Icon(if (usingLocal) Icons.Filled.Home else Icons.Filled.Public, contentDescription = null)
+                    },
                 )
             }
 
@@ -319,7 +399,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             confirmButton = {
                 TextButton(onClick = {
                     untrusted = null
-                    pinned = cert.fingerprint
+                    if (untrustedLocal) localPinned = cert.fingerprint else pinned = cert.fingerprint
                     submit()
                 }) { Text(stringResource(R.string.connection_trust_connect)) }
             },

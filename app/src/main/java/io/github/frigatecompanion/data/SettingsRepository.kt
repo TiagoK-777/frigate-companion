@@ -31,7 +31,26 @@ data class ConnectionSettings(
     val liveMode: LiveMode = LiveMode.AUTO,
     /** SHA-256 (hex) do certificado autoassinado em que o usuário escolheu confiar. */
     val pinnedCertificate: String = "",
+    /**
+     * Endereço local opcional (ex.: http://192.168.1.10:5000). Quando o celular alcança esse
+     * endereço (Wi-Fi de casa), o app usa ele no lugar do [baseUrl]; vazio = só o [baseUrl].
+     */
+    val localUrl: String = "",
+    /** Certificado autoassinado confiado para o endereço local (se for https). */
+    val localPinnedCertificate: String = "",
+    /** true = [baseUrl] já foi trocado pelo endereço local (não é salvo, só em memória). */
+    val usingLocal: Boolean = false,
 ) {
+    val hasLocalAddress: Boolean get() = localUrl.isNotBlank()
+
+    /** Certificados confiados, do endereço principal e do local. */
+    val pinnedCertificates: Set<String>
+        get() = setOf(pinnedCertificate, localPinnedCertificate).filterTo(mutableSetOf()) { it.isNotBlank() }
+
+    /** A mesma conexão, mas apontando para o endereço local. */
+    fun withLocalAddress(): ConnectionSettings =
+        if (hasLocalAddress) copy(baseUrl = localUrl, usingLocal = true) else this
+
     val isConfigured: Boolean get() = baseUrl.isNotBlank()
     val hasCredentials: Boolean get() = username.isNotBlank()
     val host: String? get() = baseUrl.toHttpUrlOrNull()?.host
@@ -87,6 +106,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val CAMERA_ORDER = stringPreferencesKey("camera_order")
         val LIVE_MODE = stringPreferencesKey("live_mode")
         val PINNED_CERT = stringPreferencesKey("pinned_certificate")
+        val LOCAL_URL = stringPreferencesKey("local_url")
+        val LOCAL_PINNED_CERT = stringPreferencesKey("local_pinned_certificate")
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val APP_LOCK_TIMEOUT = intPreferencesKey("app_lock_timeout")
     }
@@ -133,6 +154,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             p[Keys.RTSP_PASSWORD] = settings.rtspPassword
             p[Keys.LIVE_MODE] = settings.liveMode.name
             p[Keys.PINNED_CERT] = settings.pinnedCertificate
+            p[Keys.LOCAL_URL] = settings.localUrl
+            p[Keys.LOCAL_PINNED_CERT] = settings.localPinnedCertificate
         }
     }
 
@@ -195,5 +218,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         rtspPassword = this[Keys.RTSP_PASSWORD] ?: "",
         liveMode = LiveMode.entries.firstOrNull { it.name == this[Keys.LIVE_MODE] } ?: LiveMode.AUTO,
         pinnedCertificate = this[Keys.PINNED_CERT] ?: "",
+        localUrl = this[Keys.LOCAL_URL] ?: "",
+        localPinnedCertificate = this[Keys.LOCAL_PINNED_CERT] ?: "",
     )
 }
