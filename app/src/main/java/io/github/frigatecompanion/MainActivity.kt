@@ -3,6 +3,7 @@ package io.github.frigatecompanion
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import android.os.Build
@@ -17,6 +18,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.frigatecompanion.ui.lock.AppLockScreen
+import io.github.frigatecompanion.widget.CameraWidgetProvider
 import io.github.frigatecompanion.notify.NotificationController
 import io.github.frigatecompanion.ui.AppNavigation
 import io.github.frigatecompanion.ui.OpenRequest
@@ -80,6 +82,8 @@ class MainActivity : FragmentActivity() {
         container.appLock.onForeground()
         // A rede pode ter mudado com o app fechado: confere se o endereço local responde.
         container.addresses.refresh()
+        // Aproveita que o app abriu para atualizar a imagem dos widgets.
+        CameraWidgetProvider.updateAll(this)
         // Com o app aberto o Android sempre deixa iniciar o serviço: religa se ele tiver sido parado.
         container.scope.launch { NotificationController.sync(this@MainActivity) }
         container.scope.launch { container.updates.checkIfDue() }
@@ -91,7 +95,10 @@ class MainActivity : FragmentActivity() {
         if (!isChangingConfigurations) container.appLock.onBackground()
     }
 
-    private fun Intent.toOpenRequest(): OpenRequest? = when (getStringExtra(EXTRA_OPEN)) {
+    private fun Intent.toOpenRequest(): OpenRequest? = if (action == TileService.ACTION_QS_TILE_PREFERENCES) {
+        OpenRequest.NotificationSettings
+    } else when (getStringExtra(EXTRA_OPEN)) {
+        OPEN_LIVE -> getStringExtra(EXTRA_CAMERA)?.let { OpenRequest.Live(it) }
         OPEN_EVENT -> getStringExtra(EXTRA_EVENT_ID)?.let { OpenRequest.Event(it, getStringExtra(EXTRA_REVIEW_ID)) }
             ?: OpenRequest.Review
         OPEN_REVIEW -> OpenRequest.Review
@@ -108,5 +115,7 @@ class MainActivity : FragmentActivity() {
         const val OPEN_REVIEW = "review"
         const val OPEN_NOTIFICATION_SETTINGS = "notification_settings"
         const val OPEN_UPDATES = "updates"
+        const val OPEN_LIVE = "live"
+        const val EXTRA_CAMERA = "camera"
     }
 }

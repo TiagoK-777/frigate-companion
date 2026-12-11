@@ -49,6 +49,10 @@ pensada para o celular.
   horário próprio. O Android só revela o nome do Wi-Fi para apps com acesso à localização
   ("permitir o tempo todo" para funcionar com o app fechado); o app não usa o GPS. Dica: libere o app da otimização
   de bateria para o Android não derrubar a conexão com a tela desligada.
+- **Widget e Configurações rápidas**: widget na tela inicial com a última imagem de uma câmera
+  (tocar abre o ao vivo dela, botão para atualizar; também atualiza a cada 30 min e ao abrir o app).
+  Um bloco nas Configurações rápidas pausa as notificações por 1 hora ou retoma; segurar o bloco
+  abre os ajustes de notificação.
 - **Status do servidor**: versão do Frigate (com aviso de atualização), tempo ligado, uso de CPU,
   memória e GPU, velocidade e temperatura dos detectores com gráfico do histórico recente,
   armazenamento por disco, fps, qualidade da conexão, reconexões e espaço das gravações por
@@ -145,12 +149,11 @@ Feito:
 - [x] Bloqueio do app com digital / bloqueio de tela (opcional)
 - [x] Áudio bidirecional (backchannel do go2rtc)
 - [x] Endereço local opcional, trocando sozinho com a rede (Wi-Fi de casa vs. proxy)
+- [x] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas para pausar as notificações
 
 A fazer (mais importantes primeiro):
 
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
-- [ ] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas
-      para pausar as notificações
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Vários servidores Frigate

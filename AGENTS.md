@@ -46,7 +46,8 @@ app/src/main/java/io/github/frigatecompanion/
     AppLock.kt           bloqueio do app: ajustes e quando pedir a digital de novo
     CrashLog.kt          falhas gravadas em arquivo (handler de exceções) e histórico ApplicationExitInfo
   update/                atualização pelo GitHub Releases (UpdateManager, PackageInstaller)
-  notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers e WifiMonitor (SSID)
+  widget/                widget da câmera na tela inicial (RemoteViews) e escolha da câmera
+  notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers, WifiMonitor (SSID) e bloco de pausa (PauseTileService)
   ui/
     AppNavigation.kt     rotas + barra inferior
     cameras/             início (cards das câmeras)

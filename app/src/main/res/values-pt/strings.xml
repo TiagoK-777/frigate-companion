@@ -507,4 +507,15 @@
     <string name="connection_local_unreachable">Salvo. O endereço local não respondeu agora; o app tenta de novo quando a rede mudar.</string>
     <string name="connection_in_use_local">Em uso agora: endereço local</string>
     <string name="connection_in_use_main">Em uso agora: endereço principal</string>
+    <string name="widget_camera_label">Câmera</string>
+    <string name="widget_camera_description">Última imagem de uma câmera</string>
+    <string name="widget_pick_camera">Escolha a câmera do widget</string>
+    <string name="widget_refresh">Atualizar</string>
+    <string name="widget_updated">Atualizado às %1$s</string>
+    <string name="widget_updating">Atualizando…</string>
+    <string name="widget_offline">Não foi possível atualizar</string>
+    <string name="widget_no_cameras">Nenhuma câmera encontrada. Configure a conexão no app primeiro.</string>
+    <string name="tile_on">Avisos ligados</string>
+    <string name="tile_off">Avisos desligados</string>
+    <string name="tile_paused">Pausados até %1$s</string>
 </resources>

@@ -49,6 +49,10 @@ live cameras, events and continuous recording playback, built for the phone.
   schedule. Android only reveals the Wi-Fi name to apps with location access ("allow all the
   time" for it to work with the app closed); the app doesn't use GPS. Tip: let the app ignore battery optimization so
   Android doesn't drop the connection while the screen is off.
+- **Widget and Quick Settings**: home screen widget with the latest image of a camera (tap to
+  open its live view, button to refresh; it also refreshes every 30 min and when the app opens).
+  A Quick Settings tile pauses notifications for 1 hour or resumes them; long-press it to open the
+  notification settings.
 - **Server status**: Frigate version (with update notice), uptime, CPU, memory and GPU use,
   detector inference speed and temperature with a recent history chart, storage per disk,
   per-camera fps, connection quality, reconnects and recording usage, and enrichment speeds.
@@ -145,12 +149,11 @@ Done:
 - [x] App lock with fingerprint / screen lock (optional)
 - [x] Two-way audio (go2rtc backchannel)
 - [x] Optional local address, switching automatically with the network (home Wi-Fi vs. proxy)
+- [x] Home screen widget with a camera snapshot and a Quick Settings tile to pause notifications
 
 Next (most important first):
 
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
-- [ ] Home screen widget with a camera snapshot and a Quick Settings tile
-      to pause notifications
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Several Frigate servers

@@ -500,4 +500,16 @@
     <string name="connection_local_unreachable">Saved. The local address didn\'t respond right now; the app will try it again when the network changes.</string>
     <string name="connection_in_use_local">In use now: local address</string>
     <string name="connection_in_use_main">In use now: main address</string>
+    <string name="widget_camera_label">Camera</string>
+    <string name="widget_camera_description">Latest image from a camera</string>
+    <string name="widget_pick_camera">Choose a camera for the widget</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_updating">Updating…</string>
+    <string name="widget_offline">Couldn\'t update</string>
+    <string name="widget_no_cameras">No cameras found. Set up the connection in the app first.</string>
+    <string name="tile_label" translatable="false">Frigate</string>
+    <string name="tile_on">Alerts on</string>
+    <string name="tile_off">Alerts off</string>
+    <string name="tile_paused">Paused until %1$s</string>
 </resources>

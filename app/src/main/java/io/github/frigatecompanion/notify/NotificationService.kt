@@ -151,6 +151,8 @@ class NotificationService : Service() {
             container.notificationSettings.settings.collect { s ->
                 savedSettings = s
                 updatePresence()
+                // Pausa mudou (pelo app ou pela notificação): o bloco das Configurações rápidas acompanha.
+                PauseTileService.requestUpdate(this@NotificationService)
                 if (!s.enabled) {
                     stopSelf()
                     return@collect

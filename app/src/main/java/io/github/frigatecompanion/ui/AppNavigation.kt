@@ -104,6 +104,8 @@ sealed interface OpenRequest {
     data object Review : OpenRequest
     data object NotificationSettings : OpenRequest
     data object Updates : OpenRequest
+    /** Widget da câmera: abre o ao vivo dela. */
+    data class Live(val camera: String) : OpenRequest
 }
 
 /** [route] = padrão registrado no NavHost; [target] = para onde a aba navega. */
@@ -166,6 +168,9 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     launchSingleTop = true
                 }
                 OpenRequest.Updates -> navController.navigate(Routes.SETTINGS_UPDATES) {
+                    launchSingleTop = true
+                }
+                is OpenRequest.Live -> navController.navigate(Routes.live(request.camera)) {
                     launchSingleTop = true
                 }
             }
