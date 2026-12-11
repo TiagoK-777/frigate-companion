@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Bloco nas Configurações rápidas: tocar pausa as notificações por 1 hora (ou retoma, se já
+ * Bloco nas Configurações rápidas: tocar pausa as notificações pelo tempo da pausa configurado (ou retoma, se já
  * estiverem pausadas). Segurar o bloco abre os ajustes de notificação no app.
  */
 class PauseTileService : TileService() {
@@ -65,8 +65,6 @@ class PauseTileService : TileService() {
     }
 
     companion object {
-        const val PAUSE_MINUTES = 60
-
         /** Pede ao sistema para redesenhar o bloco (pausa mudou pelo app ou pela notificação). */
         fun requestUpdate(context: Context) {
             runCatching { requestListeningState(context, ComponentName(context, PauseTileService::class.java)) }
@@ -74,6 +72,6 @@ class PauseTileService : TileService() {
     }
 }
 
-/** Pausado = retoma agora (0); ativo = pausa por [PauseTileService.PAUSE_MINUTES] a partir de [now]. */
+/** Pausado = retoma agora (0); ativo = pausa pelo tempo da pausa configurado a partir de [now]. */
 internal fun nextPause(s: NotificationSettings, now: Long): Long =
-    if (s.isPaused(now)) 0 else now + PauseTileService.PAUSE_MINUTES * 60_000L
+    if (s.isPaused(now)) 0 else now + s.quickPauseMinutes * 60_000L

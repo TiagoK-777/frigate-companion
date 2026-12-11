@@ -5,6 +5,8 @@ import java.time.format.TextStyle
 import io.github.frigatecompanion.plural
 import io.github.frigatecompanion.str
 import io.github.frigatecompanion.R
+import io.github.frigatecompanion.data.QUICK_PAUSE_OPTIONS
+import io.github.frigatecompanion.data.formatDuration
 import androidx.compose.ui.res.stringResource
 import android.Manifest
 import androidx.compose.foundation.layout.Spacer
@@ -120,7 +122,6 @@ import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 
 private val COOLDOWN_OPTIONS = listOf(0, 1, 2, 5, 10, 15, 30)
-private val PAUSE_OPTIONS = listOf(30, 60, 120, 240, 480)
 private val AWAY_DELAY_OPTIONS = listOf(0, 1, 3, 5, 10, 15, 30)
 
 private enum class Sheet { CAMERAS, LABELS, ZONES }
@@ -191,7 +192,7 @@ fun NotificationSettingsScreen(
     var awayDialog by remember { mutableStateOf(false) }
     var awayDelayDialog by remember { mutableStateOf(false) }
     var cooldownDialog by remember { mutableStateOf(false) }
-    var pauseDialog by remember { mutableStateOf(false) }
+    var quickPauseDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -360,13 +361,25 @@ fun NotificationSettingsScreen(
                         },
                     )
                 } else {
+                    // Pausa pelo mesmo tempo do botão da notificação e do bloco das Configurações rápidas.
                     NavRow(
-                        title = stringResource(R.string.notif_pause),
+                        title = stringResource(R.string.pause_for, formatDuration(s.quickPauseMinutes)),
                         subtitle = stringResource(R.string.notif_pause_desc),
                         icon = Icons.Filled.NotificationsPaused,
-                        onClick = { pauseDialog = true },
+                        onClick = {
+                            val until = System.currentTimeMillis() + s.quickPauseMinutes * 60_000L
+                            update { it.copy(pausedUntil = until) }
+                        },
                     )
                 }
+            }
+            item(key = "pause-duration") {
+                NavRow(
+                    title = stringResource(R.string.notif_quick_pause),
+                    subtitle = stringResource(R.string.notif_quick_pause_value, formatDuration(s.quickPauseMinutes)),
+                    icon = Icons.Filled.Timer,
+                    onClick = { quickPauseDialog = true },
+                )
             }
 
             // ---------- Em casa e fora ----------
@@ -552,6 +565,17 @@ fun NotificationSettingsScreen(
             null -> Unit
         }
 
+        if (quickPauseDialog) {
+            ChoiceDialog(
+                title = stringResource(R.string.notif_quick_pause),
+                text = stringResource(R.string.notif_quick_pause_desc),
+                options = QUICK_PAUSE_OPTIONS,
+                selected = s.quickPauseMinutes,
+                label = ::durationLabel,
+                onDismiss = { quickPauseDialog = false },
+                onSelect = { v -> update { it.copy(quickPauseMinutes = v) }; quickPauseDialog = false },
+            )
+        }
         if (cooldownDialog) {
             ChoiceDialog(
                 title = stringResource(R.string.notif_cooldown),
@@ -593,21 +617,6 @@ fun NotificationSettingsScreen(
                 label = ::awayDelayLabel,
                 onDismiss = { awayDelayDialog = false },
                 onSelect = { v -> update { it.copy(awayDelayMinutes = v) }; awayDelayDialog = false },
-            )
-        }
-        if (pauseDialog) {
-            ChoiceDialog(
-                title = stringResource(R.string.notif_pause_title),
-                text = null,
-                options = PAUSE_OPTIONS,
-                selected = null,
-                label = ::durationLabel,
-                onDismiss = { pauseDialog = false },
-                onSelect = { minutes ->
-                    val until = System.currentTimeMillis() + minutes * 60_000L
-                    update { it.copy(pausedUntil = until) }
-                    pauseDialog = false
-                },
             )
         }
     }
@@ -841,11 +850,7 @@ private fun zoneLabel(key: String): String =
 
 private fun cooldownLabel(minutes: Int) = if (minutes == 0) str(R.string.cooldown_none) else str(R.string.cooldown_value, durationLabel(minutes))
 
-private fun durationLabel(minutes: Int) = when {
-    minutes < 60 -> "$minutes min"
-    minutes % 60 == 0 -> "${minutes / 60} h"
-    else -> "${minutes / 60} h ${minutes % 60} min"
-}
+private fun durationLabel(minutes: Int) = formatDuration(minutes)
 
 /** "Sempre", "Todos os dias, 22h às 6h", "Seg. a sex., 8h às 18h" ou "40 h por semana". */
 fun describeSchedule(schedule: NotificationSchedule): String {
@@ -950,5 +955,5 @@ private suspend fun sendTest(context: Context, withImage: Boolean) {
     } else {
         null
     }
-    Notifier.showReview(context, review, image)
+    Notifier.showReview(context, review, image, context.container.notificationSettings.current().quickPauseMinutes)
 }

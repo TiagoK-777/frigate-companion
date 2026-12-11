@@ -51,7 +51,7 @@ pensada para o celular.
   de bateria para o Android não derrubar a conexão com a tela desligada.
 - **Widget e Configurações rápidas**: widget na tela inicial com a última imagem de uma câmera
   (tocar abre o ao vivo dela, botão para atualizar; também atualiza a cada 30 min e ao abrir o app).
-  Um bloco nas Configurações rápidas pausa as notificações por 1 hora ou retoma; segurar o bloco
+  Um bloco nas Configurações rápidas pausa as notificações (pelo tempo da pausa definido no app) ou retoma; segurar o bloco
   abre os ajustes de notificação.
 - **Status do servidor**: versão do Frigate (com aviso de atualização), tempo ligado, uso de CPU,
   memória e GPU, velocidade e temperatura dos detectores com gráfico do histórico recente,

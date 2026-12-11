@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.frigatecompanion.MainActivity
 import io.github.frigatecompanion.R
+import io.github.frigatecompanion.data.formatDuration
 import io.github.frigatecompanion.data.ReviewMessage
 import io.github.frigatecompanion.data.prettyCameraName
 import io.github.frigatecompanion.ui.components.Labels
@@ -86,6 +87,7 @@ object Notifier {
         context: Context,
         status: MonitorStatus,
         pausedUntil: Long,
+        pauseMinutes: Int,
         presence: String? = null,
     ): android.app.Notification {
         val paused = pausedUntil > System.currentTimeMillis()
@@ -104,13 +106,14 @@ object Notifier {
         if (paused) {
             builder.addAction(0, str(R.string.resume_notifications), NotificationActions.resume(context))
         } else {
-            builder.addAction(0, str(R.string.pause_one_hour), NotificationActions.snooze(context, 60))
+            builder.addAction(0, str(R.string.pause_for, formatDuration(pauseMinutes)), NotificationActions.snooze(context, pauseMinutes))
         }
         return builder.build()
     }
 
     /** Mostra uma revisão; [image] é o quadro da detecção, se houver. */
-    fun showReview(context: Context, review: ReviewMessage, image: Bitmap?) {
+    /** [pauseMinutes] = duração do botão "Pausar" (tempo da pausa dos ajustes). */
+    fun showReview(context: Context, review: ReviewMessage, image: Bitmap?, pauseMinutes: Int) {
         if (!canPost(context)) return
         val alert = review.severity == ReviewMessage.ALERT
         // Um aviso por objeto: a mesma revisão pode avisar de novo quando chega outra passagem.
@@ -131,7 +134,7 @@ object Notifier {
                 openApp(context, if (eventId != null) MainActivity.OPEN_EVENT else MainActivity.OPEN_REVIEW, eventId, id, review.id),
             )
             .addAction(0, str(R.string.mark_reviewed), NotificationActions.markReviewed(context, review.id, id))
-            .addAction(0, str(R.string.pause_one_hour), NotificationActions.snooze(context, 60))
+            .addAction(0, str(R.string.pause_for, formatDuration(pauseMinutes)), NotificationActions.snooze(context, pauseMinutes))
         if (image != null) {
             builder.setLargeIcon(image)
                 .setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))

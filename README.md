@@ -51,7 +51,7 @@ live cameras, events and continuous recording playback, built for the phone.
   Android doesn't drop the connection while the screen is off.
 - **Widget and Quick Settings**: home screen widget with the latest image of a camera (tap to
   open its live view, button to refresh; it also refreshes every 30 min and when the app opens).
-  A Quick Settings tile pauses notifications for 1 hour or resumes them; long-press it to open the
+  A Quick Settings tile pauses notifications (for the pause duration set in the app) or resumes them; long-press it to open the
   notification settings.
 - **Server status**: Frigate version (with update notice), uptime, CPU, memory and GPU use,
   detector inference speed and temperature with a recent history chart, storage per disk,

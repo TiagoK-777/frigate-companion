@@ -89,6 +89,8 @@ data class NotificationSettings(
     val showImage: Boolean = true,
     /** Pausadas até este instante (milissegundos Unix); 0 = não pausadas. */
     val pausedUntil: Long = 0,
+    /** Tempo da pausa: o "Pausar" dos ajustes, o botão das notificações e o bloco das Configurações rápidas. */
+    val quickPauseMinutes: Int = DEFAULT_QUICK_PAUSE,
     /** Redes Wi-Fi (SSID) de casa. Vazio = modo em casa / fora desligado. */
     val homeSsids: Set<String> = emptySet(),
     /** O que muda quando o celular não está no Wi-Fi de casa. */
@@ -384,4 +386,17 @@ class ReviewTracker(private val gate: NotificationGate = NotificationGate()) {
         const val MAX_ACTIVE = 100
         const val MAX_OBJECTS = 500
     }
+}
+
+/** Tempo da pausa padrão (minutos). */
+const val DEFAULT_QUICK_PAUSE = 60
+
+/** Opções do tempo da pausa, em minutos. */
+val QUICK_PAUSE_OPTIONS = listOf(15, 30, 60, 120, 240, 480)
+
+/** "30 min", "2 h", "1 h 30 min". */
+fun formatDuration(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} h"
+    else -> "${minutes / 60} h ${minutes % 60} min"
 }

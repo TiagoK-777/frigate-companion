@@ -184,7 +184,6 @@
     <string name="service_presence_tap">%1$s · toque para ajustar</string>
     <string name="service_tap">Toque para ajustar as notificações</string>
     <string name="resume_notifications">Retomar</string>
-    <string name="pause_one_hour">Pausar 1 h</string>
     <string name="presence_home">Em casa</string>
     <string name="presence_away">Fora de casa</string>
     <string name="install_no_confirmation">O Android não abriu a confirmação da instalação</string>
@@ -379,7 +378,6 @@
     <string name="schedule_follows_default_short">Segue o horário padrão</string>
     <string name="notif_paused_until">Pausadas até %1$s</string>
     <string name="notif_paused_desc">Nenhum aviso até lá</string>
-    <string name="notif_pause">Pausar por um tempo</string>
     <string name="notif_pause_desc">Silencia tudo e volta sozinho</string>
     <string name="notif_home_away">Em casa e fora</string>
     <string name="notif_home_wifi">Wi-Fi de casa</string>
@@ -411,7 +409,6 @@
     <string name="notif_cooldown_desc">Depois de um aviso, a mesma câmera fica em silêncio por este tempo.</string>
     <string name="notif_away_mode_desc">Fora do Wi-Fi de casa. Câmeras, objetos, zonas e intervalo continuam valendo.</string>
     <string name="notif_away_delay_desc">Quanto tempo longe do Wi-Fi de casa até valerem as regras de fora. Evita trocar o modo numa queda rápida do Wi-Fi.</string>
-    <string name="notif_pause_title">Pausar notificações</string>
     <string name="home_dialog_desc">Conectado a uma destas redes, vale o horário normal. Fora delas, valem as regras de fora de casa.</string>
     <string name="home_remove">Remover %1$s</string>
     <string name="home_add">Adicionar %1$s</string>
@@ -518,4 +515,8 @@
     <string name="tile_on">Avisos ligados</string>
     <string name="tile_off">Avisos desligados</string>
     <string name="tile_paused">Pausados até %1$s</string>
+    <string name="pause_for">Pausar %1$s</string>
+    <string name="notif_quick_pause">Tempo da pausa</string>
+    <string name="notif_quick_pause_value">%1$s · também no botão da notificação e no bloco das Configurações rápidas</string>
+    <string name="notif_quick_pause_desc">Vale para o Pausar daqui, o botão Pausar das notificações e o bloco das Configurações rápidas.</string>
 </resources>

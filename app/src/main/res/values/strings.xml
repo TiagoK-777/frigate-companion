@@ -183,7 +183,6 @@
     <string name="service_presence_tap">%1$s · tap to adjust</string>
     <string name="service_tap">Tap to adjust notifications</string>
     <string name="resume_notifications">Resume</string>
-    <string name="pause_one_hour">Pause 1 h</string>
     <string name="presence_home">At home</string>
     <string name="presence_away">Away</string>
     <string name="install_no_confirmation">Android did not open the installation prompt</string>
@@ -374,7 +373,6 @@
     <string name="schedule_follows_default_short">Follows the default schedule</string>
     <string name="notif_paused_until">Paused until %1$s</string>
     <string name="notif_paused_desc">No notifications until then</string>
-    <string name="notif_pause">Pause for a while</string>
     <string name="notif_pause_desc">Silences everything and resumes on its own</string>
     <string name="notif_home_away">Home and away</string>
     <string name="notif_home_wifi">Home Wi-Fi</string>
@@ -406,7 +404,6 @@
     <string name="notif_cooldown_desc">After a notification, the same camera stays silent for this long.</string>
     <string name="notif_away_mode_desc">Away from the home Wi-Fi. Camera, object, zone and interval settings still apply.</string>
     <string name="notif_away_delay_desc">How long away from the home Wi-Fi before the away rules apply. Avoids switching modes on a brief Wi-Fi drop.</string>
-    <string name="notif_pause_title">Pause notifications</string>
     <string name="home_dialog_desc">When connected to one of these networks, the normal schedule applies. Elsewhere, the away rules apply.</string>
     <string name="home_remove">Remove %1$s</string>
     <string name="home_add">Add %1$s</string>
@@ -512,4 +509,8 @@
     <string name="tile_on">Alerts on</string>
     <string name="tile_off">Alerts off</string>
     <string name="tile_paused">Paused until %1$s</string>
+    <string name="pause_for">Pause %1$s</string>
+    <string name="notif_quick_pause">Pause duration</string>
+    <string name="notif_quick_pause_value">%1$s · also the notification button and the Quick Settings tile</string>
+    <string name="notif_quick_pause_desc">Used by Pause here, by the Pause button on notifications and by the Quick Settings tile.</string>
 </resources>

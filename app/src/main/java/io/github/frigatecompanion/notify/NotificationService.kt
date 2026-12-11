@@ -131,7 +131,7 @@ class NotificationService : Service() {
         ServiceCompat.startForeground(
             this,
             Notifier.SERVICE_NOTIFICATION_ID,
-            Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, presenceLabel()),
+            Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, settings.quickPauseMinutes, presenceLabel()),
             type,
         )
         if (!started) {
@@ -267,7 +267,7 @@ class NotificationService : Service() {
 
     private suspend fun notify(review: ReviewMessage) {
         val image = if (settings.showImage) loadImage(review) else null
-        Notifier.showReview(this, review, image)
+        Notifier.showReview(this, review, image, settings.quickPauseMinutes)
     }
 
     /** Quadro da detecção com a caixa; se falhar, a miniatura do objeto ou a da revisão. */
@@ -313,7 +313,7 @@ class NotificationService : Service() {
         try {
             NotificationManagerCompat.from(this).notify(
                 Notifier.SERVICE_NOTIFICATION_ID,
-                Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, presenceLabel()),
+                Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, settings.quickPauseMinutes, presenceLabel()),
             )
         } catch (e: SecurityException) {
             // Sem permissão: o Android ainda mostra o aviso do serviço na gaveta de tarefas ativas.
