@@ -155,6 +155,7 @@ A fazer (mais importantes primeiro):
 
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Câmeras favoritas no início (guardado só no celular)
+- [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria

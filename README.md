@@ -155,6 +155,7 @@ Next (most important first):
 
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] Favorite cameras on the home screen (stored on the phone only)
+- [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
