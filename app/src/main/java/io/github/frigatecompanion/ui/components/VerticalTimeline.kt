@@ -67,7 +67,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import io.github.frigatecompanion.R
 import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.RecordingRange

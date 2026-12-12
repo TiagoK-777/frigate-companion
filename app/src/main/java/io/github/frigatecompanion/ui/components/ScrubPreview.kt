@@ -1,7 +1,6 @@
 package io.github.frigatecompanion.ui.components
 
 import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
 import android.view.ViewGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,9 +47,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.bitmapConfig
+import coil3.toBitmap
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.PreviewClip
 import io.github.frigatecompanion.data.PreviewFrame
@@ -147,7 +149,7 @@ fun ScrubPreview(
                     .allowHardware(false)
                     .build()
                 val result = context.imageLoader.execute(request) as? SuccessResult
-                (result?.drawable as? BitmapDrawable)?.bitmap?.let { frameImage = it.asImageBitmap() }
+                result?.image?.toBitmap()?.let { frameImage = it.asImageBitmap() }
             }
     }
     LaunchedEffect(time == null) { if (time == null) frameImage = null }

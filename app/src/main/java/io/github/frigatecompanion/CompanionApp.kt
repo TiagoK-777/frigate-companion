@@ -2,8 +2,11 @@ package io.github.frigatecompanion
 
 import android.app.Application
 import android.content.Context
-import coil.ImageLoader
-import coil.ImageLoaderFactory
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
 import io.github.frigatecompanion.data.CameraStore
 import io.github.frigatecompanion.data.ClipDownloader
 import io.github.frigatecompanion.data.AddressSelector
@@ -42,7 +45,7 @@ class AppContainer(context: Context) {
     val presenceStatus = MutableStateFlow<PresenceStatus?>(null)
 }
 
-class CompanionApp : Application(), ImageLoaderFactory {
+class CompanionApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -54,9 +57,12 @@ class CompanionApp : Application(), ImageLoaderFactory {
         container = AppContainer(this)
     }
 
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
-            .okHttpClient(container.api.client)
+    // Coil 3: o 2.x lançava uma corrotina durante a composição do AsyncImage e, numa LazyColumn,
+    // às vezes derrubava o app com "Unsupported concurrent change during composition".
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            // Mídia autenticada: o cliente do FrigateApi injeta o JWT.
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.api.client })) }
             .crossfade(true)
             .build()
 
