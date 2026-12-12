@@ -218,7 +218,7 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                 state.error != null && state.items.isEmpty() -> MessageState(
                     icon = Icons.Filled.CloudOff,
                     message = state.error.orEmpty(),
-                    actionLabel = "Tentar novamente",
+                    actionLabel = stringResource(R.string.retry),
                     onAction = vm::refresh,
                 )
                 state.items.isEmpty() && !state.loading -> MessageState(
