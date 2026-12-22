@@ -153,10 +153,13 @@ Done:
 
 Next (most important first):
 
+- [ ] Camera or server offline alert
+- [ ] Camera controls: turn detection, recording, snapshots, audio or the whole camera on and off
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
+- [ ] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
+- [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)
-- [ ] Encrypted password storage (Android Keystore)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
 

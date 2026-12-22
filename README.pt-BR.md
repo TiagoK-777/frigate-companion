@@ -153,10 +153,13 @@ Feito:
 
 A fazer (mais importantes primeiro):
 
+- [ ] Alerta de câmera ou servidor fora do ar
+- [ ] Controles da câmera: ligar e desligar detecção, gravação, fotos, áudio ou a câmera inteira
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
+- [ ] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
+- [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
-- [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
 
