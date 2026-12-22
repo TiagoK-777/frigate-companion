@@ -99,6 +99,20 @@ data class NotificationSettings(
     val awaySchedule: NotificationSchedule = NotificationSchedule(),
     /** Minutos longe do Wi-Fi de casa até contar como fora (0 = na hora). */
     val awayDelayMinutes: Int = 3,
+    /**
+     * Avisar câmera fora do ar. Não segue o horário (queda de madrugada é a que mais
+     * importa), mas respeita a pausa e o filtro de câmeras.
+     */
+    val offlineCameras: Boolean = true,
+    /** Avisar quando o Frigate para de responder (mesmas regras). */
+    val offlineServer: Boolean = true,
+    /** Minutos seguidos fora do ar até avisar. */
+    val offlineDelayMinutes: Int = 2,
+    /** Avisar CPU ou memória do servidor acima do limite por alguns minutos ([UsageTracker]). */
+    val highUsageAlerts: Boolean = false,
+    /** Limites em % de uso. */
+    val cpuLimit: Int = 90,
+    val memLimit: Int = 90,
 ) {
     val homeAwayEnabled: Boolean get() = homeSsids.isNotEmpty()
 

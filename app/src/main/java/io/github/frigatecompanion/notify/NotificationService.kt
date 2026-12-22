@@ -11,8 +11,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -25,7 +28,11 @@ import io.github.frigatecompanion.data.PresenceStatus
 import io.github.frigatecompanion.data.PresenceTracker
 import io.github.frigatecompanion.data.WifiState
 import io.github.frigatecompanion.data.NotificationSettings
+import io.github.frigatecompanion.data.OfflineTracker
 import io.github.frigatecompanion.data.ReviewMessage
+import io.github.frigatecompanion.data.ServerStats
+import io.github.frigatecompanion.data.UsageTracker
+import io.github.frigatecompanion.data.parseStatsMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -157,6 +164,7 @@ class NotificationService : Service() {
                     stopSelf()
                     return@collect
                 }
+                clearDisabledAlerts()
                 schedulePauseEnd(s.pausedUntil)
                 refreshServiceNotification()
             }
@@ -174,6 +182,8 @@ class NotificationService : Service() {
             if (!connection.isConfigured) {
                 setStatus(MonitorStatus(MonitorStatus.State.NOT_CONFIGURED))
             } else {
+                offline.restore(container.notificationSettings.offlineNotified())
+                clearDisabledAlerts()
                 connect()
                 runCatching { connectivity.registerDefaultNetworkCallback(networkCallback) }
                 // Trocou entre o endereço local e o principal: reconecta no novo.
@@ -224,13 +234,21 @@ class NotificationService : Service() {
                 if (socket !== webSocket) return@launch
                 attempt = 0
                 setStatus(MonitorStatus(MonitorStatus.State.CONNECTED))
+                onServerConnected()
             }
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
-            // O /ws também manda estatísticas e estados das câmeras: descarta pelo texto o que não é
+            // O /ws também manda os estados das câmeras: descarta pelo texto o que não é
             // revisão nem objeto rastreado antes de interpretar o JSON inteiro.
+            // As estatísticas (uma vez por minuto) trazem as câmeras sem vídeo e o uso do servidor.
             val now = System.currentTimeMillis()
+            if ((settings.offlineCameras || settings.highUsageAlerts) && text.contains("\"stats\"")) {
+                parseStatsMessage(text)?.let { stats ->
+                    scope.launch { if (socket === webSocket) onStats(stats) }
+                    return
+                }
+            }
             val toNotify = when {
                 text.contains("\"reviews\"") ->
                     listOfNotNull(ReviewMessage.fromWebSocket(text)?.let { tracker.onReview(it, settings, now) })
@@ -247,18 +265,24 @@ class NotificationService : Service() {
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            lost(webSocket, null)
+            lost(webSocket, null, serverDown = true)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            lost(webSocket, response?.let { "HTTP ${it.code}" } ?: t.javaClass.simpleName)
+            lost(
+                webSocket,
+                response?.let { "HTTP ${it.code}" } ?: t.javaClass.simpleName,
+                // Respondeu, mesmo recusando (ex.: 401): está no ar. 5xx = proxy no ar, Frigate não.
+                serverDown = response == null || response.code >= 500,
+            )
         }
 
-        private fun lost(webSocket: WebSocket, error: String?) {
+        private fun lost(webSocket: WebSocket, error: String?, serverDown: Boolean) {
             scope.launch {
                 if (socket !== webSocket) return@launch
                 socket = null
                 scheduleReconnect(error)
+                onServerFailure(serverDown)
             }
         }
     }
@@ -298,6 +322,122 @@ class NotificationService : Service() {
             inPreferredConfig = Bitmap.Config.RGB_565
         }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
+    // ---------- Câmera ou servidor fora do ar, uso alto ----------
+
+    private val offline = OfflineTracker()
+    private var offlineCheck: Job? = null
+    /** Rede em que a última conexão funcionou, e se ela tinha internet. */
+    private var connectedNetwork: Network? = null
+    private var connectedWithInternet = false
+
+    private val cpuUsage = UsageTracker()
+    private val memUsage = UsageTracker()
+
+    private fun onStats(stats: ServerStats) {
+        if (stats.cameras.isNotEmpty()) onCameraStates(stats.cameras.associate { it.name to it.offline })
+        val s = settings
+        if (!s.highUsageAlerts) return
+        onUsage(cpuUsage, stats.cpuPercent, s.cpuLimit, memory = false)
+        onUsage(memUsage, stats.memPercent, s.memLimit, memory = true)
+    }
+
+    private fun onUsage(tracker: UsageTracker, percent: Double?, limit: Int, memory: Boolean) {
+        when (tracker.onSample(percent, limit, SystemClock.elapsedRealtime())) {
+            UsageTracker.Result.DUE -> if (percent != null && canAlert()) {
+                Notifier.showHighUsage(this, memory, percent.toInt(), (UsageTracker.HOLD / 60_000).toInt())
+                tracker.markAlerted()
+            }
+            UsageTracker.Result.NORMAL -> Notifier.cancelHighUsage(this, memory)
+            UsageTracker.Result.NONE -> Unit
+        }
+    }
+
+    private fun onCameraStates(cameras: Map<String, Boolean>) {
+        val s = settings
+        if (!s.offlineCameras || offlineCheck?.isActive == true) return
+        val watched = if (s.cameras.isEmpty()) cameras else cameras.filterKeys { it in s.cameras }
+        val step = offline.onCameras(watched, SystemClock.elapsedRealtime(), s.offlineDelayMinutes * 60_000L)
+        step.recovered.forEach { Notifier.showOffline(this, it, online = true) }
+        step.gone.forEach { Notifier.cancelOffline(this, it) }
+        offlineCheck = scope.launch {
+            if (step.recovered.isNotEmpty() || step.gone.isNotEmpty()) saveOffline()
+            // Pausado ou sem permissão: continua pendente e avisa depois, se ainda estiver fora.
+            if (step.due.isNotEmpty() && canAlert()) alertCameras(step.due)
+        }
+    }
+
+    private suspend fun alertCameras(due: List<String>) {
+        // Câmera desligada de propósito também fica sem quadros: confere na configuração atual.
+        val cameras = container.cameras.refresh().getOrNull() ?: return
+        val enabled = cameras.filter { it.enabled }.map { it.name }.toSet()
+        if (!canAlert() || !settings.offlineCameras) return
+        val (down, disabled) = due.partition { it in enabled }
+        disabled.forEach { offline.postpone(it, SystemClock.elapsedRealtime() + DISABLED_RECHECK_MS) }
+        down.forEachIndexed { i, camera ->
+            Notifier.showOffline(this, camera, silent = i > 0)
+            offline.markAlerted(camera)
+        }
+        if (down.isNotEmpty()) saveOffline()
+    }
+
+    private fun onServerConnected() {
+        connectedNetwork = connectivity.activeNetwork
+        connectedWithInternet = hasInternet(connectedNetwork)
+        if (offline.onServerConnected()) {
+            Notifier.showOffline(this, null, online = true)
+            scope.launch { saveOffline() }
+        }
+    }
+
+    private fun onServerFailure(serverDown: Boolean) {
+        val s = settings
+        val due = offline.onServerFailure(
+            SystemClock.elapsedRealtime(),
+            s.offlineDelayMinutes * 60_000L,
+            reliable = serverDown && s.offlineServer && !networkSuspended() && onConnectedNetwork(),
+        )
+        if (!due || !canAlert()) return
+        Notifier.showOffline(this, null)
+        offline.markAlerted(OfflineTracker.SERVER)
+        scope.launch { saveOffline() }
+    }
+
+    /**
+     * O celular continua na mesma rede em que o Frigate respondia. Em outra rede (saiu de casa, por
+     * exemplo) o endereço pode simplesmente não ser alcançável; sem internet, o problema é a rede.
+     */
+    private fun onConnectedNetwork(): Boolean {
+        val network = connectivity.activeNetwork ?: return false
+        return network == connectedNetwork && (hasInternet(network) || !connectedWithInternet)
+    }
+
+    private fun hasInternet(network: Network?): Boolean =
+        connectivity.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    /** Celular dormindo (Doze) sem a liberação de bateria: o Android corta a rede do app. */
+    private fun networkSuspended(): Boolean {
+        val power = getSystemService(PowerManager::class.java)
+        return power.isDeviceIdleMode && !power.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun canAlert(): Boolean =
+        !settings.isPaused(System.currentTimeMillis()) && Notifier.canPost(this)
+
+    private suspend fun saveOffline() = container.notificationSettings.saveOfflineNotified(offline.alerted)
+
+    /** Avisos desligados nos ajustes: esquece as quedas e tira os que ninguém mais vai atualizar. */
+    private suspend fun clearDisabledAlerts() {
+        val s = container.notificationSettings.current()
+        if (!s.highUsageAlerts) {
+            listOf(cpuUsage, memUsage).forEach { it.clear() }
+            listOf(false, true).forEach { Notifier.cancelHighUsage(this, memory = it) }
+        }
+        val before = offline.alerted
+        if (!s.offlineCameras) offline.clearCameras().forEach { Notifier.cancelOffline(this, it) }
+        if (!s.offlineServer && offline.onServerConnected()) Notifier.cancelOffline(this, null)
+        if (offline.alerted != before) saveOffline()
     }
 
     // ---------- Estado ----------
@@ -368,6 +508,8 @@ class NotificationService : Service() {
     }
 
     private companion object {
+        /** De quanto em quanto tempo rever uma câmera desligada no Frigate. */
+        const val DISABLED_RECHECK_MS = 15 * 60_000L
         val BACKOFF_SECONDS = longArrayOf(2, 5, 10, 30, 60)
     }
 }

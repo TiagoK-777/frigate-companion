@@ -519,4 +519,32 @@
     <string name="notif_quick_pause">Tempo da pausa</string>
     <string name="notif_quick_pause_value">%1$s · também no botão da notificação e no bloco das Configurações rápidas</string>
     <string name="notif_quick_pause_desc">Vale para o Pausar daqui, o botão Pausar das notificações e o bloco das Configurações rápidas.</string>
+
+    <!-- Câmera ou servidor fora do ar -->
+    <string name="offline_alerts">Câmera ou servidor fora do ar</string>
+    <string name="channel_offline_desc">Câmeras sem vídeo ou Frigate sem responder</string>
+    <string name="offline_camera_title">%1$s está fora do ar</string>
+    <string name="offline_camera_text">Nenhum vídeo está chegando ao Frigate</string>
+    <string name="offline_server_title">O Frigate não está respondendo</string>
+    <string name="offline_server_text">O celular está conectado, mas não alcança o servidor. Confira o Frigate e a rede dele.</string>
+    <string name="online_camera_title">%1$s voltou</string>
+    <string name="online_server_title">O Frigate voltou a responder</string>
+    <string name="notif_system">Câmeras e servidor</string>
+    <string name="notif_offline_cameras">Câmera fora do ar</string>
+    <string name="notif_offline_cameras_desc">A qualquer hora, sem seguir o horário; segue o filtro de câmeras</string>
+    <string name="notif_offline_server">Servidor fora do ar</string>
+    <string name="notif_offline_server_desc">Quando o Frigate para de responder, a qualquer hora</string>
+    <string name="usage_alerts">Uso alto de CPU ou memória</string>
+    <string name="channel_usage_desc">CPU ou memória do servidor acima do limite por vários minutos</string>
+    <string name="notif_usage_desc">Quando o servidor passa 5 minutos seguidos acima do limite</string>
+    <string name="usage_cpu_title">CPU do servidor em %1$d%%</string>
+    <string name="usage_mem_title">Memória do servidor em %1$d%%</string>
+    <string name="usage_text">Acima do limite há pelo menos %1$s</string>
+    <string name="notif_cpu_limit">Limite de CPU</string>
+    <string name="notif_mem_limit">Limite de memória</string>
+    <string name="usage_limit_value">%1$d%% ou mais</string>
+    <string name="notif_offline_delay">Tempo até avisar que caiu</string>
+    <string name="notif_offline_delay_desc">Quanto tempo a câmera ou o servidor precisa ficar fora do ar até avisar. Evita avisos em quedas rápidas e ao reiniciar o Frigate.</string>
+    <string name="offline_delay_value">Depois de %1$s fora do ar</string>
+    <string name="notif_sound_offline">Som e vibração do aviso de fora do ar</string>
 </resources>

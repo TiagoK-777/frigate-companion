@@ -67,7 +67,11 @@ import androidx.compose.material.icons.filled.NotificationsPaused
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.EditCalendar
@@ -123,6 +127,9 @@ import java.time.DayOfWeek
 
 private val COOLDOWN_OPTIONS = listOf(0, 1, 2, 5, 10, 15, 30)
 private val AWAY_DELAY_OPTIONS = listOf(0, 1, 3, 5, 10, 15, 30)
+
+private val USAGE_LIMIT_OPTIONS = listOf(70, 80, 85, 90, 95)
+private val OFFLINE_DELAY_OPTIONS = listOf(1, 2, 5, 10, 15, 30)
 
 private enum class Sheet { CAMERAS, LABELS, ZONES }
 
@@ -191,6 +198,9 @@ fun NotificationSettingsScreen(
     var homeDialog by remember { mutableStateOf(false) }
     var awayDialog by remember { mutableStateOf(false) }
     var awayDelayDialog by remember { mutableStateOf(false) }
+    var offlineDelayDialog by remember { mutableStateOf(false) }
+    var cpuLimitDialog by remember { mutableStateOf(false) }
+    var memLimitDialog by remember { mutableStateOf(false) }
     var cooldownDialog by remember { mutableStateOf(false) }
     var quickPauseDialog by remember { mutableStateOf(false) }
 
@@ -284,7 +294,7 @@ fun NotificationSettingsScreen(
                     onCheckedChange = { v -> update { it.copy(detections = v) } },
                 )
             }
-            if (!s.alerts && !s.detections) {
+            if (!s.alerts && !s.detections && !s.offlineCameras && !s.offlineServer && !s.highUsageAlerts) {
                 item(key = "warn-none") {
                     WarningRow(
                         title = stringResource(R.string.notif_nothing),
@@ -322,6 +332,64 @@ fun NotificationSettingsScreen(
                     enabled = hasZones,
                     onClick = { sheet = Sheet.ZONES },
                 )
+            }
+
+            // ---------- Câmeras e servidor ----------
+            item(key = "h-system") { SectionHeader(stringResource(R.string.notif_system)) }
+            item(key = "offline-cameras") {
+                SwitchRow(
+                    title = stringResource(R.string.notif_offline_cameras),
+                    subtitle = stringResource(R.string.notif_offline_cameras_desc),
+                    icon = Icons.Filled.VideocamOff,
+                    checked = s.offlineCameras,
+                    onCheckedChange = { v -> update { it.copy(offlineCameras = v) } },
+                )
+            }
+            item(key = "offline-server") {
+                SwitchRow(
+                    title = stringResource(R.string.notif_offline_server),
+                    subtitle = stringResource(R.string.notif_offline_server_desc),
+                    icon = Icons.Filled.CloudOff,
+                    checked = s.offlineServer,
+                    onCheckedChange = { v -> update { it.copy(offlineServer = v) } },
+                )
+            }
+            if (s.offlineCameras || s.offlineServer) {
+                item(key = "offline-delay") {
+                    NavRow(
+                        title = stringResource(R.string.notif_offline_delay),
+                        subtitle = offlineDelayLabel(s.offlineDelayMinutes),
+                        icon = Icons.Filled.Timer,
+                        onClick = { offlineDelayDialog = true },
+                    )
+                }
+            }
+            item(key = "usage") {
+                SwitchRow(
+                    title = stringResource(R.string.usage_alerts),
+                    subtitle = stringResource(R.string.notif_usage_desc),
+                    icon = Icons.Filled.Memory,
+                    checked = s.highUsageAlerts,
+                    onCheckedChange = { v -> update { it.copy(highUsageAlerts = v) } },
+                )
+            }
+            if (s.highUsageAlerts) {
+                item(key = "cpu-limit") {
+                    NavRow(
+                        title = stringResource(R.string.notif_cpu_limit),
+                        subtitle = usageLimitLabel(s.cpuLimit),
+                        icon = Icons.Filled.Speed,
+                        onClick = { cpuLimitDialog = true },
+                    )
+                }
+                item(key = "mem-limit") {
+                    NavRow(
+                        title = stringResource(R.string.notif_mem_limit),
+                        subtitle = usageLimitLabel(s.memLimit),
+                        icon = Icons.Filled.Speed,
+                        onClick = { memLimitDialog = true },
+                    )
+                }
             }
 
             // ---------- Quando ----------
@@ -518,6 +586,16 @@ fun NotificationSettingsScreen(
                     onClick = { openChannelSettings(context, Notifier.CHANNEL_DETECTIONS) },
                 )
             }
+            if (s.offlineCameras || s.offlineServer) {
+                item(key = "sound-offline") {
+                    NavRow(
+                        title = stringResource(R.string.notif_sound_offline),
+                        subtitle = stringResource(R.string.notif_channel_settings),
+                        icon = Icons.AutoMirrored.Filled.VolumeUp,
+                        onClick = { openChannelSettings(context, Notifier.CHANNEL_OFFLINE) },
+                    )
+                }
+            }
             item(key = "test") {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 NavRow(
@@ -585,6 +663,39 @@ fun NotificationSettingsScreen(
                 label = ::cooldownLabel,
                 onDismiss = { cooldownDialog = false },
                 onSelect = { v -> update { it.copy(cooldownMinutes = v) }; cooldownDialog = false },
+            )
+        }
+        if (offlineDelayDialog) {
+            ChoiceDialog(
+                title = stringResource(R.string.notif_offline_delay),
+                text = stringResource(R.string.notif_offline_delay_desc),
+                options = OFFLINE_DELAY_OPTIONS,
+                selected = s.offlineDelayMinutes,
+                label = ::offlineDelayLabel,
+                onDismiss = { offlineDelayDialog = false },
+                onSelect = { v -> update { it.copy(offlineDelayMinutes = v) }; offlineDelayDialog = false },
+            )
+        }
+        if (cpuLimitDialog) {
+            ChoiceDialog(
+                title = stringResource(R.string.notif_cpu_limit),
+                text = null,
+                options = USAGE_LIMIT_OPTIONS,
+                selected = s.cpuLimit,
+                label = ::usageLimitLabel,
+                onDismiss = { cpuLimitDialog = false },
+                onSelect = { v -> update { it.copy(cpuLimit = v) }; cpuLimitDialog = false },
+            )
+        }
+        if (memLimitDialog) {
+            ChoiceDialog(
+                title = stringResource(R.string.notif_mem_limit),
+                text = null,
+                options = USAGE_LIMIT_OPTIONS,
+                selected = s.memLimit,
+                label = ::usageLimitLabel,
+                onDismiss = { memLimitDialog = false },
+                onSelect = { v -> update { it.copy(memLimit = v) }; memLimitDialog = false },
             )
         }
         if (homeDialog) {
@@ -704,6 +815,10 @@ private fun HomeNetworksDialog(
 
 private fun awayDelayLabel(minutes: Int) =
     if (minutes == 0) str(R.string.away_delay_now) else str(R.string.away_delay_value, durationLabel(minutes))
+
+private fun usageLimitLabel(percent: Int) = str(R.string.usage_limit_value, percent)
+
+private fun offlineDelayLabel(minutes: Int) = str(R.string.offline_delay_value, durationLabel(minutes))
 
 private fun awayModeLabel(mode: AwayMode) = when (mode) {
     AwayMode.SAME -> str(R.string.away_mode_same)

@@ -42,6 +42,7 @@ app/src/main/java/io/github/frigatecompanion/
     AddressSelector.kt   endereço em uso: o local (opcional) quando responde, senão o principal
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
+    Offline.kt           câmera/servidor fora do ar e uso alto: tópico `stats` e quando avisar (OfflineTracker, UsageTracker)
     Presence.kt          modo em casa / fora: estado do Wi-Fi e PresenceTracker (atraso na saída)
     AppLock.kt           bloqueio do app: ajustes e quando pedir a digital de novo
     CrashLog.kt          falhas gravadas em arquivo (handler de exceções) e histórico ApplicationExitInfo

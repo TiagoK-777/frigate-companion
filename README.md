@@ -49,6 +49,11 @@ live cameras, events and continuous recording playback, built for the phone.
   schedule. Android only reveals the Wi-Fi name to apps with location access ("allow all the
   time" for it to work with the app closed); the app doesn't use GPS. Tip: let the app ignore battery optimization so
   Android doesn't drop the connection while the screen is off.
+- **Camera and server alerts**: a notification when a camera has no video or Frigate stops
+  responding (and when it comes back), after a configurable time (2 min by default), at any hour.
+  Optionally, also when the server CPU or memory stays above a limit you choose for 5 min straight.
+  Each alert has its own switch. The server one only applies while the phone stays on the network
+  where it was connected to Frigate, so leaving home is not a false alarm.
 - **Widget and Quick Settings**: home screen widget with the latest image of a camera (tap to
   open its live view, button to refresh; it also refreshes every 30 min and when the app opens).
   A Quick Settings tile pauses notifications (for the pause duration set in the app) or resumes them; long-press it to open the
@@ -125,7 +130,7 @@ Frigate endpoints used:
 | Search | `GET /api/events/search` (text or `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | Server status | `GET /api/stats`, `/api/stats/history?keys=detectors,service`, `/api/recordings/storage` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (topic `{camera}/ptz`) |
-| Notifications | WebSocket `/ws` (topics `reviews` and `events`, for zones) + review thumbnail `/clips/review/...` |
+| Notifications | WebSocket `/ws` (topics `reviews`, `events`, for zones, and `stats`, for offline cameras and server usage) + review thumbnail `/clips/review/...` |
 | App updates | `api.github.com/repos/TiagoK-777/frigate-companion/releases` (no Frigate token) |
 | Login | `POST /api/login` → `frigate_token` cookie |
 
@@ -150,10 +155,10 @@ Done:
 - [x] Two-way audio (go2rtc backchannel)
 - [x] Optional local address, switching automatically with the network (home Wi-Fi vs. proxy)
 - [x] Home screen widget with a camera snapshot and a Quick Settings tile to pause notifications
+- [x] Alerts for a camera or server offline and for high CPU or memory usage
 
 Next (most important first):
 
-- [ ] Camera or server offline alert
 - [ ] Camera controls: turn detection, recording, snapshots, audio or the whole camera on and off
 - [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] Record button in the live view (manual event on Frigate, or a clip saved to the phone)

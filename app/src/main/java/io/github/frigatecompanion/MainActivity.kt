@@ -104,6 +104,7 @@ class MainActivity : FragmentActivity() {
         OPEN_REVIEW -> OpenRequest.Review
         OPEN_NOTIFICATION_SETTINGS -> OpenRequest.NotificationSettings
         OPEN_UPDATES -> OpenRequest.Updates
+        OPEN_STATUS -> OpenRequest.ServerStatus
         else -> null
     }
 
@@ -115,6 +116,7 @@ class MainActivity : FragmentActivity() {
         const val OPEN_REVIEW = "review"
         const val OPEN_NOTIFICATION_SETTINGS = "notification_settings"
         const val OPEN_UPDATES = "updates"
+        const val OPEN_STATUS = "status"
         const val OPEN_LIVE = "live"
         const val EXTRA_CAMERA = "camera"
     }

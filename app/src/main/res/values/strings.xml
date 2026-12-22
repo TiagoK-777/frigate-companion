@@ -513,4 +513,32 @@
     <string name="notif_quick_pause">Pause duration</string>
     <string name="notif_quick_pause_value">%1$s · also the notification button and the Quick Settings tile</string>
     <string name="notif_quick_pause_desc">Used by Pause here, by the Pause button on notifications and by the Quick Settings tile.</string>
+
+    <!-- Câmera ou servidor fora do ar -->
+    <string name="offline_alerts">Camera or server offline</string>
+    <string name="channel_offline_desc">Cameras with no video or Frigate not responding</string>
+    <string name="offline_camera_title">%1$s is offline</string>
+    <string name="offline_camera_text">No video is reaching Frigate</string>
+    <string name="offline_server_title">Frigate is not responding</string>
+    <string name="offline_server_text">This phone is connected but cannot reach the server. Check Frigate and its network.</string>
+    <string name="online_camera_title">%1$s is back online</string>
+    <string name="online_server_title">Frigate is back online</string>
+    <string name="notif_system">Cameras and server</string>
+    <string name="notif_offline_cameras">Camera offline</string>
+    <string name="notif_offline_cameras_desc">At any time, regardless of the schedule; follows the camera filter</string>
+    <string name="notif_offline_server">Server offline</string>
+    <string name="notif_offline_server_desc">When Frigate stops responding, at any time</string>
+    <string name="usage_alerts">High CPU or memory usage</string>
+    <string name="channel_usage_desc">Server CPU or memory above the limit for several minutes</string>
+    <string name="notif_usage_desc">When the server stays above the limit for 5 minutes</string>
+    <string name="usage_cpu_title">Server CPU at %1$d%%</string>
+    <string name="usage_mem_title">Server memory at %1$d%%</string>
+    <string name="usage_text">Above the limit for at least %1$s</string>
+    <string name="notif_cpu_limit">CPU limit</string>
+    <string name="notif_mem_limit">Memory limit</string>
+    <string name="usage_limit_value">%1$d%% or more</string>
+    <string name="notif_offline_delay">Time before the offline alert</string>
+    <string name="notif_offline_delay_desc">How long a camera or the server must stay offline before you are notified. Avoids alerts for brief drops and Frigate restarts.</string>
+    <string name="offline_delay_value">After %1$s offline</string>
+    <string name="notif_sound_offline">Offline alert sound and vibration</string>
 </resources>

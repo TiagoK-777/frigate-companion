@@ -38,6 +38,13 @@ class NotificationSettingsRepository(private val context: Context) {
         val AWAY_MODE = stringPreferencesKey("away_mode")
         val AWAY_SCHEDULE = stringPreferencesKey("away_schedule")
         val AWAY_DELAY = intPreferencesKey("away_delay_minutes")
+        val OFFLINE_CAMERAS = booleanPreferencesKey("offline_cameras")
+        val OFFLINE_SERVER = booleanPreferencesKey("offline_server")
+        val HIGH_USAGE = booleanPreferencesKey("high_usage_alerts")
+        val CPU_LIMIT = intPreferencesKey("cpu_limit")
+        val MEM_LIMIT = intPreferencesKey("mem_limit")
+        val OFFLINE_DELAY = intPreferencesKey("offline_delay_minutes")
+        val OFFLINE_NOTIFIED = stringSetPreferencesKey("offline_notified")
     }
 
     val settings: Flow<NotificationSettings> =
@@ -47,6 +54,14 @@ class NotificationSettingsRepository(private val context: Context) {
 
     suspend fun update(transform: (NotificationSettings) -> NotificationSettings) {
         context.notificationStore.edit { p -> p.write(transform(p.toSettings())) }
+    }
+
+    /** Quedas já avisadas (ver [OfflineTracker.alerted]): sobrevivem ao reinício do serviço. */
+    suspend fun offlineNotified(): Set<String> =
+        context.notificationStore.data.first()[Keys.OFFLINE_NOTIFIED].orEmpty()
+
+    suspend fun saveOfflineNotified(keys: Set<String>) {
+        context.notificationStore.edit { it[Keys.OFFLINE_NOTIFIED] = keys }
     }
 
     private fun Preferences.toSettings(): NotificationSettings {
@@ -68,6 +83,12 @@ class NotificationSettingsRepository(private val context: Context) {
             awayMode = AwayMode.entries.firstOrNull { it.name == this[Keys.AWAY_MODE] } ?: defaults.awayMode,
             awaySchedule = NotificationSchedule.decode(this[Keys.AWAY_SCHEDULE]),
             awayDelayMinutes = this[Keys.AWAY_DELAY] ?: defaults.awayDelayMinutes,
+            offlineCameras = this[Keys.OFFLINE_CAMERAS] ?: defaults.offlineCameras,
+            offlineServer = this[Keys.OFFLINE_SERVER] ?: defaults.offlineServer,
+            highUsageAlerts = this[Keys.HIGH_USAGE] ?: defaults.highUsageAlerts,
+            cpuLimit = this[Keys.CPU_LIMIT] ?: defaults.cpuLimit,
+            memLimit = this[Keys.MEM_LIMIT] ?: defaults.memLimit,
+            offlineDelayMinutes = this[Keys.OFFLINE_DELAY] ?: defaults.offlineDelayMinutes,
         )
     }
 
@@ -88,6 +109,12 @@ class NotificationSettingsRepository(private val context: Context) {
         this[Keys.AWAY_MODE] = s.awayMode.name
         this[Keys.AWAY_SCHEDULE] = s.awaySchedule.encode()
         this[Keys.AWAY_DELAY] = s.awayDelayMinutes
+        this[Keys.OFFLINE_CAMERAS] = s.offlineCameras
+        this[Keys.OFFLINE_SERVER] = s.offlineServer
+        this[Keys.HIGH_USAGE] = s.highUsageAlerts
+        this[Keys.CPU_LIMIT] = s.cpuLimit
+        this[Keys.MEM_LIMIT] = s.memLimit
+        this[Keys.OFFLINE_DELAY] = s.offlineDelayMinutes
     }
 }
 

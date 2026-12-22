@@ -49,6 +49,11 @@ pensada para o celular.
   horário próprio. O Android só revela o nome do Wi-Fi para apps com acesso à localização
   ("permitir o tempo todo" para funcionar com o app fechado); o app não usa o GPS. Dica: libere o app da otimização
   de bateria para o Android não derrubar a conexão com a tela desligada.
+- **Avisos de câmeras e servidor**: notificação quando uma câmera fica sem vídeo ou o Frigate para de
+  responder (e quando volta), depois de um tempo configurável (2 min por padrão), a qualquer hora.
+  Opcionalmente, também quando a CPU ou a memória do servidor passa 5 min seguidos acima do limite escolhido.
+  Cada aviso tem o seu interruptor. O de servidor só vale enquanto o celular continua na rede em
+  que estava conectado ao Frigate, para sair de casa não virar alarme falso.
 - **Widget e Configurações rápidas**: widget na tela inicial com a última imagem de uma câmera
   (tocar abre o ao vivo dela, botão para atualizar; também atualiza a cada 30 min e ao abrir o app).
   Um bloco nas Configurações rápidas pausa as notificações (pelo tempo da pausa definido no app) ou retoma; segurar o bloco
@@ -125,7 +130,7 @@ Endpoints do Frigate usados:
 | Busca | `GET /api/events/search` (texto ou `event_id`), `/api/recognized_license_plates`, `/api/sub_labels` |
 | Status do servidor | `GET /api/stats`, `/api/stats/history?keys=detectors,service`, `/api/recordings/storage` |
 | PTZ | `GET /api/{camera}/ptz/info` + WebSocket `/ws` (tópico `{camera}/ptz`) |
-| Notificações | WebSocket `/ws` (tópicos `reviews` e `events`, para as zonas) + miniatura da revisão `/clips/review/...` |
+| Notificações | WebSocket `/ws` (tópicos `reviews`, `events`, para as zonas, e `stats`, para câmeras fora do ar e uso do servidor) + miniatura da revisão `/clips/review/...` |
 | Atualizações do app | `api.github.com/repos/TiagoK-777/frigate-companion/releases` (sem o token do Frigate) |
 | Login | `POST /api/login` → cookie `frigate_token` |
 
@@ -150,10 +155,10 @@ Feito:
 - [x] Áudio bidirecional (backchannel do go2rtc)
 - [x] Endereço local opcional, trocando sozinho com a rede (Wi-Fi de casa vs. proxy)
 - [x] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas para pausar as notificações
+- [x] Alerta de câmera ou servidor fora do ar e de uso alto de CPU ou memória
 
 A fazer (mais importantes primeiro):
 
-- [ ] Alerta de câmera ou servidor fora do ar
 - [ ] Controles da câmera: ligar e desligar detecção, gravação, fotos, áudio ou a câmera inteira
 - [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)

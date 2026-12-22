@@ -46,9 +46,12 @@ data class MonitorStatus(val state: State, val detail: String? = null) {
 object Notifier {
     const val CHANNEL_ALERTS = "alerts"
     const val CHANNEL_DETECTIONS = "detections"
+    const val CHANNEL_OFFLINE = "offline"
+    const val CHANNEL_USAGE = "server_usage"
     const val CHANNEL_SERVICE = "service"
     const val SERVICE_NOTIFICATION_ID = 1
     private const val GROUP_REVIEWS = "reviews"
+    private const val GROUP_OFFLINE = "offline"
 
     private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -61,6 +64,12 @@ object Notifier {
                 },
                 NotificationChannel(CHANNEL_DETECTIONS, str(R.string.severity_detections), NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = str(R.string.channel_detections_desc)
+                },
+                NotificationChannel(CHANNEL_OFFLINE, str(R.string.offline_alerts), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = str(R.string.channel_offline_desc)
+                },
+                NotificationChannel(CHANNEL_USAGE, str(R.string.usage_alerts), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = str(R.string.channel_usage_desc)
                 },
                 NotificationChannel(CHANNEL_SERVICE, str(R.string.channel_service), NotificationManager.IMPORTANCE_MIN)
                     .apply {
@@ -146,6 +155,78 @@ object Notifier {
         }
     }
 
+    /**
+     * Câmera ([camera]) ou servidor (null) fora do ar; com [online], troca o aviso pelo de que voltou,
+     * sem tocar som. [silent] = outra câmera da mesma queda já tocou.
+     */
+    fun showOffline(context: Context, camera: String?, online: Boolean = false, silent: Boolean = false) {
+        if (!canPost(context)) return
+        val id = offlineId(camera)
+        val name = camera?.let(::prettyCameraName)
+        val title = when {
+            name == null -> str(if (online) R.string.online_server_title else R.string.offline_server_title)
+            else -> str(if (online) R.string.online_camera_title else R.string.offline_camera_title, name)
+        }
+        val text = when {
+            online -> null
+            name == null -> str(R.string.offline_server_text)
+            else -> str(R.string.offline_camera_text)
+        }
+        val builder = NotificationCompat.Builder(context, CHANNEL_OFFLINE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setShowWhen(true)
+            .setAutoCancel(true)
+            .setSilent(online || silent)
+            .setCategory(if (online) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setGroup(GROUP_OFFLINE)
+            .setContentIntent(
+                if (camera == null) {
+                    openApp(context, MainActivity.OPEN_STATUS, null, id)
+                } else {
+                    openApp(context, MainActivity.OPEN_LIVE, null, id, camera = camera)
+                },
+            )
+        text?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
+        try {
+            NotificationManagerCompat.from(context).notify(id, builder.build())
+        } catch (e: SecurityException) {
+            // Permissão retirada entre a checagem e o envio: nada a fazer.
+        }
+    }
+
+    fun cancelOffline(context: Context, camera: String?) {
+        NotificationManagerCompat.from(context).cancel(offlineId(camera))
+    }
+
+    /** CPU ([memory] = false) ou memória do servidor alta há alguns minutos. */
+    fun showHighUsage(context: Context, memory: Boolean, percent: Int, minutes: Int) {
+        if (!canPost(context)) return
+        val id = usageId(memory)
+        val builder = NotificationCompat.Builder(context, CHANNEL_USAGE)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(str(if (memory) R.string.usage_mem_title else R.string.usage_cpu_title, percent))
+            .setContentText(str(R.string.usage_text, formatDuration(minutes)))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setContentIntent(openApp(context, MainActivity.OPEN_STATUS, null, id))
+        try {
+            NotificationManagerCompat.from(context).notify(id, builder.build())
+        } catch (e: SecurityException) {
+            // Permissão retirada entre a checagem e o envio: nada a fazer.
+        }
+    }
+
+    fun cancelHighUsage(context: Context, memory: Boolean) {
+        NotificationManagerCompat.from(context).cancel(usageId(memory))
+    }
+
+    private fun usageId(memory: Boolean) = (if (memory) "usage|mem" else "usage|cpu").hashCode()
+
+    private fun offlineId(camera: String?) = "offline|${camera.orEmpty()}".hashCode()
+
     /** "Pessoa e Carro · Garagem" / "João (Pessoa) · Garagem". */
     fun reviewTitle(review: ReviewMessage): String {
         val labels = review.labels.map(Labels::name)
@@ -173,12 +254,14 @@ object Notifier {
         eventId: String?,
         requestCode: Int,
         reviewId: String? = null,
+        camera: String? = null,
     ): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_OPEN, open)
             eventId?.let { putExtra(MainActivity.EXTRA_EVENT_ID, it) }
             reviewId?.let { putExtra(MainActivity.EXTRA_REVIEW_ID, it) }
+            camera?.let { putExtra(MainActivity.EXTRA_CAMERA, it) }
         }
         return PendingIntent.getActivity(
             context,
