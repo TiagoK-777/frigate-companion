@@ -38,7 +38,9 @@ pensada para o celular.
   infinita e puxar para atualizar. A tela do evento baixa o clipe ou a imagem; os demais
   detalhes ficam recolhidos até você abrir.
 - **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
-  de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
+  de um evento. Câmeras e objetos ficam à mão; "Mais filtros" tem tudo da página Explorar do
+  Frigate: datas, horário do dia, zonas, identificados, placas (LPR), pontuação, velocidade,
+  imagem / clipe / Frigate+ e ordenação. Os filtros ativos ficam visíveis e saem com um toque.
   Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.
 - **Notificações**: alertas e detecções em tempo real, com imagem, mesmo com o app
   fechado. O app mantém aberto o WebSocket do próprio Frigate (`/ws`) num serviço em

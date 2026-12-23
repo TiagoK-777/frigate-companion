@@ -23,13 +23,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class SearchPeriod(@StringRes val label: Int, val seconds: Long?) {
-    DAY(R.string.period_day, 86_400),
-    WEEK(R.string.period_week, 7 * 86_400),
-    MONTH(R.string.period_month, 30 * 86_400),
-    ALL(R.string.period_all, null),
-}
-
 data class SearchUiState(
     /** Texto digitado (ainda não buscado). */
     val input: String = "",
@@ -37,11 +30,7 @@ data class SearchUiState(
     val query: String? = null,
     /** Evento de referência da busca por parecidos. */
     val similarTo: FrigateEvent? = null,
-    val cameras: Set<String> = emptySet(),
-    val labels: Set<String> = emptySet(),
-    val plates: Set<String> = emptySet(),
-    val subLabels: Set<String> = emptySet(),
-    val period: SearchPeriod = SearchPeriod.ALL,
+    val filters: SearchFilters = SearchFilters(),
     val results: List<FrigateEvent> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
@@ -50,13 +39,10 @@ data class SearchUiState(
     val features: ServerFeatures = ServerFeatures(),
     val knownPlates: List<String> = emptyList(),
     val knownSubLabels: List<String> = emptyList(),
+    val knownAttributes: List<String> = emptyList(),
     /** Muda a cada busca nova (a tela volta a grade para o topo). */
     val searchId: Int = 0,
 ) {
-    val hasFilters: Boolean
-        get() = cameras.isNotEmpty() || labels.isNotEmpty() || plates.isNotEmpty() ||
-            subLabels.isNotEmpty() || period != SearchPeriod.ALL
-
     /** Há uma busca por texto ou por parecidos (sem ela, a grade mostra os eventos mais recentes). */
     val hasSearch: Boolean get() = !query.isNullOrBlank() || similarTo != null
 }
@@ -85,7 +71,10 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
             }
             val plates = if (features.licensePlates) api.getRecognizedPlates() else emptyList()
             val subLabels = api.getSubLabels()
-            _state.update { it.copy(features = features, knownPlates = plates, knownSubLabels = subLabels) }
+            val attributes = api.getClassificationAttributes()
+            _state.update {
+                it.copy(features = features, knownPlates = plates, knownSubLabels = subLabels, knownAttributes = attributes)
+            }
         }
     }
 
@@ -125,33 +114,16 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
         run()
     }
 
-    fun setCameras(v: Set<String>) = updateFilters { it.copy(cameras = v) }
-    fun setLabels(v: Set<String>) = updateFilters { it.copy(labels = v) }
-    fun setPlates(v: Set<String>) = updateFilters { it.copy(plates = v) }
-    fun setSubLabels(v: Set<String>) = updateFilters { it.copy(subLabels = v) }
-    fun setPeriod(v: SearchPeriod) = updateFilters { it.copy(period = v) }
-
-    fun clearFilters() = updateFilters {
-        it.copy(cameras = emptySet(), labels = emptySet(), plates = emptySet(), subLabels = emptySet(), period = SearchPeriod.ALL)
-    }
-
-    private fun updateFilters(change: (SearchUiState) -> SearchUiState) {
-        _state.update(change)
+    fun setFilters(filters: SearchFilters) {
+        if (filters == _state.value.filters) return
+        _state.update { it.copy(filters = filters) }
         run()
     }
-
-    private fun SearchUiState.filters() = SearchFilters(
-        cameras = cameras,
-        labels = labels,
-        plates = plates,
-        subLabels = subLabels,
-        after = period.seconds?.let { System.currentTimeMillis() / 1000.0 - it },
-    )
 
     private suspend fun fetch(s: SearchUiState, offset: Int) = api.searchEvents(
         query = s.query,
         similarTo = s.similarTo?.id,
-        filters = s.filters(),
+        filters = s.filters,
         includeDescriptions = s.features.genAi,
         limit = PAGE_SIZE,
         offset = offset,

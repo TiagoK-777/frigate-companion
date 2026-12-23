@@ -173,20 +173,11 @@ data class ServerFeatures(
     val semanticSearch: Boolean = false,
     val genAi: Boolean = false,
     val licensePlates: Boolean = false,
+    /** Frigate+ configurado. */
+    val plus: Boolean = false,
+    /** Velocidades em mph (`ui.unit_system: imperial`) em vez de km/h. */
+    val imperialUnits: Boolean = false,
 )
-
-/** Filtros da busca. Conjuntos vazios = sem filtro. */
-data class SearchFilters(
-    val cameras: Set<String> = emptySet(),
-    val labels: Set<String> = emptySet(),
-    val plates: Set<String> = emptySet(),
-    val subLabels: Set<String> = emptySet(),
-    /** Só eventos depois deste instante (segundos Unix). */
-    val after: Double? = null,
-) {
-    val isEmpty: Boolean
-        get() = cameras.isEmpty() && labels.isEmpty() && plates.isEmpty() && subLabels.isEmpty() && after == null
-}
 
 /** Resposta de `GET /api/{camera}/ptz/info`. */
 @Serializable

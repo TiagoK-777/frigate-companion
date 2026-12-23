@@ -37,6 +37,7 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.net.UnknownHostException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -340,14 +341,8 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
                 .addQueryParameter("query", query.trim())
                 .addQueryParameter("search_type", if (includeDescriptions) "thumbnail,description" else "thumbnail")
         }
-        fun list(name: String, values: Set<String>) {
-            if (values.isNotEmpty()) builder.addQueryParameter(name, values.joinToString(","))
-        }
-        list("cameras", filters.cameras)
-        list("labels", filters.labels)
-        list("recognized_license_plate", filters.plates)
-        list("sub_labels", filters.subLabels)
-        filters.after?.let { builder.addQueryParameter("after", String.format(Locale.US, "%.3f", it)) }
+        filters.queryParameters(Instant.now(), ZoneId.systemDefault())
+            .forEach { (name, value) -> builder.addQueryParameter(name, value) }
 
         json.decodeFromString(ListSerializer(FrigateEvent.serializer()), getString(builder.build().toString()))
             .distinctBy { it.id } // a busca por similaridade pode repetir eventos
@@ -355,6 +350,9 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     suspend fun getRecognizedPlates(): List<String> = getStringList("/api/recognized_license_plates")
     suspend fun getSubLabels(): List<String> = getStringList("/api/sub_labels")
+
+    /** Atributos dos modelos de classificação (0.17+); vazio se não houver nenhum. */
+    suspend fun getClassificationAttributes(): List<String> = getStringList("/api/classification/attributes")
 
     private suspend fun getStringList(path: String): List<String> = withContext(Dispatchers.IO) {
         try {
@@ -377,6 +375,8 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
             semanticSearch = enabled("semantic_search"),
             genAi = genAi,
             licensePlates = enabled("lpr"),
+            plus = enabled("plus"),
+            imperialUnits = ((root["ui"] as? JsonObject)?.get("unit_system") as? JsonPrimitive)?.contentOrNull == "imperial",
         )
     }
 

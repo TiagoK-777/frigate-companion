@@ -2,6 +2,16 @@ package io.github.frigatecompanion.ui.search
 
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import io.github.frigatecompanion.data.SearchFilters
+import io.github.frigatecompanion.data.SearchPeriod
+import io.github.frigatecompanion.data.SearchSort
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.AssistChip
@@ -12,7 +22,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,24 +40,18 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -82,7 +85,6 @@ import coil3.compose.AsyncImage
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.prettyCameraName
-import io.github.frigatecompanion.ui.components.FilterButton
 import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.MessageState
 import io.github.frigatecompanion.ui.components.MultiSelectSheet
@@ -90,9 +92,9 @@ import io.github.frigatecompanion.ui.components.SelectOption
 import io.github.frigatecompanion.ui.components.formatDateTime
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-private enum class SearchSheet { CAMERAS, LABELS, PLATES, SUB_LABELS }
+private enum class SearchSheet { CAMERAS, LABELS, MORE }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     similarToEventId: String?,
@@ -105,7 +107,6 @@ fun SearchScreen(
     val cameras by container.cameras.state.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     var openSheet by remember { mutableStateOf<SearchSheet?>(null) }
-    var periodMenu by remember { mutableStateOf(false) }
     // Com o campo em foco, as buscas recentes tomam o lugar da grade (se houver alguma).
     var fieldFocused by remember { mutableStateOf(false) }
     BackHandler(enabled = fieldFocused) { focus.clearFocus() }
@@ -126,8 +127,9 @@ fun SearchScreen(
     val labelOptions = cameras.flatMap { it.trackedObjects }.distinct()
         .map { SelectOption(it, Labels.name(it), Labels.icon(it), Labels.color(it)) }
         .sortedBy { it.label }
-    val plateOptions = state.knownPlates.map { SelectOption(it, it, Icons.Filled.Badge) }
-    val subLabelOptions = state.knownSubLabels.map { SelectOption(it, it, Icons.Filled.Label) }
+    // Com câmeras escolhidas, só as zonas delas.
+    val zones = cameras.filter { state.filters.cameras.isEmpty() || it.name in state.filters.cameras }
+        .flatMap { it.zones }.distinct().sorted()
 
     CollapsingHeaderScaffold(
         header = {
@@ -157,46 +159,22 @@ fun SearchScreen(
                     .onFocusChanged { fieldFocused = it.isFocused },
             )
 
-            // Filtros
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // Os dois filtros principais e a folha com os demais.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             ) {
-                Box {
-                    FilterChip(
-                        selected = state.period != SearchPeriod.ALL,
-                        onClick = { periodMenu = true },
-                        label = { Text(stringResource(R.string.search_period, stringResource(state.period.label))) },
-                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-                    )
-                    DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
-                        SearchPeriod.entries.forEach { p ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(p.label)) },
-                                onClick = {
-                                    vm.setPeriod(p)
-                                    periodMenu = false
-                                },
-                            )
-                        }
-                    }
+                FilterMenuChip(stringResource(R.string.filter_cameras), Icons.Filled.Videocam, state.filters.cameras.isNotEmpty()) {
+                    openSheet = SearchSheet.CAMERAS
                 }
-                FilterButton(stringResource(R.string.filter_cameras), stringResource(R.string.all_cameras), cameraOptions, state.cameras, { openSheet = SearchSheet.CAMERAS })
-                FilterButton(stringResource(R.string.filter_objects), stringResource(R.string.all_objects), labelOptions, state.labels, { openSheet = SearchSheet.LABELS })
-                if (plateOptions.isNotEmpty()) {
-                    FilterButton(stringResource(R.string.label_license_plate), stringResource(R.string.all_plates), plateOptions, state.plates, { openSheet = SearchSheet.PLATES })
+                FilterMenuChip(stringResource(R.string.filter_objects), Icons.Filled.Category, state.filters.labels.isNotEmpty()) {
+                    openSheet = SearchSheet.LABELS
                 }
-                if (subLabelOptions.isNotEmpty()) {
-                    FilterButton(stringResource(R.string.filter_identified), stringResource(R.string.all_objects), subLabelOptions, state.subLabels, { openSheet = SearchSheet.SUB_LABELS })
-                }
-                if (state.hasFilters) {
-                    TextButton(onClick = vm::clearFilters) { Text(stringResource(R.string.clear)) }
+                FilterMenuChip(stringResource(R.string.more_filters), Icons.Filled.Tune, state.filters.hasMore) {
+                    openSheet = SearchSheet.MORE
                 }
             }
+            ActiveFilters(state, cameraOptions, labelOptions, vm::setFilters)
 
             state.similarTo?.let { ref ->
                 SimilarBanner(
@@ -252,33 +230,115 @@ fun SearchScreen(
             }
     }
 
-    val sheet = openSheet
-    if (sheet != null) {
-        val (title, options, selected, apply) = when (sheet) {
-            SearchSheet.CAMERAS -> SheetSpec(stringResource(R.string.filter_cameras), cameraOptions, state.cameras, vm::setCameras)
-            SearchSheet.LABELS -> SheetSpec(stringResource(R.string.filter_objects), labelOptions, state.labels, vm::setLabels)
-            SearchSheet.PLATES -> SheetSpec(stringResource(R.string.filter_plates), plateOptions, state.plates, vm::setPlates)
-            SearchSheet.SUB_LABELS -> SheetSpec(stringResource(R.string.filter_identified_plural), subLabelOptions, state.subLabels, vm::setSubLabels)
-        }
-        MultiSelectSheet(
-            title = title,
-            options = options,
-            selected = selected,
+    when (openSheet) {
+        SearchSheet.CAMERAS -> MultiSelectSheet(
+            title = stringResource(R.string.filter_cameras),
+            options = cameraOptions,
+            selected = state.filters.cameras,
             onDismiss = { openSheet = null },
             onApply = {
-                apply(it)
+                vm.setFilters(state.filters.copy(cameras = it))
                 openSheet = null
             },
         )
+        SearchSheet.LABELS -> MultiSelectSheet(
+            title = stringResource(R.string.filter_objects),
+            options = labelOptions,
+            selected = state.filters.labels,
+            onDismiss = { openSheet = null },
+            onApply = {
+                vm.setFilters(state.filters.copy(labels = it))
+                openSheet = null
+            },
+        )
+        SearchSheet.MORE -> SearchFiltersSheet(
+            state = state,
+            zones = zones,
+            onDismiss = { openSheet = null },
+            onApply = {
+                vm.setFilters(it)
+                openSheet = null
+            },
+        )
+        null -> Unit
     }
 }
 
-private data class SheetSpec(
-    val title: String,
-    val options: List<SelectOption>,
-    val selected: Set<String>,
-    val apply: (Set<String>) -> Unit,
-)
+@Composable
+private fun FilterMenuChip(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+    )
+}
+
+/**
+ * O que está filtrando agora, um chip por filtro, quebrando linha em vez de rolar para o lado.
+ * Tocar no chip remove aquele filtro.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActiveFilters(
+    state: SearchUiState,
+    cameraOptions: List<SelectOption>,
+    labelOptions: List<SelectOption>,
+    onChange: (SearchFilters) -> Unit,
+) {
+    val f = state.filters
+    val yes = stringResource(R.string.yes)
+    val no = stringResource(R.string.no)
+    val active = buildList<Pair<String, SearchFilters>> {
+        selectedNames(cameraOptions, f.cameras)?.let { add(it to f.copy(cameras = emptySet())) }
+        selectedNames(labelOptions, f.labels)?.let { add(it to f.copy(labels = emptySet())) }
+        if (f.dates != null) {
+            add(formatDates(f.dates) to f.copy(dates = null))
+        } else if (f.period != SearchPeriod.ALL) {
+            add(stringResource(R.string.search_period, stringResource(f.period.label)) to f.copy(period = SearchPeriod.ALL))
+        }
+        f.time?.let { add(formatTimes(it) to f.copy(time = null)) }
+        if (f.zones.isNotEmpty()) {
+            add(f.zones.map(::prettyCameraName).sorted().joinToString(", ") to f.copy(zones = emptySet()))
+        }
+        selectedNames(emptyList(), f.subLabels)?.let { add(it to f.copy(subLabels = emptySet())) }
+        selectedNames(emptyList(), f.plates)?.let { add(it to f.copy(plates = emptySet())) }
+        selectedNames(emptyList(), f.attributes)?.let { add(it to f.copy(attributes = emptySet())) }
+        if (f.score != SearchFilters.SCORE_RANGE) {
+            add(stringResource(R.string.label_value, stringResource(R.string.score), formatScoreRange(f.score)) to f.copy(score = SearchFilters.SCORE_RANGE))
+        }
+        if (f.speed != SearchFilters.SPEED_RANGE) {
+            add(formatSpeedRange(f.speed, state.features.imperialUnits) to f.copy(speed = SearchFilters.SPEED_RANGE))
+        }
+        f.hasSnapshot?.let { add(stringResource(R.string.label_value, stringResource(R.string.has_snapshot), if (it) yes else no) to f.copy(hasSnapshot = null)) }
+        f.hasClip?.let { add(stringResource(R.string.label_value, stringResource(R.string.has_clip), if (it) yes else no) to f.copy(hasClip = null)) }
+        f.submitted?.let { add(stringResource(R.string.label_value, stringResource(R.string.submitted_to_plus), if (it) yes else no) to f.copy(submitted = null)) }
+        if (state.effectiveSort(f.sort) != SearchSort.DEFAULT) add(state.sortLabel(f.sort) to f.copy(sort = SearchSort.DEFAULT))
+    }
+    if (active.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        active.forEach { (text, without) ->
+            InputChip(
+                selected = true,
+                onClick = { onChange(without) },
+                label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp)) },
+                trailingIcon = {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.remove_filter),
+                        modifier = Modifier.size(InputChipDefaults.IconSize),
+                    )
+                },
+            )
+        }
+        if (active.size > 1) {
+            TextButton(onClick = { onChange(SearchFilters()) }) { Text(stringResource(R.string.clear)) }
+        }
+    }
+}
 
 /** Buscas recentes: toque repete a busca. */
 @OptIn(ExperimentalLayoutApi::class)

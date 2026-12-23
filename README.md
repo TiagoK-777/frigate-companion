@@ -37,8 +37,10 @@ live cameras, events and continuous recording playback, built for the phone.
   Camera and object filters, infinite scroll and pull to refresh. The event screen downloads
   the clip or the image; the remaining details stay collapsed until you open them.
 - **Search**: semantic text search (e.g. "white car") and "find similar" from an
-  event, with filters for time range, cameras, objects, license plates (LPR) and
-  recognized names. Requires `semantic_search` enabled in Frigate. Without text,
+  event. Cameras and objects are one tap away; "More filters" has everything from Frigate's
+  Explore page: dates, time of day, zones, recognized names, license plates (LPR), score,
+  speed, image / clip / Frigate+ and sorting. Active filters stay visible and can be removed
+  with a tap. Requires `semantic_search` enabled in Frigate. Without text,
   it searches by filters only.
 - **Notifications**: alerts and detections in real time, with a snapshot, even with the
   app closed. The app keeps Frigate's own WebSocket (`/ws`) open in a foreground
