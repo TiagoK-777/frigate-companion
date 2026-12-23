@@ -4,6 +4,9 @@ import io.github.frigatecompanion.str
 import io.github.frigatecompanion.R
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
@@ -14,18 +17,20 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.muxer.Muxer
 import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +41,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -185,10 +192,16 @@ class ClipDownloader(
             .setEffects(effects)
             .build()
 
+        // O Transformer calcula o progresso pela duração do cabeçalho, que nos clipes do Frigate
+        // (MP4 fragmentado) vem zerada: ficaria parado em 0%. Aqui conta o tempo já gravado na saída.
+        val durationUs = withContext(Dispatchers.IO) { videoDurationUs(input) }
+        val writtenUs = AtomicLong()
+
         withContext(Dispatchers.Main) {
             val transformer = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setMuxerFactory(ProgressMuxerFactory(DefaultMuxer.Factory(), writtenUs))
                 .setEncoderFactory(
                     DefaultEncoderFactory.Builder(context)
                         .setRequestedVideoEncoderSettings(
@@ -203,11 +216,11 @@ class ClipDownloader(
                 .build()
 
             val progressJob = launch {
-                val holder = ProgressHolder()
                 while (true) {
-                    if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                        _state.value = DownloadState.Running(DownloadState.Phase.REENCODING, holder.progress / 100f)
-                    }
+                    _state.value = DownloadState.Running(
+                        DownloadState.Phase.REENCODING,
+                        encodeProgress(writtenUs.get(), durationUs),
+                    )
                     delay(250)
                 }
             }
@@ -249,6 +262,35 @@ class ClipDownloader(
         }
     }
 
+    /**
+     * Duração real do vídeo, lida pelas marcas de tempo dos quadros (só os cabeçalhos dos
+     * fragmentos teriam essa informação, e o Android não a expõe). 0 = não deu para saber.
+     */
+    private suspend fun videoDurationUs(file: File): Long {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            val track = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: return 0
+            extractor.selectTrack(track)
+            val first = extractor.sampleTime
+            var last = first
+            while (extractor.sampleTime >= 0) {
+                currentCoroutineContext().ensureActive()
+                last = maxOf(last, extractor.sampleTime)
+                extractor.advance()
+            }
+            last - first
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            0
+        } finally {
+            extractor.release()
+        }
+    }
+
     /** Copia para Filmes/Frigate Companion pelo MediaStore (sem permissão extra no Android 10+). */
     private suspend fun saveToMovies(file: File, fileName: String): Uri = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
@@ -273,5 +315,32 @@ class ClipDownloader(
 
     private companion object {
         const val MAX_SHORT_SIDE = 1080
+    }
+}
+
+/** Fração recodificada, ou null (barra sem porcentagem) se a duração for desconhecida. */
+internal fun encodeProgress(writtenUs: Long, durationUs: Long): Float? =
+    if (durationUs <= 0) null else (writtenUs.toFloat() / durationUs).coerceIn(0f, 0.99f)
+
+/** Repassa tudo ao muxer padrão, anotando em [writtenUs] até que ponto do vídeo já foi gravado. */
+@OptIn(UnstableApi::class)
+private class ProgressMuxerFactory(
+    private val factory: Muxer.Factory,
+    private val writtenUs: AtomicLong,
+) : Muxer.Factory by factory {
+    override fun create(path: String): Muxer {
+        val muxer = factory.create(path)
+        return object : Muxer by muxer {
+            override fun writeSampleData(
+                trackToken: Muxer.TrackToken,
+                byteBuffer: ByteBuffer,
+                bufferInfo: MediaCodec.BufferInfo,
+            ) {
+                // Lido antes de repassar: o muxer pode reaproveitar o bufferInfo.
+                val time = bufferInfo.presentationTimeUs
+                muxer.writeSampleData(trackToken, byteBuffer, bufferInfo)
+                writtenUs.accumulateAndGet(time, ::maxOf)
+            }
+        }
     }
 }

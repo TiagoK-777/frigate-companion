@@ -415,6 +415,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
                                 val end = minOf(playhead ?: now, now)
                                 clipRange = maxOf(end - 120, dayStart) to end
                                 showControls = false
+                                paused = true
                             },
                             enabled = playhead != null && downloadState !is DownloadState.Running,
                         ) {

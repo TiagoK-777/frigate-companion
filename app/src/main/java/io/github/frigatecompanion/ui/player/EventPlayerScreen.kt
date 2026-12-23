@@ -213,6 +213,8 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
     val cameras by container.cameras.state.collectAsStateWithLifecycle()
     val aspect = cameras.firstOrNull { it.name == event.camera }?.aspectRatio ?: (16f / 9f)
 
+    var paused by rememberSaveable(event.id) { mutableStateOf(false) }
+
     // Mídia principal: o clipe, ou a imagem quando não houver gravação.
     if (event.hasClip) {
         // HLS da gravação, e não o clip.mp4: o Frigate gera o MP4 na hora, sem índice, e nele
@@ -221,7 +223,7 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
             val end = event.endTime ?: (System.currentTimeMillis() / 1000.0)
             api.vodUrl(event.camera, floor(event.startTime).toLong(), ceil(end).toLong())
         }
-        EventVideo(url = url, aspect = aspect)
+        EventVideo(url = url, aspect = aspect, paused = paused, onPausedChange = { paused = it })
     } else if (event.hasSnapshot) {
         AsyncImage(
             model = api.eventSnapshotUrl(event.id),
@@ -273,7 +275,10 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
                     icon = Icons.Filled.Download,
                     text = stringResource(R.string.download_clip),
                     enabled = downloadState !is DownloadState.Running,
-                    onClick = { showDownload = true },
+                    onClick = {
+                        paused = true
+                        showDownload = true
+                    },
                 )
             }
             if (event.hasSnapshot) {
@@ -340,10 +345,9 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
 
 /** Clipe do evento com os controles embaixo: nada cobre a imagem e os botões ficam sempre à mão. */
 @Composable
-private fun EventVideo(url: String, aspect: Float) {
+private fun EventVideo(url: String, aspect: Float, paused: Boolean, onPausedChange: (Boolean) -> Unit) {
     val zoom = rememberZoomState()
     val handle = rememberPlayerHandle()
-    var paused by rememberSaveable(url) { mutableStateOf(false) }
     var muted by rememberSaveable { mutableStateOf(false) }
     var speed by rememberSaveable { mutableFloatStateOf(1f) }
     var positionMs by remember(url) { mutableLongStateOf(0L) }
@@ -360,7 +364,7 @@ private fun EventVideo(url: String, aspect: Float) {
             positionMs = position
             durationMs = duration
         },
-        onEnded = { paused = true },
+        onEnded = { onPausedChange(true) },
         modifier = Modifier.fillMaxWidth().aspectRatio(aspect).zoomGestures(zoom).background(Color.Black),
     )
     ClipControls(
@@ -375,7 +379,7 @@ private fun EventVideo(url: String, aspect: Float) {
         onTogglePause = {
             // No fim do clipe, "play" recomeça em vez de não fazer nada.
             if (paused && handle.player?.playbackState == Player.STATE_ENDED) handle.seekTo(0)
-            paused = !paused
+            onPausedChange(!paused)
         },
         muted = muted,
         onToggleMute = { muted = !muted },
