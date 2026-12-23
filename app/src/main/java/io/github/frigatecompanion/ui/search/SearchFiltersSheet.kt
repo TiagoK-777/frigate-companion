@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -38,10 +37,10 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,18 +57,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.frigatecompanion.R
+import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.DateRange
 import io.github.frigatecompanion.data.SearchFilters
 import io.github.frigatecompanion.data.SearchPeriod
 import io.github.frigatecompanion.data.SearchSort
 import io.github.frigatecompanion.data.TimeRange
 import io.github.frigatecompanion.data.prettyCameraName
+import io.github.frigatecompanion.ui.components.MonthCalendar
 import io.github.frigatecompanion.ui.components.MultiSelectSheet
 import io.github.frigatecompanion.ui.components.SelectOption
-import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
@@ -196,6 +197,7 @@ fun SearchFiltersSheet(
     }
     if (pickDates) {
         DatesDialog(
+            cameras = draft.cameras,
             initial = draft.dates,
             onDismiss = { pickDates = false },
             onConfirm = {
@@ -379,42 +381,56 @@ private fun TimeDialog(title: String, initial: LocalTime, onDismiss: () -> Unit,
     )
 }
 
-/** Um dia só (toque uma vez) ou um intervalo. O seletor do Material trabalha com datas em UTC. */
+/**
+ * Um dia só (um toque) ou um intervalo (dois toques), no mesmo calendário da Reprodução,
+ * com os dias que têm gravação nas câmeras filtradas marcados.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DatesDialog(initial: DateRange?, onDismiss: () -> Unit, onConfirm: (DateRange) -> Unit) {
-    fun LocalDate.toMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    fun Long.toDate() = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
-    val picker = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = initial?.start?.toMillis(),
-        initialSelectedEndDateMillis = initial?.end?.toMillis(),
-        initialDisplayedMonthMillis = (initial?.start ?: LocalDate.now()).toMillis(),
-    )
-    val start = picker.selectedStartDateMillis?.toDate()
+private fun DatesDialog(cameras: Set<String>, initial: DateRange?, onDismiss: () -> Unit, onConfirm: (DateRange) -> Unit) {
+    val api = LocalContext.current.container.api
+    var start by remember { mutableStateOf(initial?.start) }
+    var end by remember { mutableStateOf(initial?.end) }
+    var recordingDays by remember { mutableStateOf(emptySet<LocalDate>()) }
+    LaunchedEffect(cameras) {
+        recordingDays = try {
+            api.getRecordingDays(cameras)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptySet() // sem as marcas, o calendário continua servindo
+        }
+    }
+    val range = start?.let { DateRange(it, end ?: it) }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
-                onClick = { if (start != null) onConfirm(DateRange(start, picker.selectedEndDateMillis?.toDate() ?: start)) },
-                enabled = start != null,
-            ) { Text(stringResource(R.string.done)) }
+            TextButton(onClick = { range?.let(onConfirm) }, enabled = range != null) { Text(stringResource(R.string.done)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     ) {
-        DateRangePicker(
-            state = picker,
-            title = null,
-            headline = {
-                Text(
-                    start?.let { formatDates(DateRange(it, picker.selectedEndDateMillis?.toDate() ?: it)) }
-                        ?: stringResource(R.string.pick_dates),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 12.dp),
-                )
-            },
-            showModeToggle = false,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Text(
+                range?.let { formatDates(it) } ?: stringResource(R.string.pick_dates),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
+            )
+            MonthCalendar(
+                selected = start,
+                rangeEnd = end,
+                markedDays = recordingDays,
+                onSelect = { day ->
+                    val first = start
+                    // Com o início marcado, o segundo toque fecha o intervalo; o terceiro recomeça.
+                    if (first != null && end == null && day >= first) {
+                        end = day
+                    } else {
+                        start = day
+                        end = null
+                    }
+                },
+            )
+        }
     }
 }
 

@@ -450,8 +450,18 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
      * uma lista `[{"day": "2026-11-28", ...}]` ou um objeto `{"2026-11-28": true}`.
      */
     suspend fun getRecordingDays(camera: String): Set<LocalDate> = withContext(Dispatchers.IO) {
-        val url = url("/api/$camera/recordings/summary").toHttpUrl().newBuilder()
+        recordingDays(url("/api/$camera/recordings/summary"))
+    }
+
+    /** Dias com gravação em qualquer uma das câmeras (vazio = todas). */
+    suspend fun getRecordingDays(cameras: Set<String>): Set<LocalDate> = withContext(Dispatchers.IO) {
+        recordingDays(url("/api/recordings/summary"), cameras)
+    }
+
+    private fun recordingDays(path: String, cameras: Set<String> = emptySet()): Set<LocalDate> {
+        val url = path.toHttpUrl().newBuilder()
             .addQueryParameter("timezone", ZoneId.systemDefault().id)
+            .apply { if (cameras.isNotEmpty()) addQueryParameter("cameras", cameras.joinToString(",")) }
             .build()
             .toString()
         val days = mutableSetOf<LocalDate>()
@@ -465,7 +475,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
             }
             else -> Unit
         }
-        days
+        return days
     }
 
     private fun parseDay(text: String): LocalDate? =

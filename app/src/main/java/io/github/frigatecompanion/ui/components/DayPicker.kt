@@ -57,16 +57,20 @@ import java.util.Locale
 fun formatMonth(month: YearMonth): String =
     month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).replaceFirstChar { it.uppercase() }
 
-/** Calendário de um mês com os dias que têm gravação marcados por um ponto. */
+/**
+ * Calendário de um mês com os dias que têm gravação marcados por um ponto.
+ * Com [rangeEnd], destaca o intervalo de [selected] até ele.
+ */
 @Composable
 fun MonthCalendar(
-    selected: LocalDate,
+    selected: LocalDate?,
     markedDays: Set<LocalDate>,
     onSelect: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    rangeEnd: LocalDate? = null,
 ) {
     val today = LocalDate.now()
-    var month by remember(selected) { mutableStateOf(YearMonth.from(selected)) }
+    var month by remember(selected) { mutableStateOf(YearMonth.from(selected ?: today)) }
     // Domingo a sábado, com as iniciais do idioma do app.
     val weekdays = remember {
         (0L..6L).map { java.time.DayOfWeek.SUNDAY.plus(it).getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()) }
@@ -116,7 +120,8 @@ fun MonthCalendar(
                             val day = month.atDay(dayNumber)
                             CalendarDay(
                                 day = day,
-                                selected = day == selected,
+                                selected = day == selected || day == rangeEnd,
+                                inRange = selected != null && rangeEnd != null && day > selected && day < rangeEnd,
                                 marked = day in markedDays,
                                 enabled = !day.isAfter(today),
                                 onClick = { onSelect(day) },
@@ -148,6 +153,7 @@ fun MonthCalendar(
 private fun CalendarDay(
     day: LocalDate,
     selected: Boolean,
+    inRange: Boolean,
     marked: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -160,7 +166,13 @@ private fun CalendarDay(
             .aspectRatio(1f)
             .padding(2.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) colors.primary else Color.Transparent)
+            .background(
+                when {
+                    selected -> colors.primary
+                    inRange -> colors.secondaryContainer
+                    else -> Color.Transparent
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -170,6 +182,7 @@ private fun CalendarDay(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     selected -> colors.onPrimary
+                    inRange -> colors.onSecondaryContainer
                     !enabled -> colors.onSurface.copy(alpha = 0.3f)
                     else -> colors.onSurface
                 },
