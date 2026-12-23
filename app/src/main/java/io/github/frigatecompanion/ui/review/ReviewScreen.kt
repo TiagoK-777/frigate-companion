@@ -3,8 +3,6 @@ package io.github.frigatecompanion.ui.review
 import androidx.annotation.StringRes
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DoneAll
@@ -36,7 +34,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -57,7 +54,11 @@ import io.github.frigatecompanion.data.ReviewSegment
 import io.github.frigatecompanion.data.Severity
 import io.github.frigatecompanion.ui.components.CollapsingHeaderScaffold
 import io.github.frigatecompanion.ui.components.DayHeader
-import io.github.frigatecompanion.ui.components.FilterButton
+import io.github.frigatecompanion.ui.components.ActiveFilter
+import io.github.frigatecompanion.ui.components.ActiveFilterChips
+import io.github.frigatecompanion.ui.components.FilterChipRow
+import io.github.frigatecompanion.ui.components.FilterMenuChip
+import io.github.frigatecompanion.ui.components.selectedNames
 import io.github.frigatecompanion.ui.components.Labels
 import io.github.frigatecompanion.ui.components.MessageState
 import io.github.frigatecompanion.ui.components.MultiSelectSheet
@@ -170,15 +171,8 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                     }
                 }
             }
-            // Filtros compactos: cada botão abre uma lista com busca e seleção múltipla.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-            ) {
+            // Mesmo estilo da Pesquisa: botões fixos e, embaixo, o que está escolhido.
+            FilterChipRow {
                 FilterChip(
                     selected = state.onlyUnreviewed,
                     onClick = { vm.setOnlyUnreviewed(!state.onlyUnreviewed) },
@@ -189,24 +183,20 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
                         null
                     },
                 )
-                FilterButton(
-                    title = stringResource(R.string.filter_cameras),
-                    allLabel = stringResource(R.string.all_cameras),
-                    options = cameraOptions,
-                    selected = state.cameras,
-                    onClick = { openSheet = FilterSheet.CAMERAS },
-                )
-                FilterButton(
-                    title = stringResource(R.string.filter_objects),
-                    allLabel = stringResource(R.string.all_objects),
-                    options = labelOptions,
-                    selected = state.labels,
-                    onClick = { openSheet = FilterSheet.LABELS },
-                )
-                if (state.cameras.isNotEmpty() || state.labels.isNotEmpty()) {
-                    TextButton(onClick = vm::clearFilters) { Text(stringResource(R.string.clear)) }
+                FilterMenuChip(stringResource(R.string.filter_cameras), Icons.Filled.Videocam, state.cameras.isNotEmpty()) {
+                    openSheet = FilterSheet.CAMERAS
+                }
+                FilterMenuChip(stringResource(R.string.filter_objects), Icons.Filled.Category, state.labels.isNotEmpty()) {
+                    openSheet = FilterSheet.LABELS
                 }
             }
+            ActiveFilterChips(
+                filters = listOfNotNull(
+                    selectedNames(cameraOptions, state.cameras)?.let { ActiveFilter(it) { vm.setCameras(emptySet()) } },
+                    selectedNames(labelOptions, state.labels)?.let { ActiveFilter(it) { vm.setLabels(emptySet()) } },
+                ),
+                onClearAll = vm::clearFilters,
+            )
         },
     ) {
         PullToRefreshBox(

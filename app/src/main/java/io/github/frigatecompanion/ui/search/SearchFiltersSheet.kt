@@ -64,9 +64,11 @@ import io.github.frigatecompanion.data.SearchPeriod
 import io.github.frigatecompanion.data.SearchSort
 import io.github.frigatecompanion.data.TimeRange
 import io.github.frigatecompanion.data.prettyCameraName
+import io.github.frigatecompanion.ui.components.FilterChipRow
 import io.github.frigatecompanion.ui.components.MonthCalendar
 import io.github.frigatecompanion.ui.components.MultiSelectSheet
 import io.github.frigatecompanion.ui.components.SelectOption
+import io.github.frigatecompanion.ui.components.selectedNames
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.LocalTime
@@ -112,7 +114,7 @@ fun SearchFiltersSheet(
             )
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 SectionTitle(stringResource(R.string.period))
-                ChipFlow {
+                FilterChipRow {
                     SearchPeriod.entries.reversed().forEach { period ->
                         ChoiceChip(
                             text = stringResource(period.label),
@@ -131,7 +133,7 @@ fun SearchFiltersSheet(
                 TimeRangeRow(draft.time) { draft = draft.copy(time = it) }
 
                 SectionTitle(stringResource(R.string.sort_by))
-                ChipFlow {
+                FilterChipRow {
                     state.sortOptions().forEach { sort ->
                         ChoiceChip(
                             text = state.sortLabel(sort),
@@ -236,15 +238,6 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ChipFlow(content: @Composable () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    ) { content() }
 }
 
 @Composable
@@ -437,12 +430,6 @@ private fun DatesDialog(cameras: Set<String>, initial: DateRange?, onDismiss: ()
 // ---------- Textos dos filtros (folha e resumo na tela) ----------
 
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
-
-internal fun selectedNames(options: List<SelectOption>, selected: Set<String>): String? =
-    selected.takeIf { it.isNotEmpty() }
-        ?.map { value -> options.firstOrNull { it.value == value }?.label ?: value }
-        ?.sorted()
-        ?.joinToString(", ")
 
 internal fun formatDates(range: DateRange): String {
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)

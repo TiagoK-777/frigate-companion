@@ -2,13 +2,8 @@ package io.github.frigatecompanion.ui.search
 
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.InputChipDefaults
-import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.frigatecompanion.data.SearchFilters
 import io.github.frigatecompanion.data.SearchPeriod
 import io.github.frigatecompanion.data.SearchSort
@@ -53,7 +48,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -85,7 +79,12 @@ import coil3.compose.AsyncImage
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.FrigateEvent
 import io.github.frigatecompanion.data.prettyCameraName
+import io.github.frigatecompanion.ui.components.ActiveFilter
+import io.github.frigatecompanion.ui.components.ActiveFilterChips
+import io.github.frigatecompanion.ui.components.FilterChipRow
+import io.github.frigatecompanion.ui.components.FilterMenuChip
 import io.github.frigatecompanion.ui.components.Labels
+import io.github.frigatecompanion.ui.components.selectedNames
 import io.github.frigatecompanion.ui.components.MessageState
 import io.github.frigatecompanion.ui.components.MultiSelectSheet
 import io.github.frigatecompanion.ui.components.SelectOption
@@ -94,7 +93,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private enum class SearchSheet { CAMERAS, LABELS, MORE }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     similarToEventId: String?,
@@ -160,10 +159,7 @@ fun SearchScreen(
             )
 
             // Os dois filtros principais e a folha com os demais.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            ) {
+            FilterChipRow {
                 FilterMenuChip(stringResource(R.string.filter_cameras), Icons.Filled.Videocam, state.filters.cameras.isNotEmpty()) {
                     openSheet = SearchSheet.CAMERAS
                 }
@@ -264,21 +260,7 @@ fun SearchScreen(
     }
 }
 
-@Composable
-private fun FilterMenuChip(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(text) },
-        leadingIcon = { Icon(icon, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
-    )
-}
-
-/**
- * O que está filtrando agora, um chip por filtro, quebrando linha em vez de rolar para o lado.
- * Tocar no chip remove aquele filtro.
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** Resumo dos filtros ligados na busca. */
 @Composable
 private fun ActiveFilters(
     state: SearchUiState,
@@ -315,29 +297,10 @@ private fun ActiveFilters(
         f.submitted?.let { add(stringResource(R.string.label_value, stringResource(R.string.submitted_to_plus), if (it) yes else no) to f.copy(submitted = null)) }
         if (state.effectiveSort(f.sort) != SearchSort.DEFAULT) add(state.sortLabel(f.sort) to f.copy(sort = SearchSort.DEFAULT))
     }
-    if (active.isEmpty()) return
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    ) {
-        active.forEach { (text, without) ->
-            InputChip(
-                selected = true,
-                onClick = { onChange(without) },
-                label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp)) },
-                trailingIcon = {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.remove_filter),
-                        modifier = Modifier.size(InputChipDefaults.IconSize),
-                    )
-                },
-            )
-        }
-        if (active.size > 1) {
-            TextButton(onClick = { onChange(SearchFilters()) }) { Text(stringResource(R.string.clear)) }
-        }
-    }
+    ActiveFilterChips(
+        filters = active.map { (text, without) -> ActiveFilter(text) { onChange(without) } },
+        onClearAll = { onChange(SearchFilters()) },
+    )
 }
 
 /** Buscas recentes: toque repete a busca. */

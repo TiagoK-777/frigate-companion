@@ -22,13 +22,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,39 +54,6 @@ data class SelectOption(
     val icon: ImageVector? = null,
     val iconTint: Color? = null,
 )
-
-/**
- * Botão de filtro compacto: mostra "Todas" / o item escolhido / "N selecionadas".
- * [allLabel] aparece quando nada está selecionado (= sem filtro).
- */
-@Composable
-fun FilterButton(
-    title: String,
-    allLabel: String,
-    options: List<SelectOption>,
-    selected: Set<String>,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val summary = when (selected.size) {
-        0 -> allLabel
-        1 -> options.firstOrNull { it.value in selected }?.label ?: selected.first()
-        else -> pluralStringResource(R.plurals.selected_count, selected.size, selected.size)
-    }
-    FilterChip(
-        selected = selected.isNotEmpty(),
-        onClick = onClick,
-        label = {
-            Text(
-                stringResource(R.string.label_value, title, summary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-        modifier = modifier,
-    )
-}
 
 /**
  * Folha inferior com lista de seleção múltipla, busca (quando há muitas opções)
