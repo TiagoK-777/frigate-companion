@@ -18,6 +18,10 @@ live cameras, events and continuous recording playback, built for the phone.
   go2rtc streams it falls back to a snapshot refreshed every second. With a control
   bar (pause, sound, snapshot, main/sub stream switch, fullscreen),
   pinch to zoom and picture-in-picture.
+- **Manual recording**: the record button in the live view creates an on-demand event in Frigate
+  (same as its web UI) and keeps a copy of the stream that you can save to the phone when you stop.
+  With Frigate's `motion` retention mode, parts without motion may not be kept on the server, but
+  the phone copy has everything. Leaving the screen stops the recording.
 - **Two-way audio**: on cameras with a speaker whose go2rtc stream has a backchannel, the
   live view shows a **Talk** button that sends the phone's microphone to the camera over
   WebRTC (same as the Frigate web UI; needs WebRTC working, port 8555). See
@@ -128,6 +132,7 @@ Frigate endpoints used:
 | Live thumbnail | `GET /api/{camera}/latest.jpg?h=` |
 | Review | `GET /api/review`, `/api/review/summary`, `POST /api/reviews/viewed`, `DELETE /api/review/{id}/viewed` |
 | Events | `GET /api/events`, `GET` / `DELETE /api/events/{id}`, `POST` / `DELETE .../retain`, `PUT .../false_positive` |
+| Manual recording | `POST /api/events/{camera}/on_demand/create`, `PUT /api/events/{id}/end` |
 | Event media | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Continuous recording | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Live | `rtsp://{host}:8554/{stream}` or WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
@@ -165,7 +170,7 @@ Next (most important first):
 
 - [ ] Camera controls: turn detection, recording, snapshots, audio or the whole camera on and off
 - [x] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
-- [ ] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
+- [x] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)

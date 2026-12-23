@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,10 @@ fun ControlBar(
     /** null = sem o botão de janela flutuante. */
     onPictureInPicture: (() -> Unit)? = null,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    recording: Boolean = false,
+    /** null = sem o botão de gravar (gravação desligada na câmera). */
+    onToggleRecording: (() -> Unit)? = null,
+    recordingEnabled: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -68,6 +74,15 @@ fun ControlBar(
         }
         IconButton(onClick = onSnapshot) {
             Icon(Icons.Filled.PhotoCamera, contentDescription = stringResource(R.string.save_photo), tint = contentColor)
+        }
+        if (onToggleRecording != null) {
+            IconButton(onClick = onToggleRecording, enabled = recordingEnabled) {
+                Icon(
+                    if (recording) Icons.Filled.StopCircle else Icons.Filled.FiberManualRecord,
+                    contentDescription = stringResource(if (recording) R.string.stop_recording else R.string.record),
+                    tint = MaterialTheme.colorScheme.error.copy(alpha = if (recordingEnabled) 1f else 0.38f),
+                )
+            }
         }
         if (streamLabel != null && onSwitchStream != null) {
             OutlinedButton(onClick = onSwitchStream) {

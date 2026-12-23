@@ -13,6 +13,7 @@ import io.github.frigatecompanion.data.AddressSelector
 import io.github.frigatecompanion.data.AppLock
 import io.github.frigatecompanion.data.CrashLog
 import io.github.frigatecompanion.data.FrigateApi
+import io.github.frigatecompanion.data.LiveRecorder
 import io.github.frigatecompanion.data.NotificationSettingsRepository
 import io.github.frigatecompanion.data.PresenceStatus
 import io.github.frigatecompanion.data.ReviewStore
@@ -35,6 +36,7 @@ class AppContainer(context: Context) {
     val cameras = CameraStore(api, settings.cameraOrder, scope)
     val reviews = ReviewStore(api)
     val downloads = ClipDownloader(context, api, scope)
+    val liveRecorder = LiveRecorder(context, api, scope)
     val notificationSettings = NotificationSettingsRepository(context)
     val updates = UpdateManager(context, api.publicClient)
 
@@ -58,6 +60,7 @@ class CompanionApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         instance = this
         container = AppContainer(this)
+        container.liveRecorder.endPending()
     }
 
     // Coil 3: o 2.x lançava uma corrotina durante a composição do AsyncImage e, numa LazyColumn,

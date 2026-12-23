@@ -25,6 +25,10 @@ data class Camera(
     val onvifConfigured: Boolean = false,
     /** Zonas configuradas na câmera (`cameras.*.zones`). */
     val zones: List<String> = emptyList(),
+    /** Gravação ligada no Frigate (`cameras.*.record.enabled`). */
+    val recordEnabled: Boolean = false,
+    /** O Frigate guarda também os trechos sem movimento de um evento manual. */
+    val keepsStillRecording: Boolean = false,
 ) {
     val displayName: String get() = prettyCameraName(name)
     val aspectRatio: Float get() = (width.toFloat() / height.coerceAtLeast(1)).coerceIn(0.5f, 3f)
@@ -226,4 +230,18 @@ fun mergeRecordings(segments: List<Pair<Double, Double>>, tolerance: Double = 2.
         }
     }
     return merged
+}
+
+/**
+ * Um evento manual é um alerta: o vídeo parado só fica se a retenção dos alertas for `all` ou se a
+ * gravação contínua estiver ligada (`continuous` na 0.17+, `retain` com `mode: all` antes).
+ */
+internal fun keepsStillRecording(record: JsonObject?): Boolean {
+    fun JsonObject?.obj(key: String) = this?.get(key) as? JsonObject
+    fun JsonObject?.text(key: String) = (this?.get(key) as? JsonPrimitive)?.contentOrNull
+    fun JsonObject?.days() = text("days")?.toDoubleOrNull() ?: 0.0
+    val general = record.obj("retain")
+    return record.obj("alerts").obj("retain").text("mode") == "all" ||
+        record.obj("continuous").days() > 0 ||
+        (general.text("mode") == "all" && general.days() > 0)
 }

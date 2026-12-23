@@ -19,6 +19,10 @@ pensada para o celular.
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
   barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia),
   zoom com pinça e janela flutuante (picture-in-picture).
+- **Gravação manual**: o botão de gravar do ao vivo cria um evento sob demanda no Frigate (igual à
+  interface web) e guarda uma cópia do stream, que você pode salvar no celular ao parar. Com a
+  retenção `motion` do Frigate, trechos sem movimento podem não ficar no servidor, mas a cópia do
+  celular tem tudo. Sair da tela encerra a gravação.
 - **Áudio bidirecional**: em câmeras com alto-falante cujo stream no go2rtc tem backchannel,
   o ao vivo mostra o botão **Falar**, que manda o microfone do celular para a câmera por
   WebRTC (como a interface web do Frigate; precisa do WebRTC funcionando, porta 8555). Veja
@@ -128,6 +132,7 @@ Endpoints do Frigate usados:
 | Miniatura ao vivo | `GET /api/{camera}/latest.jpg?h=` |
 | Revisão | `GET /api/review`, `/api/review/summary`, `POST /api/reviews/viewed`, `DELETE /api/review/{id}/viewed` |
 | Eventos | `GET /api/events`, `GET` / `DELETE /api/events/{id}`, `POST` / `DELETE .../retain`, `PUT .../false_positive` |
+| Gravação manual | `POST /api/events/{camera}/on_demand/create`, `PUT /api/events/{id}/end` |
 | Mídia do evento | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Ao vivo | `rtsp://{host}:8554/{stream}` ou WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
@@ -165,7 +170,7 @@ A fazer (mais importantes primeiro):
 
 - [ ] Controles da câmera: ligar e desligar detecção, gravação, fotos, áudio ou a câmera inteira
 - [x] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
-- [ ] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
+- [x] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)

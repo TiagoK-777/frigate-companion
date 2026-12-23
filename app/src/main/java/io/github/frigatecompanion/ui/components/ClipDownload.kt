@@ -101,6 +101,7 @@ fun DownloadProgress(modifier: Modifier = Modifier) {
     val state by downloader.state.collectAsStateWithLifecycle()
     val running = state as? DownloadState.Running ?: return
     val label = when (running.phase) {
+        DownloadState.Phase.WAITING -> stringResource(R.string.waiting_recording)
         DownloadState.Phase.DOWNLOADING -> stringResource(R.string.downloading_from_frigate)
         DownloadState.Phase.REENCODING -> stringResource(R.string.reencoding)
         DownloadState.Phase.SAVING -> stringResource(R.string.saving)

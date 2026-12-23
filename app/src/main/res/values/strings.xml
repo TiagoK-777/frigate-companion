@@ -64,6 +64,16 @@
     <string name="unmute">Unmute</string>
     <string name="mute">Mute</string>
     <string name="save_photo">Save photo</string>
+    <string name="record">Record</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="recording_active">Recording</string>
+    <string name="recording_saved">Recording saved in Frigate</string>
+    <string name="recording_saved_motion_only">Event saved in Frigate. Parts without motion may not be kept there.</string>
+    <string name="recording_partial">Recording was interrupted; only part of the video was captured</string>
+    <string name="recording_failed">Recording problem: %1$s</string>
+    <string name="save_to_phone">Save to phone</string>
+    <string name="waiting_recording">Waiting for Frigate to finish recording</string>
+    <string name="label_on_demand">Manual recording</string>
     <string name="fullscreen">Full screen</string>
     <string name="alert">Alert</string>
     <string name="detection">Detection</string>

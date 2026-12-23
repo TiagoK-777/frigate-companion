@@ -16,6 +16,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -331,6 +332,26 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     }
 
     /**
+     * Abre um evento manual sem duração (grava até [endManualEvent]) e devolve o id.
+     * `on_demand` é o rótulo que a interface web usa na gravação sob demanda.
+     */
+    suspend fun startManualEvent(camera: String): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("duration", JsonNull)
+            put("include_recording", true)
+        }.toString().toRequestBody("application/json".toMediaType())
+        val response = send(Request.Builder().url(url("/api/events/${enc(camera)}/on_demand/create")).post(body).build())
+        ((json.parseToJsonElement(response) as? JsonObject)?.get("event_id") as? JsonPrimitive)?.contentOrNull
+            ?: throw SerializationException("event_id")
+    }
+
+    suspend fun endManualEvent(id: String) = withContext(Dispatchers.IO) {
+        val body = "{}".toRequestBody("application/json".toMediaType())
+        send(Request.Builder().url(url("/api/events/${enc(id)}/end")).put(body).build())
+        Unit
+    }
+
+    /**
      * Busca de eventos.
      * - [query]: busca semântica por texto (compara com as imagens e, se houver GenAI, as descrições)
      * - [similarTo]: eventos parecidos com este (por imagem)
@@ -601,9 +622,10 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         }
     }
 
-    private fun send(request: Request) {
-        client.newCall(request).execute().use { r ->
+    private fun send(request: Request): String {
+        return client.newCall(request).execute().use { r ->
             if (!r.isSuccessful) throw FrigateException(r.code, errorMessage(r) ?: "HTTP ${r.code}")
+            r.body?.string().orEmpty()
         }
     }
 
@@ -656,6 +678,8 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
                 onvifConfigured = ((o["onvif"] as? JsonObject)?.get("host") as? JsonPrimitive)
                     ?.contentOrNull?.isNotBlank() == true,
                 zones = (o["zones"] as? JsonObject)?.keys?.toList() ?: emptyList(),
+                recordEnabled = ((o["record"] as? JsonObject)?.get("enabled") as? JsonPrimitive)?.booleanOrNull == true,
+                keepsStillRecording = keepsStillRecording(o["record"] as? JsonObject),
             )
         }.sortedWith(compareBy({ it.order }, { it.name }))
     }

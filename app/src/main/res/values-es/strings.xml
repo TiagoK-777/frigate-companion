@@ -62,6 +62,16 @@
     <string name="unmute">Activar sonido</string>
     <string name="mute">Silenciar</string>
     <string name="save_photo">Guardar foto</string>
+    <string name="record">Grabar</string>
+    <string name="stop_recording">Detener grabación</string>
+    <string name="recording_active">Grabando</string>
+    <string name="recording_saved">Grabación guardada en Frigate</string>
+    <string name="recording_saved_motion_only">Evento guardado en Frigate. Los tramos sin movimiento pueden no conservarse allí.</string>
+    <string name="recording_partial">La grabación se interrumpió; solo se capturó parte del vídeo</string>
+    <string name="recording_failed">Problema en la grabación: %1$s</string>
+    <string name="save_to_phone">Guardar en el móvil</string>
+    <string name="waiting_recording">Esperando a que Frigate termine de grabar</string>
+    <string name="label_on_demand">Grabación manual</string>
     <string name="fullscreen">Pantalla completa</string>
     <string name="alert">Alerta</string>
     <string name="detection">Detección</string>

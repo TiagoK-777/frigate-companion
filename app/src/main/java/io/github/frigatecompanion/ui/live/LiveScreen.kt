@@ -1,5 +1,24 @@
 package io.github.frigatecompanion.ui.live
 
+import kotlinx.coroutines.flow.first
+import io.github.frigatecompanion.data.DownloadState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import android.os.SystemClock
+import android.text.format.DateUtils
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.mutableLongStateOf
+import io.github.frigatecompanion.data.LiveRecording
+import io.github.frigatecompanion.data.RecordedClip
+import io.github.frigatecompanion.data.friendlyMessage
+import io.github.frigatecompanion.ui.components.DownloadClipSheet
+import io.github.frigatecompanion.ui.components.DownloadProgress
+import io.github.frigatecompanion.ui.components.DownloadResultEffect
+import kotlin.math.ceil
+import kotlin.math.floor
 import androidx.annotation.StringRes
 import android.Manifest
 import android.content.pm.PackageManager
@@ -149,7 +168,8 @@ fun LiveScreen(
     }
 
     var events by remember(cameraName) { mutableStateOf<List<FrigateEvent>>(emptyList()) }
-    LaunchedEffect(cameraName) {
+    var eventsVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(cameraName, eventsVersion) {
         events = try {
             api.getEvents(camera = cameraName, limit = 20)
         } catch (e: CancellationException) {
@@ -222,10 +242,88 @@ fun LiveScreen(
             ).show()
         }
     }
+    // Gravação manual: um evento no Frigate enquanto o botão estiver ligado.
+    val recorder = container.liveRecorder
+    val recording by recorder.state.collectAsStateWithLifecycle()
+    var recorderBusy by remember { mutableStateOf(false) }
+    var recorded by remember { mutableStateOf<RecordedClip?>(null) } // trecho a salvar no celular
+    val snackbar = remember { SnackbarHostState() }
+    DownloadResultEffect(snackbar)
+    val onToggleRecording: () -> Unit = {
+        recorderBusy = true
+        scope.launch {
+            val error = try {
+                if (recorder.state.value == null) {
+                    recorder.start(cameraName, stream.second.takeUnless { imageOnly })
+                } else {
+                    recorder.stop()
+                }
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.friendlyMessage()
+            } finally {
+                recorderBusy = false
+            }
+            if (error != null) snackbar.showSnackbar(context.getString(R.string.recording_failed, error))
+        }
+    }
+    // Sair da tela ou do app encerra: a gravação não pode continuar sem ninguém ver.
+    DisposableEffect(cameraName) { onDispose { recorder.stopInBackground() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { recorder.stopInBackground() }
+    val finished by recorder.finished.collectAsStateWithLifecycle()
+    LaunchedEffect(finished) {
+        val clip = finished ?: return@LaunchedEffect
+        eventsVersion++
+        // Um download por vez: espera o atual em vez de perder a gravação.
+        container.downloads.state.first { it !is DownloadState.Running }
+        val answer = snackbar.showSnackbar(
+            context.getString(
+                when {
+                    !clip.complete -> R.string.recording_partial
+                    camera?.keepsStillRecording == false -> R.string.recording_saved_motion_only
+                    else -> R.string.recording_saved
+                },
+            ),
+            actionLabel = context.getString(R.string.save_to_phone),
+            duration = SnackbarDuration.Long,
+        )
+        if (answer == SnackbarResult.ActionPerformed) recorded = clip else recorder.discard(clip)
+    }
+    recorded?.let { clip ->
+        DownloadClipSheet(
+            title = stringResource(R.string.save_to_phone),
+            onDismiss = {
+                recorded = null
+                recorder.discard(clip)
+            },
+            onChoose = { reencode ->
+                recorded = null
+                recorder.consume(clip)
+                val start = floor(clip.start).toLong()
+                val name = "${clip.camera}_$start.mp4"
+                val file = clip.file
+                if (file != null) {
+                    container.downloads.startFromFile(file, name, reencode)
+                } else {
+                    // Sem a cópia do celular, tenta a gravação do Frigate.
+                    container.downloads.start(
+                        url = api.recordingClipUrl(clip.camera, start, ceil(clip.end).toLong()),
+                        fileName = name,
+                        reencode = reencode,
+                        waitMs = RECORDING_FLUSH_MS,
+                    )
+                }
+            },
+        )
+    }
+
     val onSwitchStream: (() -> Unit)? =
         if (streams.size > 1) ({ streamIndex = (streamIndex + 1) % streams.size }) else null
 
     Scaffold(
+        snackbarHost = { if (!inPip) SnackbarHost(snackbar) },
         topBar = {
             if (!videoOnly) {
                 TopAppBar(
@@ -316,8 +414,15 @@ fun LiveScreen(
                         AndroidView(factory = { session.webView }, modifier = Modifier.size(1.dp).alpha(0f))
                     }
                 }
-                if (talkStatus == TalkStatus.Talking && !inPip) {
-                    TalkingChip(Modifier.align(Alignment.TopEnd).padding(10.dp))
+                if (!inPip) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    ) {
+                        recording?.let { RecordingChip(it) }
+                        if (talkStatus == TalkStatus.Talking) TalkingChip()
+                    }
                 }
                 if (fullscreen && !inPip) {
                     // Camada transparente que mostra/esconde os controles ao tocar.
@@ -352,6 +457,9 @@ fun LiveScreen(
                             onToggleFullscreen = { fullscreen = false },
                             onPictureInPicture = onPictureInPicture,
                             contentColor = Color.White,
+                            recording = recording != null,
+                            onToggleRecording = onToggleRecording.takeIf { camera?.recordEnabled == true },
+                            recordingEnabled = !recorderBusy,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .background(Color.Black.copy(alpha = 0.5f)),
@@ -370,11 +478,15 @@ fun LiveScreen(
                     streamLabel = stream.first,
                     onSwitchStream = onSwitchStream,
                     fullscreen = false,
+                    recording = recording != null,
+                    onToggleRecording = onToggleRecording.takeIf { camera?.recordEnabled == true },
+                    recordingEnabled = !recorderBusy,
                     onToggleFullscreen = {
                         fullscreen = true
                         controlsVisible = true
                     },
                 )
+                DownloadProgress(Modifier.padding(bottom = 8.dp))
                 HorizontalDivider()
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),
@@ -420,7 +532,12 @@ fun LiveScreen(
                         PtzPanel(info = info, controller = ptz)
                     }
                 } else {
+                    val listState = rememberLazyListState()
+                    // Com chaves, a lista fica presa ao item que estava no topo e o evento novo
+                    // entraria acima dele, fora da vista.
+                    LaunchedEffect(events.firstOrNull()?.id) { listState.scrollToItem(0) }
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.weight(1f),
                         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
                     ) {
@@ -492,6 +609,41 @@ private fun TalkingChip(modifier: Modifier = Modifier) {
             stringResource(R.string.talk_active),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
+/** O Frigate grava em segmentos de ~10 s e leva mais alguns para movê-los: antes disso o fim faltaria. */
+private const val RECORDING_FLUSH_MS = 20_000L
+
+/** Tempo da gravação em andamento, sobre o vídeo (vale também em tela cheia). */
+@Composable
+private fun RecordingChip(recording: LiveRecording, modifier: Modifier = Modifier) {
+    var seconds by remember(recording) { mutableLongStateOf(0L) }
+    LaunchedEffect(recording) {
+        while (true) {
+            seconds = (SystemClock.elapsedRealtime() - recording.startedAtElapsed) / 1000
+            delay(250)
+        }
+    }
+    val description = stringResource(R.string.recording_active)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.error, MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Icon(
+            Icons.Filled.FiberManualRecord,
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.onError,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            DateUtils.formatElapsedTime(seconds),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onError,
         )
     }
 }

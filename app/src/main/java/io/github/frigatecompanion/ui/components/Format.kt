@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.PedalBike
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.time.Instant
@@ -38,6 +39,7 @@ object Labels {
         "package" to R.string.label_package,
         "face" to R.string.label_face,
         "license_plate" to R.string.label_license_plate,
+        "on_demand" to R.string.label_on_demand,
     )
 
     fun name(label: String): String =
@@ -54,6 +56,7 @@ object Labels {
         "package" -> Icons.Filled.Inventory2
         "face" -> Icons.Filled.Face
         "license_plate" -> Icons.Filled.Badge
+        "on_demand" -> Icons.Filled.Videocam
         else -> Icons.Filled.CenterFocusWeak
     }
 
@@ -95,4 +98,5 @@ fun formatDuration(start: Double, end: Double?): String {
     return if (m > 0) "${m}min ${s}s" else "${s}s"
 }
 
-fun formatScore(score: Double?): String? = score?.let { "${(it * 100).roundToInt()}%" }
+/** null também para 0: é o que o Frigate põe nos eventos manuais, que não têm detecção. */
+fun formatScore(score: Double?): String? = score?.takeIf { it > 0 }?.let { "${(it * 100).roundToInt()}%" }

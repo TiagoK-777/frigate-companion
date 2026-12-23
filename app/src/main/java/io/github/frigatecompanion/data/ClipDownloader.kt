@@ -58,7 +58,7 @@ sealed interface DownloadState {
     data class Done(val uri: Uri, val reencoded: Boolean, val reencodeFailed: Boolean) : DownloadState
     data class Failed(val message: String) : DownloadState
 
-    enum class Phase { DOWNLOADING, REENCODING, SAVING }
+    enum class Phase { WAITING, DOWNLOADING, REENCODING, SAVING }
 }
 
 /**
@@ -83,15 +83,35 @@ class ClipDownloader(
 
     val busy: Boolean get() = _state.value is DownloadState.Running
 
-    fun start(url: String, fileName: String, reencode: Boolean) {
+    /** [waitMs]: espera antes de baixar, para o Frigate terminar de gravar um trecho que acabou agora. */
+    fun start(url: String, fileName: String, reencode: Boolean, waitMs: Long = 0) =
+        run(fileName, reencode, waitMs) { download(url, it) }
+
+    /** Salva um vídeo que já está no celular (gravado do ao vivo). O arquivo passa a ser do downloader. */
+    fun startFromFile(file: File, fileName: String, reencode: Boolean) =
+        run(fileName, reencode, waitMs = 0) { target ->
+            withContext(Dispatchers.IO) {
+                target.delete()
+                if (!file.renameTo(target)) throw java.io.IOException(str(R.string.error_write_video))
+            }
+        }
+
+    private fun run(fileName: String, reencode: Boolean, waitMs: Long, fetch: suspend (File) -> Unit) {
         if (busy) return
-        _state.value = DownloadState.Running(DownloadState.Phase.DOWNLOADING, null)
+        _state.value = DownloadState.Running(
+            if (waitMs > 0) DownloadState.Phase.WAITING else DownloadState.Phase.DOWNLOADING,
+            null,
+        )
         job = scope.launch {
             val dir = File(context.cacheDir, "clips").apply { mkdirs() }
             val original = File(dir, "original.mp4")
             val converted = File(dir, "convertido.mp4")
             try {
-                download(url, original)
+                if (waitMs > 0) {
+                    delay(waitMs)
+                    _state.value = DownloadState.Running(DownloadState.Phase.DOWNLOADING, null)
+                }
+                fetch(original)
                 var reencodeFailed = false
                 val result = if (reencode) {
                     _state.value = DownloadState.Running(DownloadState.Phase.REENCODING, 0f)
