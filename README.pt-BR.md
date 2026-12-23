@@ -35,7 +35,8 @@ pensada para o celular.
 - **Revisão**: alertas e detecções do Frigate (0.14+), por padrão só os não revistos, com
   contador na aba. Abrir um item marca como revisto; também dá para marcar (ou desmarcar) pela
   lista, todos de uma vez ou direto na notificação. Filtros por câmera e objeto, rolagem
-  infinita e puxar para atualizar.
+  infinita e puxar para atualizar. A tela do evento baixa o clipe ou a imagem; os demais
+  detalhes ficam recolhidos até você abrir.
 - **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
   de um evento, com filtros de período, câmeras, objetos, placas (LPR) e identificados.
   Exige `semantic_search` ligado no Frigate. Sem texto, pesquisa só pelos filtros.

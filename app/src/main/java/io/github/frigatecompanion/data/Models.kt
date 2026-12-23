@@ -156,12 +156,16 @@ data class FrigateEvent(
         }?.takeIf { it.isNotBlank() }
 
     val licensePlate: String? get() = data?.recognizedLicensePlate?.takeIf { it.isNotBlank() }
+
+    /** Descrição escrita pela IA generativa do Frigate (`genai`), se houver. */
+    val description: String? get() = data?.description?.takeIf { it.isNotBlank() }
 }
 
 @Serializable
 data class EventData(
     @SerialName("top_score") val topScore: Double? = null,
     @SerialName("recognized_license_plate") val recognizedLicensePlate: String? = null,
+    val description: String? = null,
 )
 
 /** Recursos do servidor que mudam o que a interface oferece. */

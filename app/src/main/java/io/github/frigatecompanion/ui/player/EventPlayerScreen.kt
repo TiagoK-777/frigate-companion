@@ -2,11 +2,47 @@ package io.github.frigatecompanion.ui.player
 
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
+import android.text.format.DateUtils
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.media3.common.Player
+import io.github.frigatecompanion.ui.components.rememberPlayerHandle
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.frigatecompanion.ui.components.saveImage
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.floor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,8 +56,6 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -40,7 +74,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -125,7 +158,8 @@ fun EventPlayerScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                title = { Text(event?.let { Labels.name(it.label) } ?: stringResource(R.string.event)) },
+                // O objeto já é o destaque do resumo; aqui fica a câmera, sem repetir.
+                title = { Text(event?.let { prettyCameraName(it.camera) } ?: stringResource(R.string.event)) },
             )
         },
     ) { padding ->
@@ -161,6 +195,7 @@ fun EventPlayerScreen(
                 }
                 else -> EventDetails(
                     event = event,
+                    snackbar = snackbar,
                     onFindSimilar = if (semanticSearch) ({ onFindSimilar(event.id) }) else null,
                 )
             }
@@ -168,24 +203,25 @@ fun EventPlayerScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
-    val container = LocalContext.current.container
+private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFindSimilar: (() -> Unit)?) {
+    val context = LocalContext.current
+    val container = context.container
     val api = container.api
+    val scope = rememberCoroutineScope()
     // Proporção real da câmera (evita faixas pretas em câmeras 4:3).
     val cameras by container.cameras.state.collectAsStateWithLifecycle()
     val aspect = cameras.firstOrNull { it.name == event.camera }?.aspectRatio ?: (16f / 9f)
 
     // Mídia principal: o clipe, ou a imagem quando não houver gravação.
     if (event.hasClip) {
-        val zoom = rememberZoomState()
-        VideoPlayer(
-            source = VideoSource.Http(api.eventClipUrl(event.id)),
-            useController = true,
-            zoom = zoom,
-            modifier = Modifier.fillMaxWidth().aspectRatio(aspect).zoomGestures(zoom).background(Color.Black),
-        )
+        // HLS da gravação, e não o clip.mp4: o Frigate gera o MP4 na hora, sem índice, e nele
+        // qualquer salto (barra, ±10 s) volta para o começo. O clip.mp4 fica só para o download.
+        val url = remember(event) {
+            val end = event.endTime ?: (System.currentTimeMillis() / 1000.0)
+            api.vodUrl(event.camera, floor(event.startTime).toLong(), ceil(end).toLong())
+        }
+        EventVideo(url = url, aspect = aspect)
     } else if (event.hasSnapshot) {
         AsyncImage(
             model = api.eventSnapshotUrl(event.id),
@@ -215,7 +251,7 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                "${prettyCameraName(event.camera)} · ${formatDateTime(event.startTime)}",
+                "${formatDateTime(event.startTime)} · ${formatDuration(event.startTime, event.endTime)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -226,35 +262,52 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
     val downloads = container.downloads
     val downloadState by downloads.state.collectAsStateWithLifecycle()
     var showDownload by remember { mutableStateOf(false) }
-    if (event.hasClip || onFindSimilar != null) {
-        FlowRow(
+    var savingImage by remember { mutableStateOf(false) }
+    if (event.hasClip || event.hasSnapshot || onFindSimilar != null) {
+        Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Min),
         ) {
             if (event.hasClip) {
-                FilledTonalButton(
-                    onClick = { showDownload = true },
+                ActionButton(
+                    icon = Icons.Filled.Download,
+                    text = stringResource(R.string.download_clip),
                     enabled = downloadState !is DownloadState.Running,
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.download_clip))
-                }
+                    onClick = { showDownload = true },
+                )
+            }
+            if (event.hasSnapshot) {
+                ActionButton(
+                    icon = Icons.Outlined.Image,
+                    text = stringResource(R.string.download_image),
+                    enabled = !savingImage,
+                    onClick = {
+                        savingImage = true
+                        scope.launch {
+                            val ok = saveImage(
+                                context, api,
+                                url = api.eventSnapshotUrl(event.id),
+                                fileName = "${event.camera}_${event.label}_${event.startTime.toLong()}.jpg",
+                                mimeType = "image/jpeg",
+                            )
+                            savingImage = false
+                            snackbar.showSnackbar(
+                                context.getString(if (ok) R.string.photo_saved else R.string.photo_save_failed),
+                            )
+                        }
+                    },
+                )
             }
             if (onFindSimilar != null) {
-                FilledTonalButton(
+                ActionButton(
+                    icon = Icons.Filled.ImageSearch,
+                    text = stringResource(R.string.find_similar),
                     onClick = onFindSimilar,
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(Icons.Filled.ImageSearch, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.find_similar))
-                }
+                )
             }
         }
     }
-    DownloadProgress(Modifier.padding(bottom = 8.dp))
+    DownloadProgress(Modifier.padding(top = 8.dp))
     if (showDownload) {
         DownloadClipSheet(
             onDismiss = { showDownload = false },
@@ -269,39 +322,8 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
         )
     }
 
-    // Zonas como chips (informação curta e repetível).
-    if (event.zones.isNotEmpty()) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        ) {
-            event.zones.forEach { zone ->
-                SuggestionChip(
-                    onClick = {},
-                    enabled = false,
-                    label = { Text(prettyCameraName(zone)) },
-                    icon = { Icon(Icons.Outlined.Place, contentDescription = null, Modifier.size(SuggestionChipDefaults.IconSize)) },
-                    colors = SuggestionChipDefaults.suggestionChipColors(
-                        disabledLabelColor = MaterialTheme.colorScheme.onSurface,
-                        disabledIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    border = SuggestionChipDefaults.suggestionChipBorder(
-                        enabled = false,
-                        disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                )
-            }
-        }
-    }
-
-    SectionHeader(stringResource(R.string.details))
-    DetailItem(Icons.Outlined.Videocam, stringResource(R.string.camera), prettyCameraName(event.camera))
-    DetailItem(Icons.Outlined.Schedule, stringResource(R.string.start), formatDateTime(event.startTime))
-    DetailItem(Icons.Outlined.Timer, stringResource(R.string.duration), formatDuration(event.startTime, event.endTime))
-    DetailItem(Labels.icon(event.label), stringResource(R.string.object_label), Labels.name(event.label))
-    event.subLabel?.let { DetailItem(Icons.Outlined.Face, stringResource(R.string.identified_as), it) }
-    event.licensePlate?.let { DetailItem(Icons.Outlined.Badge, stringResource(R.string.label_license_plate), it) }
-    formatScore(event.score)?.let { DetailItem(Icons.Outlined.Verified, stringResource(R.string.confidence), it) }
+    Spacer(Modifier.height(8.dp))
+    ExpandableDetails(event)
 
     if (event.hasClip && event.hasSnapshot) {
         SectionHeader(stringResource(R.string.event_image))
@@ -317,6 +339,192 @@ private fun EventDetails(event: FrigateEvent, onFindSimilar: (() -> Unit)?) {
     Spacer(Modifier.height(16.dp))
 }
 
+/** Clipe do evento com os controles embaixo: nada cobre a imagem e os botões ficam sempre à mão. */
+@Composable
+private fun EventVideo(url: String, aspect: Float) {
+    val zoom = rememberZoomState()
+    val handle = rememberPlayerHandle()
+    var paused by rememberSaveable(url) { mutableStateOf(false) }
+    var muted by rememberSaveable { mutableStateOf(false) }
+    var speed by rememberSaveable { mutableFloatStateOf(1f) }
+    var positionMs by remember(url) { mutableLongStateOf(0L) }
+    var durationMs by remember(url) { mutableLongStateOf(0L) }
+    LaunchedEffect(handle.player, speed) { handle.setSpeed(speed) }
+
+    VideoPlayer(
+        source = VideoSource.Http(url),
+        handle = handle,
+        paused = paused,
+        muted = muted,
+        zoom = zoom,
+        onProgress = { position, duration ->
+            positionMs = position
+            durationMs = duration
+        },
+        onEnded = { paused = true },
+        modifier = Modifier.fillMaxWidth().aspectRatio(aspect).zoomGestures(zoom).background(Color.Black),
+    )
+    ClipControls(
+        positionMs = positionMs,
+        durationMs = durationMs,
+        onSeekTo = {
+            handle.seekTo(it)
+            positionMs = it
+        },
+        onSkip = handle::seekBy,
+        paused = paused,
+        onTogglePause = {
+            // No fim do clipe, "play" recomeça em vez de não fazer nada.
+            if (paused && handle.player?.playbackState == Player.STATE_ENDED) handle.seekTo(0)
+            paused = !paused
+        },
+        muted = muted,
+        onToggleMute = { muted = !muted },
+        speed = speed,
+        onCycleSpeed = { speed = if (speed >= 4f) 1f else speed * 2 },
+    )
+}
+
+@Composable
+private fun ClipControls(
+    positionMs: Long,
+    durationMs: Long,
+    onSeekTo: (Long) -> Unit,
+    onSkip: (Long) -> Unit,
+    paused: Boolean,
+    onTogglePause: () -> Unit,
+    muted: Boolean,
+    onToggleMute: () -> Unit,
+    speed: Float,
+    onCycleSpeed: () -> Unit,
+) {
+    // Valor enquanto o usuário arrasta a barra (null = acompanha o vídeo).
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val fraction = dragging ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val shownMs = if (dragging != null) (fraction * durationMs).toLong() else positionMs
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                DateUtils.formatElapsedTime(shownMs / 1000),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            Slider(
+                value = fraction,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { onSeekTo((it * durationMs).toLong()) }
+                    dragging = null
+                },
+                enabled = durationMs > 0,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                DateUtils.formatElapsedTime(durationMs / 1000),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            IconButton(onClick = onToggleMute) {
+                Icon(
+                    if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = stringResource(if (muted) R.string.unmute else R.string.mute),
+                )
+            }
+            IconButton(onClick = { onSkip(-10_000) }) {
+                Icon(Icons.Filled.Replay10, contentDescription = stringResource(R.string.rewind_10))
+            }
+            FilledIconButton(onClick = onTogglePause) {
+                Icon(
+                    if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    contentDescription = stringResource(if (paused) R.string.resume else R.string.pause),
+                )
+            }
+            IconButton(onClick = { onSkip(10_000) }) {
+                Icon(Icons.Filled.Forward10, contentDescription = stringResource(R.string.forward_10))
+            }
+            TextButton(onClick = onCycleSpeed) { Text("${speed.toInt()}x") }
+        }
+    }
+}
+
+/** Ação do evento: ícone em cima e texto embaixo, todas com a mesma largura. */
+@Composable
+private fun RowScope.ActionButton(icon: ImageVector, text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(icon, contentDescription = null)
+            Text(text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * Detalhes recolhidos por padrão. Fechada, a linha mostra só confiança e zonas;
+ * aberta, lista todos os dados do evento.
+ */
+@Composable
+private fun ExpandableDetails(event: FrigateEvent) {
+    var expanded by rememberSaveable(event.id) { mutableStateOf(false) }
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "details")
+    val zones = event.zones.joinToString(", ") { prettyCameraName(it) }
+    val confidence = formatScore(event.score)?.let { "${stringResource(R.string.confidence)} $it" }
+    val summary = listOfNotNull(confidence, zones.ifEmpty { null }).joinToString(" · ")
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.details)) },
+        supportingContent = if (summary.isNotEmpty() && !expanded) {
+            { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        } else {
+            null
+        },
+        trailingContent = {
+            Icon(Icons.Filled.ExpandMore, contentDescription = null, Modifier.rotate(rotation))
+        },
+        modifier = Modifier.clickable(
+            onClickLabel = stringResource(if (expanded) R.string.hide_details else R.string.show_details),
+            role = Role.Button,
+        ) { expanded = !expanded },
+    )
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        Column {
+            event.description?.let { DetailItem(Icons.Outlined.Description, stringResource(R.string.description), it) }
+            DetailItem(Labels.icon(event.label), stringResource(R.string.object_label), Labels.name(event.label))
+            event.subLabel?.let { DetailItem(Icons.Outlined.Face, stringResource(R.string.identified_as), it) }
+            event.licensePlate?.let { DetailItem(Icons.Outlined.Badge, stringResource(R.string.label_license_plate), it) }
+            formatScore(event.score)?.let { DetailItem(Icons.Outlined.Verified, stringResource(R.string.confidence), it) }
+            if (zones.isNotEmpty()) DetailItem(Icons.Outlined.Place, stringResource(R.string.notif_zones), zones)
+            DetailItem(Icons.Outlined.Videocam, stringResource(R.string.camera), prettyCameraName(event.camera))
+            DetailItem(Icons.Outlined.Schedule, stringResource(R.string.start), formatDateTime(event.startTime))
+            event.endTime?.let { DetailItem(Icons.Outlined.Update, stringResource(R.string.end), formatDateTime(it)) }
+            DetailItem(
+                Icons.Outlined.Timer,
+                stringResource(R.string.duration),
+                formatDuration(event.startTime, event.endTime),
+            )
+        }
+    }
+}
+
 /** Subtítulo de seção no estilo das listas do Material 3. */
 @Composable
 private fun SectionHeader(text: String) {
@@ -324,7 +532,7 @@ private fun SectionHeader(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     )
 }
 

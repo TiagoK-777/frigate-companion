@@ -34,7 +34,8 @@ live cameras, events and continuous recording playback, built for the phone.
 - **Review**: Frigate's alerts and detections (0.14+), showing only unreviewed items by
   default, with an unreviewed count on the tab. Opening an item marks it as reviewed; it can
   also be marked (or unmarked) from the list, all at once, or straight from the notification.
-  Camera and object filters, infinite scroll and pull to refresh.
+  Camera and object filters, infinite scroll and pull to refresh. The event screen downloads
+  the clip or the image; the remaining details stay collapsed until you open them.
 - **Search**: semantic text search (e.g. "white car") and "find similar" from an
   event, with filters for time range, cameras, objects, license plates (LPR) and
   recognized names. Requires `semantic_search` enabled in Frigate. Without text,

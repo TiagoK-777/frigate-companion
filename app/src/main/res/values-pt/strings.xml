@@ -277,6 +277,11 @@
     <string name="event_image">Imagem do evento</string>
     <string name="find_similar">Buscar parecidos</string>
     <string name="details">Detalhes</string>
+    <string name="download_image">Baixar imagem</string>
+    <string name="show_details">Mostrar detalhes</string>
+    <string name="hide_details">Ocultar detalhes</string>
+    <string name="description">Descrição</string>
+    <string name="end">Fim</string>
     <string name="camera">Câmera</string>
     <string name="start">Início</string>
     <string name="duration">Duração</string>
