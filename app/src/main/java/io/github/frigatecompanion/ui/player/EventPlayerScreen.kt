@@ -101,6 +101,7 @@ import coil3.compose.AsyncImage
 import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.DownloadState
 import io.github.frigatecompanion.data.FrigateEvent
+import io.github.frigatecompanion.data.ServerFeatures
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.data.prettyCameraName
 import io.github.frigatecompanion.ui.components.DownloadClipSheet
@@ -135,14 +136,14 @@ fun EventPlayerScreen(
     }
     val event = result?.getOrNull()
     // "Buscar parecidos" só aparece se a busca semântica estiver ligada no Frigate.
-    var semanticSearch by remember { mutableStateOf(false) }
+    var features by remember { mutableStateOf(ServerFeatures()) }
     LaunchedEffect(Unit) {
-        semanticSearch = try {
-            api.getServerFeatures().semanticSearch
+        features = try {
+            api.getServerFeatures()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            false
+            ServerFeatures()
         }
     }
 
@@ -160,6 +161,17 @@ fun EventPlayerScreen(
                 },
                 // O objeto já é o destaque do resumo; aqui fica a câmera, sem repetir.
                 title = { Text(event?.let { prettyCameraName(it.camera) } ?: stringResource(R.string.event)) },
+                actions = {
+                    if (event != null) {
+                        EventActions(
+                            event = event,
+                            plusEnabled = features.plus,
+                            snackbar = snackbar,
+                            onEventChange = { result = Result.success(it) },
+                            onDeleted = onBack,
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -196,7 +208,7 @@ fun EventPlayerScreen(
                 else -> EventDetails(
                     event = event,
                     snackbar = snackbar,
-                    onFindSimilar = if (semanticSearch) ({ onFindSimilar(event.id) }) else null,
+                    onFindSimilar = if (features.semanticSearch) ({ onFindSimilar(event.id) }) else null,
                 )
             }
         }
@@ -219,7 +231,7 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
     if (event.hasClip) {
         // HLS da gravação, e não o clip.mp4: o Frigate gera o MP4 na hora, sem índice, e nele
         // qualquer salto (barra, ±10 s) volta para o começo. O clip.mp4 fica só para o download.
-        val url = remember(event) {
+        val url = remember(event.id) {
             val end = event.endTime ?: (System.currentTimeMillis() / 1000.0)
             api.vodUrl(event.camera, floor(event.startTime).toLong(), ceil(end).toLong())
         }

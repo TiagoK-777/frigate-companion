@@ -62,6 +62,11 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
             if (container.cameras.state.value.isEmpty()) container.cameras.refresh()
         }
         viewModelScope.launch {
+            container.deletedEvents.collect { deleted ->
+                _state.update { s -> s.copy(results = s.results.filter { it.id !in deleted }) }
+            }
+        }
+        viewModelScope.launch {
             val features = try {
                 api.getServerFeatures()
             } catch (e: CancellationException) {

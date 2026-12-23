@@ -141,6 +141,10 @@ data class FrigateEvent(
     @SerialName("has_snapshot") val hasSnapshot: Boolean = false,
     val zones: List<String> = emptyList(),
     val data: EventData? = null,
+    /** Guardado: o Frigate não apaga o evento nem a imagem quando o prazo vence. */
+    @SerialName("retain_indefinitely") val retained: Boolean = false,
+    /** true = já enviado ao Frigate+ como falso positivo. */
+    @SerialName("false_positive") val falsePositive: Boolean? = null,
     @SerialName("top_score") val legacyTopScore: Double? = null,
     /** Pode vir como texto, como `[nome, score]` ou nulo, conforme a versão do Frigate. */
     @SerialName("sub_label") val subLabelRaw: JsonElement? = null,
@@ -156,6 +160,8 @@ data class FrigateEvent(
         }?.takeIf { it.isNotBlank() }
 
     val licensePlate: String? get() = data?.recognizedLicensePlate?.takeIf { it.isNotBlank() }
+
+    val canSendFalsePositive: Boolean get() = hasSnapshot && endTime != null && falsePositive != true
 
     /** Descrição escrita pela IA generativa do Frigate (`genai`), se houver. */
     val description: String? get() = data?.description?.takeIf { it.isNotBlank() }

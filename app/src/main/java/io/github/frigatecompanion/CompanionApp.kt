@@ -38,6 +38,9 @@ class AppContainer(context: Context) {
     val notificationSettings = NotificationSettingsRepository(context)
     val updates = UpdateManager(context, api.publicClient)
 
+    /** Eventos apagados pelo app nesta sessão: as listas já carregadas tiram eles sem recarregar. */
+    val deletedEvents = MutableStateFlow<Set<String>>(emptySet())
+
     /** Estado da conexão do serviço de notificações (atualizado pelo próprio serviço). */
     val notificationStatus = MutableStateFlow(MonitorStatus.STOPPED)
 

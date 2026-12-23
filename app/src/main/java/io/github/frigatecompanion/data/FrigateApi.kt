@@ -314,6 +314,22 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
         json.decodeFromString(FrigateEvent.serializer(), getString(url("/api/events/$id")))
     }
 
+    /** Guarda o evento (e a imagem) para sempre, ou volta ao prazo normal. Não estende a gravação. */
+    suspend fun setEventRetained(id: String, retained: Boolean) = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url("/api/events/${enc(id)}/retain"))
+        send((if (retained) request.post(EMPTY_BODY) else request.delete()).build())
+    }
+
+    /** Apaga o evento e a imagem dele; a gravação contínua fica. */
+    suspend fun deleteEvent(id: String) = withContext(Dispatchers.IO) {
+        send(Request.Builder().url(url("/api/events/${enc(id)}")).delete().build())
+    }
+
+    /** Envia a imagem ao Frigate+ marcada como falso positivo (serviço externo, sem desfazer). */
+    suspend fun sendFalsePositive(id: String) = withContext(Dispatchers.IO) {
+        send(Request.Builder().url(url("/api/events/${enc(id)}/false_positive")).put(EMPTY_BODY).build())
+    }
+
     /**
      * Busca de eventos.
      * - [query]: busca semântica por texto (compara com as imagens e, se houver GenAI, as descrições)
@@ -587,9 +603,15 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     private fun send(request: Request) {
         client.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) throw FrigateException(r.code, "HTTP ${r.code}")
+            if (!r.isSuccessful) throw FrigateException(r.code, errorMessage(r) ?: "HTTP ${r.code}")
         }
     }
+
+    /** O Frigate explica a falha em `{"success": false, "message": "..."}`. */
+    private fun errorMessage(response: Response): String? = runCatching {
+        val root = json.parseToJsonElement(response.body?.string().orEmpty()) as? JsonObject
+        (root?.get("message") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     private fun parseCameras(root: JsonObject): List<Camera> {
         val cameras = root["cameras"] as? JsonObject ?: return emptyList()
@@ -642,6 +664,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     private companion object {
         const val COOKIE_NAME = "frigate_token"
+        val EMPTY_BODY = ByteArray(0).toRequestBody()
     }
 }
 

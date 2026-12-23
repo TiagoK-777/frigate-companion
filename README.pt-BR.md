@@ -36,7 +36,8 @@ pensada para o celular.
   contador na aba. Abrir um item marca como revisto; também dá para marcar (ou desmarcar) pela
   lista, todos de uma vez ou direto na notificação. Filtros por câmera e objeto, rolagem
   infinita e puxar para atualizar. A tela do evento baixa o clipe ou a imagem; os demais
-  detalhes ficam recolhidos até você abrir.
+  detalhes ficam recolhidos até você abrir. Ali também dá para guardar o evento para sempre,
+  apagar ou enviar ao Frigate+ como falso positivo.
 - **Pesquisa**: busca semântica por texto (ex.: "white car") e "buscar parecidos" a partir
   de um evento. Câmeras e objetos ficam à mão; "Mais filtros" tem tudo da página Explorar do
   Frigate: datas, horário do dia, zonas, identificados, placas (LPR), pontuação, velocidade,
@@ -126,7 +127,7 @@ Endpoints do Frigate usados:
 | Câmeras e streams | `GET /api/config` |
 | Miniatura ao vivo | `GET /api/{camera}/latest.jpg?h=` |
 | Revisão | `GET /api/review`, `/api/review/summary`, `POST /api/reviews/viewed`, `DELETE /api/review/{id}/viewed` |
-| Eventos | `GET /api/events`, `GET /api/events/{id}` |
+| Eventos | `GET /api/events`, `GET` / `DELETE /api/events/{id}`, `POST` / `DELETE .../retain`, `PUT .../false_positive` |
 | Mídia do evento | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Gravação contínua | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Ao vivo | `rtsp://{host}:8554/{stream}` ou WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
@@ -163,7 +164,7 @@ Feito:
 A fazer (mais importantes primeiro):
 
 - [ ] Controles da câmera: ligar e desligar detecção, gravação, fotos, áudio ou a câmera inteira
-- [ ] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
+- [x] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [ ] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)

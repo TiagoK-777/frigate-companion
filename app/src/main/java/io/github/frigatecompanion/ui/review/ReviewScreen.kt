@@ -137,7 +137,8 @@ fun ReviewScreen(onOpenEvent: (String) -> Unit, onOpenPlayback: (String) -> Unit
 
     fun open(item: ReviewSegment) {
         vm.opened(item)
-        val eventId = item.detections.firstOrNull()
+        // O Frigate mantém a revisão de um evento apagado; sem nenhum evento, abre a gravação.
+        val eventId = item.detections.firstOrNull { it !in container.deletedEvents.value }
         if (eventId != null) onOpenEvent(eventId) else onOpenPlayback(item.camera)
     }
 

@@ -36,6 +36,7 @@ live cameras, events and continuous recording playback, built for the phone.
   also be marked (or unmarked) from the list, all at once, or straight from the notification.
   Camera and object filters, infinite scroll and pull to refresh. The event screen downloads
   the clip or the image; the remaining details stay collapsed until you open them.
+  From there you can also keep the event forever, delete it or send it to Frigate+ as a false positive.
 - **Search**: semantic text search (e.g. "white car") and "find similar" from an
   event. Cameras and objects are one tap away; "More filters" has everything from Frigate's
   Explore page: dates, time of day, zones, recognized names, license plates (LPR), score,
@@ -126,7 +127,7 @@ Frigate endpoints used:
 | Cameras and streams | `GET /api/config` |
 | Live thumbnail | `GET /api/{camera}/latest.jpg?h=` |
 | Review | `GET /api/review`, `/api/review/summary`, `POST /api/reviews/viewed`, `DELETE /api/review/{id}/viewed` |
-| Events | `GET /api/events`, `GET /api/events/{id}` |
+| Events | `GET /api/events`, `GET` / `DELETE /api/events/{id}`, `POST` / `DELETE .../retain`, `PUT .../false_positive` |
 | Event media | `/api/events/{id}/thumbnail.jpg`, `snapshot.jpg`, `clip.mp4` |
 | Continuous recording | `/vod/{camera}/start/{t}/end/{t}/index.m3u8` |
 | Live | `rtsp://{host}:8554/{stream}` or WebSocket `/live/mse/api/ws?src={stream}` (go2rtc) |
@@ -163,7 +164,7 @@ Done:
 Next (most important first):
 
 - [ ] Camera controls: turn detection, recording, snapshots, audio or the whole camera on and off
-- [ ] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
+- [x] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [ ] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)

@@ -2,7 +2,9 @@ package io.github.frigatecompanion.data
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FrigateEventTest {
@@ -23,5 +25,14 @@ class FrigateEventTest {
         assertNull(event("""{"description":""}""").description)
         assertNull(event("""{"description":null}""").description)
         assertNull(event("{}").description)
+    }
+
+    @Test
+    fun `falso positivo so com imagem, evento encerrado e ainda nao enviado`() {
+        val done = event("{}").copy(hasSnapshot = true, endTime = 20.0)
+        assertTrue(done.canSendFalsePositive)
+        assertFalse(done.copy(endTime = null).canSendFalsePositive)
+        assertFalse(done.copy(hasSnapshot = false).canSendFalsePositive)
+        assertFalse(done.copy(falsePositive = true).canSendFalsePositive)
     }
 }
