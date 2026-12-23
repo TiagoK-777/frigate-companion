@@ -322,9 +322,6 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
         )
     }
 
-    Spacer(Modifier.height(8.dp))
-    ExpandableDetails(event)
-
     if (event.hasClip && event.hasSnapshot) {
         SectionHeader(stringResource(R.string.event_image))
         AsyncImage(
@@ -336,6 +333,8 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
                 .clip(MaterialTheme.shapes.medium),
         )
     }
+    Spacer(Modifier.height(8.dp))
+    ExpandableDetails(event)
     Spacer(Modifier.height(16.dp))
 }
 
