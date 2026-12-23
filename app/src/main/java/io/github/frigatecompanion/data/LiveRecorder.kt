@@ -1,6 +1,11 @@
 package io.github.frigatecompanion.data
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -8,10 +13,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,116 +24,181 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 
 /** Gravação manual em andamento. */
 data class LiveRecording(
     val camera: String,
-    val eventId: String,
     /** Relógio do aparelho desde o boot, só para contar a duração. */
     val startedAtElapsed: Long,
 )
 
-/**
- * Trecho gravado, em segundos Unix no relógio do servidor. [file] é a cópia feita no celular durante
- * a gravação (null se o stream não veio); [complete] = false se ela parou antes do fim.
- */
-data class RecordedClip(
-    val camera: String,
-    val start: Double,
-    val end: Double,
-    val file: File?,
-    val complete: Boolean,
-)
+/** Resultado de uma gravação, para a tela avisar. */
+sealed interface RecordingResult {
+    /** Vídeo salvo em Filmes; [complete] = false se a transmissão caiu antes de o usuário parar. */
+    data class Saved(val uri: Uri, val complete: Boolean) : RecordingResult
+
+    /** Câmera sem stream no go2rtc: ficou só o evento no Frigate (instantes em segundos Unix). */
+    data class OnlyInFrigate(val camera: String, val start: Double, val end: Double) : RecordingResult
+
+    data class Failed(val message: String?) : RecordingResult
+}
 
 /**
- * Botão de gravar do ao vivo: abre um evento manual no Frigate (o mesmo "sob demanda" da
- * interface web) e, ao mesmo tempo, copia o stream para um arquivo no celular. A cópia é necessária
- * porque, com a retenção em `mode: motion` (padrão), o Frigate descarta os trechos sem movimento
- * mesmo durante um evento manual.
+ * Botão de gravar do ao vivo. O principal é a cópia no celular: numa invasão, o servidor pode ser
+ * levado ou quebrado logo depois. Por isso ela começa sem esperar resposta do Frigate, vai direto
+ * para o disco, é salva em Filmes sem perguntar nada e também quando a transmissão cai. Se o app
+ * morrer no meio, [recover] salva o que ficou na próxima abertura.
  *
- * O evento fica aberto até alguém encerrar, então ele nunca pode ficar órfão: tudo roda no escopo
- * do app (sair da tela não corta a chamada) e o id fica gravado até o Frigate confirmar o fim; se
- * o processo morrer no meio, [endPending] encerra na próxima abertura.
+ * Junto, abre um evento manual no Frigate (o "sob demanda" da interface web), que é só um extra: as
+ * falhas dele não atrapalham a cópia. Ele fica aberto até alguém encerrar, então o id fica anotado
+ * até o Frigate confirmar o fim.
  */
-class LiveRecorder(context: Context, private val api: FrigateApi, private val scope: CoroutineScope) {
+class LiveRecorder(
+    context: Context,
+    private val api: FrigateApi,
+    private val downloads: ClipDownloader,
+    private val scope: CoroutineScope,
+) {
+    private class Session(val recording: LiveRecording, val capture: StreamCapture?, val event: Deferred<String>?)
+
     private val prefs = context.getSharedPreferences("live_recorder", Context.MODE_PRIVATE)
-    private val dir = File(context.cacheDir, "recordings")
+
+    // Fora do cache: o sistema pode limpar o cache sem avisar.
+    private val dir = File(context.noBackupFilesDir, "recordings")
     private val mutex = Mutex()
-    private var capture: StreamCapture? = null
+    private var session: Session? = null
     private val _state = MutableStateFlow<LiveRecording?>(null)
     val state: StateFlow<LiveRecording?> = _state.asStateFlow()
 
-    private val _finished = MutableStateFlow<RecordedClip?>(null)
+    private val _result = MutableStateFlow<RecordingResult?>(null)
 
-    /** Última gravação, até a tela oferecer para salvar (também depois de sair e voltar ao app). */
-    val finished: StateFlow<RecordedClip?> = _finished.asStateFlow()
+    /** Resultado da última gravação, até a tela mostrar (também depois de sair e voltar ao app). */
+    val result: StateFlow<RecordingResult?> = _result.asStateFlow()
 
-    /** [stream] = stream do go2rtc a copiar; null grava só no Frigate. Lança exceção se o Frigate recusar. */
-    suspend fun start(camera: String, stream: String?) = scope.async {
+    fun consume(result: RecordingResult) {
+        _result.compareAndSet(result, null)
+    }
+
+    /**
+     * [stream] = stream do go2rtc a copiar (null se a câmera não tem). [withEvent] = a câmera grava
+     * no Frigate. Só lança exceção quando não há cópia no celular e o Frigate recusa o evento.
+     */
+    suspend fun start(camera: String, stream: String?, withEvent: Boolean) = scope.async {
         mutex.withLock {
-            if (_state.value != null) return@withLock
-            val id = api.startManualEvent(camera)
-            prefs.edit().putString(KEY_PENDING, id).commit()
-            _finished.value = null
-            withContext(Dispatchers.IO) {
-                dir.deleteRecursively() // sobras de gravações que ninguém quis salvar
-                dir.mkdirs()
+            if (session != null) return@withLock
+            _result.value = null
+            val capture = stream?.let {
+                val file = File(dir, "${camera}_${System.currentTimeMillis() / 1000}.mp4")
+                StreamCapture(MseStream(api, it), file, scope)
             }
-            capture = stream?.let { StreamCapture(api, it, File(dir, "$id.mp4"), scope) }
-            _state.value = LiveRecording(camera, id, SystemClock.elapsedRealtime())
+            val event = if (withEvent) scope.async { openEvent(camera) } else null
+            if (capture == null) event?.await()
+            val recording = LiveRecording(camera, SystemClock.elapsedRealtime())
+            val started = Session(recording, capture, event)
+            session = started
+            _state.value = recording
+            // A transmissão caiu: salva já o que veio, sem esperar o usuário parar.
+            if (capture != null) {
+                scope.launch {
+                    capture.await()
+                    finish(started)
+                }
+            }
         }
     }.await()
 
-    /** Encerra e publica o trecho em [finished]. Lança exceção se não conseguir encerrar o evento. */
-    suspend fun stop() = scope.async { stopLocked() }.await()
+    /** Encerra e salva; o desfecho sai em [result]. */
+    suspend fun stop() {
+        scope.async { session?.let { finish(it) } }.await()
+    }
 
     /** Encerra sem esperar (saída da tela ou do app). */
     fun stopInBackground() {
-        scope.launch { runCatching { stopLocked() } }
+        // O mutex faz o fim esperar um início ainda em andamento.
+        scope.launch { mutex.withLock { session }?.let { finish(it) } }
     }
 
-    /** O arquivo foi entregue ao [ClipDownloader]: não oferece mais. */
-    fun consume(clip: RecordedClip) {
-        _finished.compareAndSet(clip, null)
-    }
-
-    /** O usuário não quis salvar. */
-    fun discard(clip: RecordedClip) {
-        consume(clip)
-        scope.launch(Dispatchers.IO) { clip.file?.delete() }
-    }
-
-    // O mutex faz o fim esperar um início ainda em andamento.
-    private suspend fun stopLocked() = mutex.withLock {
-        val recording = _state.value ?: return@withLock
-        val seconds = (SystemClock.elapsedRealtime() - recording.startedAtElapsed) / 1000.0
-        try {
-            coroutineScope {
-                val copy = async { capture?.stop() }
-                try {
-                    end(recording.eventId)
-                } finally {
-                    val start = manualEventStart(recording.eventId) ?: (System.currentTimeMillis() / 1000.0 - seconds)
-                    val result = withContext(NonCancellable) { copy.await() }
-                    _finished.value =
-                        RecordedClip(recording.camera, start, start + seconds, result?.file, result?.complete ?: true)
+    private suspend fun finish(target: Session) = mutex.withLock {
+        if (session !== target) return@withLock
+        val seconds = (SystemClock.elapsedRealtime() - target.recording.startedAtElapsed) / 1000.0
+        val copy = target.capture?.stop()
+        session = null
+        _state.value = null
+        target.event?.let { closeEvent(it) }
+        when {
+            copy == null -> {
+                val end = System.currentTimeMillis() / 1000.0
+                _result.value = RecordingResult.OnlyInFrigate(target.recording.camera, end - seconds, end)
+            }
+            copy.file == null -> _result.value = RecordingResult.Failed(null)
+            // Fora do mutex: num vídeo longo demora, e já dá para começar outra gravação.
+            else -> scope.launch {
+                _result.value = try {
+                    RecordingResult.Saved(save(copy.file), copy.complete)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // O arquivo continua em [dir]; recover() tenta de novo na próxima abertura.
+                    RecordingResult.Failed(e.friendlyMessage())
                 }
             }
-        } finally {
-            capture = null
-            _state.value = null
         }
     }
 
-    /** Encerra o que ficou aberto quando o app morreu durante uma gravação. */
-    fun endPending() {
-        val id = prefs.getString(KEY_PENDING, null) ?: return
-        scope.launch { mutex.withLock { if (_state.value == null) runCatching { end(id) } } }
+    /** Passa a gravação para Filmes e só então apaga a de trabalho. */
+    private suspend fun save(file: File): Uri = withContext(Dispatchers.IO) {
+        val remuxed = File(dir, file.name + ".tmp")
+        try {
+            val good = try {
+                remux(file, remuxed)
+                // Se o leitor desistiu num ponto corrompido, o original tem mais vídeo.
+                remuxed.length() > file.length() * 9 / 10
+            } catch (e: Exception) {
+                false
+            }
+            downloads.saveToMovies(if (good) remuxed else file, file.name).also { file.delete() }
+        } finally {
+            remuxed.delete()
+        }
     }
 
-    private suspend fun end(id: String) {
+    /** Na abertura do app: salva gravações e encerra eventos que ficaram de quando ele morreu. */
+    fun recover() {
+        // Lista já aqui, para não pegar uma gravação que comece logo em seguida.
+        val files = dir.listFiles().orEmpty()
+        val events = pendingEvents()
+        if (files.isEmpty() && events.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            for (file in files) {
+                if (file.extension != "mp4" || file.length() == 0L) {
+                    file.delete()
+                } else {
+                    runCatching { save(file) }.onSuccess {
+                        _result.compareAndSet(null, RecordingResult.Saved(it, complete = false))
+                    }
+                }
+            }
+        }
+        events.forEach { id -> scope.launch { runCatching { endEvent(id) } } }
+    }
+
+    // ---------- Evento no Frigate ----------
+
+    private suspend fun openEvent(camera: String): String {
+        val id = api.startManualEvent(camera)
+        updatePending { it + id }
+        return id
+    }
+
+    private fun closeEvent(event: Deferred<String>) {
+        scope.launch { runCatching { endEvent(event.await()) } }
+    }
+
+    private suspend fun endEvent(id: String) {
         var attempt = 1
         while (true) {
             try {
@@ -143,42 +212,62 @@ class LiveRecorder(context: Context, private val api: FrigateApi, private val sc
                 delay(2_000)
             }
         }
-        prefs.edit().remove(KEY_PENDING).apply()
+        updatePending { it - id }
+    }
+
+    private fun pendingEvents(): Set<String> = prefs.getStringSet(KEY_PENDING, null).orEmpty().toSet()
+
+    // commit(): o id precisa estar no disco antes de o processo poder morrer.
+    @SuppressLint("ApplySharedPref")
+    private fun updatePending(change: (Set<String>) -> Set<String>) = synchronized(prefs) {
+        prefs.edit().putStringSet(KEY_PENDING, change(pendingEvents())).commit()
     }
 
     private companion object {
-        const val KEY_PENDING = "pending_event"
+        const val KEY_PENDING = "pending_events"
         const val ATTEMPTS = 3
     }
 }
 
-/** O id de um evento do Frigate começa pelo instante de criação no relógio do servidor. */
-internal fun manualEventStart(eventId: String): Double? = eventId.substringBefore('-').toDoubleOrNull()?.takeIf { it > 0 }
+/** Origem dos bytes da gravação. [read] devolve um fragmento por vez, -1 no fim. */
+internal interface CaptureSource {
+    fun open()
+    fun read(buffer: ByteArray): Int
+    fun close()
+}
 
-/** Copia o MP4 fragmentado do go2rtc para [file] até [stop], sem decodificar nada. */
 @OptIn(UnstableApi::class)
-private class StreamCapture(api: FrigateApi, stream: String, private val file: File, scope: CoroutineScope) {
+private class MseStream(private val api: FrigateApi, private val stream: String) : CaptureSource {
+    private val source = MseDataSource(api.client)
+    override fun open() {
+        source.open(DataSpec(Uri.parse(api.mseUrl(stream))))
+    }
+    override fun read(buffer: ByteArray) = source.read(buffer, 0, buffer.size)
+    override fun close() = source.close()
+}
+
+/** Copia o MP4 fragmentado do go2rtc para [file] até [stop] ou a transmissão cair, sem decodificar. */
+internal class StreamCapture(source: CaptureSource, private val file: File, scope: CoroutineScope) {
+    /** [file] = null se não veio nada. */
     class Result(val file: File?, val complete: Boolean)
 
     @Volatile
     private var stopped = false
 
     private val job = scope.async(Dispatchers.IO) {
-        val source = MseDataSource(api.client)
-        var written = 0L
         var complete = true
         try {
-            source.open(DataSpec(Uri.parse(api.mseUrl(stream))))
+            file.parentFile?.mkdirs()
+            source.open()
             file.outputStream().use { output ->
-                // Maior que qualquer mensagem do go2rtc: cada leitura traz um fragmento inteiro,
-                // e parar entre leituras não corta o último no meio.
+                // Maior que qualquer mensagem do go2rtc: cada leitura traz um fragmento inteiro.
                 val buffer = ByteArray(1024 * 1024)
                 var sinceCheck = 0
                 while (!stopped) {
-                    val n = source.read(buffer, 0, buffer.size)
-                    if (n < 0) break
+                    val n = source.read(buffer)
+                    if (stopped) break
+                    if (n < 0) throw IOException("fim da transmissão")
                     output.write(buffer, 0, n)
-                    written += n
                     sinceCheck += n
                     if (sinceCheck > SPACE_CHECK_BYTES) {
                         sinceCheck = 0
@@ -191,17 +280,61 @@ private class StreamCapture(api: FrigateApi, stream: String, private val file: F
         } finally {
             source.close()
         }
-        Result(file.takeIf { written > 0 }, complete)
+        result(complete)
     }
 
-    /** Se a câmera travou, a leitura pendente ainda leva até 10 s para desistir. */
+    private fun result(complete: Boolean) = Result(file.takeIf { it.length() > 0 }, complete)
+
+    suspend fun await(): Result = job.await()
+
+    /** Se a câmera travou, não espera a leitura pendente desistir: o que veio já está no disco. */
     suspend fun stop(): Result {
         stopped = true
-        return job.await()
+        return withTimeoutOrNull(STOP_TIMEOUT_MS) { job.await() } ?: result(complete = false)
     }
 
     private companion object {
         const val SPACE_CHECK_BYTES = 8 * 1024 * 1024
         const val MIN_FREE_BYTES = 300L * 1024 * 1024
+        const val STOP_TIMEOUT_MS = 2_000L
+    }
+}
+
+/**
+ * Reescreve o MP4 fragmentado como um MP4 comum, sem recodificar: com a duração no cabeçalho, a
+ * galeria mostra o tempo certo e dá para avançar.
+ */
+private fun remux(input: File, output: File) {
+    val extractor = MediaExtractor()
+    val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    try {
+        extractor.setDataSource(input.path)
+        val tracks = HashMap<Int, Int>()
+        var maxSample = 2 * 1024 * 1024
+        for (i in 0 until extractor.trackCount) {
+            val format = extractor.getTrackFormat(i)
+            val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+            if (!mime.startsWith("video/") && !mime.startsWith("audio/")) continue
+            if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                maxSample = maxOf(maxSample, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+            }
+            tracks[i] = muxer.addTrack(format)
+            extractor.selectTrack(i)
+        }
+        muxer.start()
+        val buffer = ByteBuffer.allocate(maxSample)
+        val info = MediaCodec.BufferInfo()
+        while (true) {
+            val size = extractor.readSampleData(buffer, 0)
+            if (size < 0) break
+            val key = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+            info.set(0, size, extractor.sampleTime, if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+            muxer.writeSampleData(tracks.getValue(extractor.sampleTrackIndex), buffer, info)
+            extractor.advance()
+        }
+        muxer.stop()
+    } finally {
+        muxer.release()
+        extractor.release()
     }
 }

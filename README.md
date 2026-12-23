@@ -18,10 +18,10 @@ live cameras, events and continuous recording playback, built for the phone.
   go2rtc streams it falls back to a snapshot refreshed every second. With a control
   bar (pause, sound, snapshot, main/sub stream switch, fullscreen),
   pinch to zoom and picture-in-picture.
-- **Manual recording**: the record button in the live view creates an on-demand event in Frigate
-  (same as its web UI) and keeps a copy of the stream that you can save to the phone when you stop.
-  With Frigate's `motion` retention mode, parts without motion may not be kept on the server, but
-  the phone copy has everything. Leaving the screen stops the recording.
+- **Manual recording**: the record button in the live view records the stream straight to the phone
+  and saves it to Movies on its own, even if the server goes offline midway (what was captured up to
+  then is kept). It also creates an on-demand event in Frigate, same as its web UI. Leaving the
+  screen stops the recording.
 - **Two-way audio**: on cameras with a speaker whose go2rtc stream has a backchannel, the
   live view shows a **Talk** button that sends the phone's microphone to the camera over
   WebRTC (same as the Frigate web UI; needs WebRTC working, port 8555). See

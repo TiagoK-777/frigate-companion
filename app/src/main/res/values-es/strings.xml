@@ -65,9 +65,11 @@
     <string name="record">Grabar</string>
     <string name="stop_recording">Detener grabación</string>
     <string name="recording_active">Grabando</string>
-    <string name="recording_saved">Grabación guardada en Frigate</string>
-    <string name="recording_saved_motion_only">Evento guardado en Frigate. Los tramos sin movimiento pueden no conservarse allí.</string>
-    <string name="recording_partial">La grabación se interrumpió; solo se capturó parte del vídeo</string>
+    <string name="recording_saved">Vídeo guardado en el móvil, en Películas</string>
+    <string name="recording_partial">La grabación se interrumpió. Lo capturado está guardado en Películas.</string>
+    <string name="recording_no_video">la cámara no envió vídeo</string>
+    <string name="recording_only_frigate">Grabado solo en Frigate</string>
+    <string name="recording_only_frigate_motion">Grabado solo en Frigate. Los tramos sin movimiento pueden no conservarse.</string>
     <string name="recording_failed">Problema en la grabación: %1$s</string>
     <string name="save_to_phone">Guardar en el móvil</string>
     <string name="waiting_recording">Esperando a que Frigate termine de grabar</string>

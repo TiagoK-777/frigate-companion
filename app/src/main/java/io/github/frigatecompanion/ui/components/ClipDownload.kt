@@ -160,7 +160,7 @@ fun DownloadResultEffect(snackbar: SnackbarHostState) {
     }
 }
 
-private fun shareVideo(context: Context, uri: Uri) {
+internal fun shareVideo(context: Context, uri: Uri) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("video/mp4")
         .putExtra(Intent.EXTRA_STREAM, uri)

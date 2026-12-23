@@ -84,19 +84,7 @@ class ClipDownloader(
     val busy: Boolean get() = _state.value is DownloadState.Running
 
     /** [waitMs]: espera antes de baixar, para o Frigate terminar de gravar um trecho que acabou agora. */
-    fun start(url: String, fileName: String, reencode: Boolean, waitMs: Long = 0) =
-        run(fileName, reencode, waitMs) { download(url, it) }
-
-    /** Salva um vídeo que já está no celular (gravado do ao vivo). O arquivo passa a ser do downloader. */
-    fun startFromFile(file: File, fileName: String, reencode: Boolean) =
-        run(fileName, reencode, waitMs = 0) { target ->
-            withContext(Dispatchers.IO) {
-                target.delete()
-                if (!file.renameTo(target)) throw java.io.IOException(str(R.string.error_write_video))
-            }
-        }
-
-    private fun run(fileName: String, reencode: Boolean, waitMs: Long, fetch: suspend (File) -> Unit) {
+    fun start(url: String, fileName: String, reencode: Boolean, waitMs: Long = 0) {
         if (busy) return
         _state.value = DownloadState.Running(
             if (waitMs > 0) DownloadState.Phase.WAITING else DownloadState.Phase.DOWNLOADING,
@@ -111,7 +99,7 @@ class ClipDownloader(
                     delay(waitMs)
                     _state.value = DownloadState.Running(DownloadState.Phase.DOWNLOADING, null)
                 }
-                fetch(original)
+                download(url, original)
                 var reencodeFailed = false
                 val result = if (reencode) {
                     _state.value = DownloadState.Running(DownloadState.Phase.REENCODING, 0f)
@@ -312,7 +300,8 @@ class ClipDownloader(
     }
 
     /** Copia para Filmes/Frigate Companion pelo MediaStore (sem permissão extra no Android 10+). */
-    private suspend fun saveToMovies(file: File, fileName: String): Uri = withContext(Dispatchers.IO) {
+    /** Copia o vídeo para Filmes/Frigate Companion. */
+    internal suspend fun saveToMovies(file: File, fileName: String): Uri = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, fileName)

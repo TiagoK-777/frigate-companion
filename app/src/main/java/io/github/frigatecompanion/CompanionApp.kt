@@ -36,7 +36,7 @@ class AppContainer(context: Context) {
     val cameras = CameraStore(api, settings.cameraOrder, scope)
     val reviews = ReviewStore(api)
     val downloads = ClipDownloader(context, api, scope)
-    val liveRecorder = LiveRecorder(context, api, scope)
+    val liveRecorder = LiveRecorder(context, api, downloads, scope)
     val notificationSettings = NotificationSettingsRepository(context)
     val updates = UpdateManager(context, api.publicClient)
 
@@ -60,7 +60,7 @@ class CompanionApp : Application(), SingletonImageLoader.Factory {
         CrashLog.install(this)
         instance = this
         container = AppContainer(this)
-        container.liveRecorder.endPending()
+        container.liveRecorder.recover()
     }
 
     // Coil 3: o 2.x lançava uma corrotina durante a composição do AsyncImage e, numa LazyColumn,

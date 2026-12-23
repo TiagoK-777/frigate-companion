@@ -1,7 +1,5 @@
 package io.github.frigatecompanion.ui.live
 
-import kotlinx.coroutines.flow.first
-import io.github.frigatecompanion.data.DownloadState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import android.os.SystemClock
 import android.text.format.DateUtils
@@ -12,7 +10,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.mutableLongStateOf
 import io.github.frigatecompanion.data.LiveRecording
-import io.github.frigatecompanion.data.RecordedClip
+import io.github.frigatecompanion.data.RecordingResult
+import io.github.frigatecompanion.ui.components.shareVideo
 import io.github.frigatecompanion.data.friendlyMessage
 import io.github.frigatecompanion.ui.components.DownloadClipSheet
 import io.github.frigatecompanion.ui.components.DownloadProgress
@@ -246,7 +245,7 @@ fun LiveScreen(
     val recorder = container.liveRecorder
     val recording by recorder.state.collectAsStateWithLifecycle()
     var recorderBusy by remember { mutableStateOf(false) }
-    var recorded by remember { mutableStateOf<RecordedClip?>(null) } // trecho a salvar no celular
+    var toDownload by remember { mutableStateOf<RecordingResult.OnlyInFrigate?>(null) }
     val snackbar = remember { SnackbarHostState() }
     DownloadResultEffect(snackbar)
     val onToggleRecording: () -> Unit = {
@@ -254,7 +253,11 @@ fun LiveScreen(
         scope.launch {
             val error = try {
                 if (recorder.state.value == null) {
-                    recorder.start(cameraName, stream.second.takeUnless { imageOnly })
+                    recorder.start(
+                        camera = cameraName,
+                        stream = stream.second.takeUnless { imageOnly },
+                        withEvent = camera?.recordEnabled == true,
+                    )
                 } else {
                     recorder.stop()
                 }
@@ -269,52 +272,55 @@ fun LiveScreen(
             if (error != null) snackbar.showSnackbar(context.getString(R.string.recording_failed, error))
         }
     }
+    // Com stream dá para gravar no celular mesmo com a gravação desligada no Frigate.
+    val canRecord = recording != null || (go2rtc != null && (!imageOnly || camera?.recordEnabled == true))
     // Sair da tela ou do app encerra: a gravação não pode continuar sem ninguém ver.
     DisposableEffect(cameraName) { onDispose { recorder.stopInBackground() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { recorder.stopInBackground() }
-    val finished by recorder.finished.collectAsStateWithLifecycle()
-    LaunchedEffect(finished) {
-        val clip = finished ?: return@LaunchedEffect
+    val recordingResult by recorder.result.collectAsStateWithLifecycle()
+    LaunchedEffect(recordingResult) {
+        val result = recordingResult ?: return@LaunchedEffect
         eventsVersion++
-        // Um download por vez: espera o atual em vez de perder a gravação.
-        container.downloads.state.first { it !is DownloadState.Running }
+        val message = when (result) {
+            is RecordingResult.Saved -> if (result.complete) R.string.recording_saved else R.string.recording_partial
+            is RecordingResult.OnlyInFrigate ->
+                if (camera?.keepsStillRecording == false) R.string.recording_only_frigate_motion else R.string.recording_only_frigate
+            is RecordingResult.Failed -> null
+        }
         val answer = snackbar.showSnackbar(
-            context.getString(
-                when {
-                    !clip.complete -> R.string.recording_partial
-                    camera?.keepsStillRecording == false -> R.string.recording_saved_motion_only
-                    else -> R.string.recording_saved
-                },
+            message?.let { context.getString(it) } ?: context.getString(
+                R.string.recording_failed,
+                (result as? RecordingResult.Failed)?.message ?: context.getString(R.string.recording_no_video),
             ),
-            actionLabel = context.getString(R.string.save_to_phone),
+            actionLabel = when (result) {
+                is RecordingResult.Saved -> context.getString(R.string.share)
+                is RecordingResult.OnlyInFrigate -> context.getString(R.string.save_to_phone)
+                is RecordingResult.Failed -> null
+            },
             duration = SnackbarDuration.Long,
         )
-        if (answer == SnackbarResult.ActionPerformed) recorded = clip else recorder.discard(clip)
+        recorder.consume(result)
+        if (answer == SnackbarResult.ActionPerformed) {
+            when (result) {
+                is RecordingResult.Saved -> shareVideo(context, result.uri)
+                is RecordingResult.OnlyInFrigate -> toDownload = result
+                is RecordingResult.Failed -> Unit
+            }
+        }
     }
-    recorded?.let { clip ->
+    toDownload?.let { clip ->
         DownloadClipSheet(
             title = stringResource(R.string.save_to_phone),
-            onDismiss = {
-                recorded = null
-                recorder.discard(clip)
-            },
+            onDismiss = { toDownload = null },
             onChoose = { reencode ->
-                recorded = null
-                recorder.consume(clip)
+                toDownload = null
                 val start = floor(clip.start).toLong()
-                val name = "${clip.camera}_$start.mp4"
-                val file = clip.file
-                if (file != null) {
-                    container.downloads.startFromFile(file, name, reencode)
-                } else {
-                    // Sem a cópia do celular, tenta a gravação do Frigate.
-                    container.downloads.start(
-                        url = api.recordingClipUrl(clip.camera, start, ceil(clip.end).toLong()),
-                        fileName = name,
-                        reencode = reencode,
-                        waitMs = RECORDING_FLUSH_MS,
-                    )
-                }
+                container.downloads.start(
+                    url = api.recordingClipUrl(clip.camera, start, ceil(clip.end).toLong()),
+                    fileName = "${clip.camera}_$start.mp4",
+                    reencode = reencode,
+                    waitMs = RECORDING_FLUSH_MS,
+                )
             },
         )
     }
@@ -458,7 +464,7 @@ fun LiveScreen(
                             onPictureInPicture = onPictureInPicture,
                             contentColor = Color.White,
                             recording = recording != null,
-                            onToggleRecording = onToggleRecording.takeIf { camera?.recordEnabled == true },
+                            onToggleRecording = onToggleRecording.takeIf { canRecord },
                             recordingEnabled = !recorderBusy,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -479,7 +485,7 @@ fun LiveScreen(
                     onSwitchStream = onSwitchStream,
                     fullscreen = false,
                     recording = recording != null,
-                    onToggleRecording = onToggleRecording.takeIf { camera?.recordEnabled == true },
+                    onToggleRecording = onToggleRecording.takeIf { canRecord },
                     recordingEnabled = !recorderBusy,
                     onToggleFullscreen = {
                         fullscreen = true

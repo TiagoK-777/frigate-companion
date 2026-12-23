@@ -34,7 +34,7 @@ app/src/main/java/io/github/frigatecompanion/
   data/
     FrigateApi.kt        cliente HTTP, login/JWT, URLs (RTSP, MSE, VOD, mídia de eventos)
     Tls.kt               certificado autoassinado fixado pelo usuário (SHA-256)
-    LiveRecorder.kt      gravação manual: evento on_demand + cópia do stream MSE no celular
+    LiveRecorder.kt      gravação manual: stream MSE direto no celular (não depende do Frigate) + evento on_demand
     MseDataSource.kt     ao vivo pelo WebSocket MSE do go2rtc (fMP4 para o ExoPlayer)
     Models.kt            Camera, FrigateEvent
     Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)

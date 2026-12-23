@@ -19,10 +19,9 @@ pensada para o celular.
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com
   barra de controles (pausar, som, foto, trocar stream principal/sub, tela cheia),
   zoom com pinça e janela flutuante (picture-in-picture).
-- **Gravação manual**: o botão de gravar do ao vivo cria um evento sob demanda no Frigate (igual à
-  interface web) e guarda uma cópia do stream, que você pode salvar no celular ao parar. Com a
-  retenção `motion` do Frigate, trechos sem movimento podem não ficar no servidor, mas a cópia do
-  celular tem tudo. Sair da tela encerra a gravação.
+- **Gravação manual**: o botão de gravar do ao vivo grava o stream direto no celular e salva em
+  Filmes sozinho, mesmo que o servidor saia do ar no meio (fica o que foi capturado até ali).
+  Também cria um evento sob demanda no Frigate, igual à interface web. Sair da tela encerra a gravação.
 - **Áudio bidirecional**: em câmeras com alto-falante cujo stream no go2rtc tem backchannel,
   o ao vivo mostra o botão **Falar**, que manda o microfone do celular para a câmera por
   WebRTC (como a interface web do Frigate; precisa do WebRTC funcionando, porta 8555). Veja

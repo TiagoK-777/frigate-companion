@@ -67,9 +67,11 @@
     <string name="record">Record</string>
     <string name="stop_recording">Stop recording</string>
     <string name="recording_active">Recording</string>
-    <string name="recording_saved">Recording saved in Frigate</string>
-    <string name="recording_saved_motion_only">Event saved in Frigate. Parts without motion may not be kept there.</string>
-    <string name="recording_partial">Recording was interrupted; only part of the video was captured</string>
+    <string name="recording_saved">Video saved to your phone, in Movies</string>
+    <string name="recording_partial">The recording was cut off. What was captured is saved in Movies.</string>
+    <string name="recording_no_video">the camera sent no video</string>
+    <string name="recording_only_frigate">Recorded only in Frigate</string>
+    <string name="recording_only_frigate_motion">Recorded only in Frigate. Parts without motion may not be kept.</string>
     <string name="recording_failed">Recording problem: %1$s</string>
     <string name="save_to_phone">Save to phone</string>
     <string name="waiting_recording">Waiting for Frigate to finish recording</string>
