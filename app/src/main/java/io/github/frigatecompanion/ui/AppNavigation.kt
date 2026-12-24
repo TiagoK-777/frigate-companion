@@ -176,7 +176,13 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                 }
                 is OpenRequest.Live -> {
                     if (request.record) container.liveRecorder.request(request.camera)
-                    navController.navigate(Routes.live(request.camera)) { launchSingleTop = true }
+                    // Já na tela: navegar de novo a recriaria, e a saída da antiga encerraria a gravação.
+                    val current = navController.currentBackStackEntry
+                    val alreadyOpen = current?.destination?.route == Routes.LIVE &&
+                        current.arguments?.getString("camera") == request.camera
+                    if (!alreadyOpen) {
+                        navController.navigate(Routes.live(request.camera)) { launchSingleTop = true }
+                    }
                 }
             }
         }
