@@ -79,6 +79,18 @@ class LiveRecorder(
     /** Resultado da última gravação, até a tela mostrar (também depois de sair e voltar ao app). */
     val result: StateFlow<RecordingResult?> = _result.asStateFlow()
 
+    private val _requested = MutableStateFlow<String?>(null)
+
+    /** Câmera que deve começar a gravar assim que o ao vivo dela abrir (pedido da notificação). */
+    val requested: StateFlow<String?> = _requested.asStateFlow()
+
+    fun request(camera: String) {
+        _requested.value = camera
+    }
+
+    /** Atende o pedido uma vez só; false se não era desta câmera. */
+    fun takeRequest(camera: String): Boolean = _requested.compareAndSet(camera, null)
+
     fun consume(result: RecordingResult) {
         _result.compareAndSet(result, null)
     }
@@ -116,10 +128,11 @@ class LiveRecorder(
         scope.async { session?.let { finish(it) } }.await()
     }
 
-    /** Encerra sem esperar (saída da tela ou do app). */
-    fun stopInBackground() {
-        // O mutex faz o fim esperar um início ainda em andamento.
-        scope.launch { mutex.withLock { session }?.let { finish(it) } }
+    /** Encerra a gravação de [camera] sem esperar (saída da tela ou do app). */
+    fun stopInBackground(camera: String) {
+        // O mutex faz o fim esperar um início ainda em andamento. Só a desta câmera: ao trocar de
+        // câmera pela notificação, a gravação nova pode começar antes de este pedido rodar.
+        scope.launch { mutex.withLock { session }?.takeIf { it.recording.camera == camera }?.let { finish(it) } }
     }
 
     private suspend fun finish(target: Session) = mutex.withLock {

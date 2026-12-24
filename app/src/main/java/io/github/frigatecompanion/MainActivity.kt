@@ -99,6 +99,10 @@ class MainActivity : FragmentActivity() {
         OpenRequest.NotificationSettings
     } else when (getStringExtra(EXTRA_OPEN)) {
         OPEN_LIVE -> getStringExtra(EXTRA_CAMERA)?.let { OpenRequest.Live(it) }
+        OPEN_RECORD -> getStringExtra(EXTRA_CAMERA)?.let {
+            // Reabrir o app pelos recentes reenvia o mesmo intent: aí só abre o ao vivo, sem gravar de novo.
+            OpenRequest.Live(it, record = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0)
+        }
         OPEN_EVENT -> getStringExtra(EXTRA_EVENT_ID)?.let { OpenRequest.Event(it, getStringExtra(EXTRA_REVIEW_ID)) }
             ?: OpenRequest.Review
         OPEN_REVIEW -> OpenRequest.Review
@@ -118,6 +122,7 @@ class MainActivity : FragmentActivity() {
         const val OPEN_UPDATES = "updates"
         const val OPEN_STATUS = "status"
         const val OPEN_LIVE = "live"
+        const val OPEN_RECORD = "record"
         const val EXTRA_CAMERA = "camera"
     }
 }

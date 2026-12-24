@@ -22,6 +22,7 @@ pensada para o celular.
 - **Gravação manual**: o botão de gravar do ao vivo grava o stream direto no celular e salva em
   Filmes sozinho, mesmo que o servidor saia do ar no meio (fica o que foi capturado até ali).
   Também cria um evento sob demanda no Frigate, igual à interface web. Sair da tela encerra a gravação.
+  O botão **Gravar** nas notificações de alerta e detecção abre o ao vivo já gravando.
 - **Áudio bidirecional**: em câmeras com alto-falante cujo stream no go2rtc tem backchannel,
   o ao vivo mostra o botão **Falar**, que manda o microfone do celular para a câmera por
   WebRTC (como a interface web do Frigate; precisa do WebRTC funcionando, porta 8555). Veja
@@ -166,6 +167,7 @@ Feito:
 - [x] Alerta de câmera ou servidor fora do ar e de uso alto de CPU ou memória
 - [x] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [x] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
+- [x] Botão de gravar na notificação: abre o ao vivo já gravando
 
 A fazer (mais importantes primeiro):
 

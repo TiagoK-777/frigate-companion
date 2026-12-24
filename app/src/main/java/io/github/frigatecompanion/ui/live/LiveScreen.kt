@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
@@ -87,6 +89,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.frigatecompanion.container
@@ -98,6 +101,7 @@ import io.github.frigatecompanion.ui.components.ControlBar
 import io.github.frigatecompanion.ui.components.EventRow
 import io.github.frigatecompanion.ui.components.FullscreenEffect
 import io.github.frigatecompanion.ui.components.VideoPlayer
+import io.github.frigatecompanion.ui.components.findActivity
 import io.github.frigatecompanion.ui.components.VideoSource
 import io.github.frigatecompanion.ui.components.rememberZoomState
 import io.github.frigatecompanion.ui.components.zoomGestures
@@ -272,11 +276,46 @@ fun LiveScreen(
             if (error != null) snackbar.showSnackbar(context.getString(R.string.recording_failed, error))
         }
     }
+    // Botão "Gravar" da notificação: começa já, sem esperar o vídeo aparecer nem o desbloqueio do app.
+    LaunchedEffect(cameraName) {
+        recorder.requested.collect { requested ->
+            if (requested != cameraName || !recorder.takeRequest(cameraName)) return@collect
+            val active = recorder.state.value
+            if (active?.camera == cameraName) return@collect
+            recorderBusy = true
+            val error = try {
+                if (active != null) recorder.stop()
+                val target = container.cameras.state.value.firstOrNull { it.name == cameraName }
+                    ?: container.cameras.refresh().getOrNull()?.firstOrNull { it.name == cameraName }
+                val main = target?.streams?.values?.firstOrNull() ?: cameraName
+                val available = (go2rtc ?: api.getGo2rtcStreams()).has(main) != false
+                recorder.start(cameraName, main.takeIf { available }, withEvent = target?.recordEnabled == true)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.friendlyMessage()
+            } finally {
+                recorderBusy = false
+            }
+            // Fora do collect: o aviso fica na tela por segundos e não pode segurar outro pedido.
+            if (error != null) scope.launch { snackbar.showSnackbar(context.getString(R.string.recording_failed, error)) }
+        }
+    }
+    // A tela apagando sozinha encerraria a gravação.
+    val view = LocalView.current
+    DisposableEffect(view, recording != null) {
+        view.keepScreenOn = recording != null
+        onDispose { view.keepScreenOn = false }
+    }
     // Com stream dá para gravar no celular mesmo com a gravação desligada no Frigate.
     val canRecord = recording != null || (go2rtc != null && (!imageOnly || camera?.recordEnabled == true))
     // Sair da tela ou do app encerra: a gravação não pode continuar sem ninguém ver.
-    DisposableEffect(cameraName) { onDispose { recorder.stopInBackground() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { recorder.stopInBackground() }
+    DisposableEffect(cameraName) { onDispose { recorder.stopInBackground(cameraName) } }
+    // Ciclo de vida da activity, e não o da tela: atrás do bloqueio do app a tela nem chega a iniciar,
+    // e a gravação da notificação ficaria sem ninguém para encerrar.
+    val activityOwner = remember(context) { context.findActivity() as? LifecycleOwner } ?: LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, activityOwner) { recorder.stopInBackground(cameraName) }
     val recordingResult by recorder.result.collectAsStateWithLifecycle()
     LaunchedEffect(recordingResult) {
         val result = recordingResult ?: return@LaunchedEffect

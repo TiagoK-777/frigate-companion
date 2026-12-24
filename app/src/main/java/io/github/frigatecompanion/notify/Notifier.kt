@@ -142,6 +142,12 @@ object Notifier {
             .setContentIntent(
                 openApp(context, if (eventId != null) MainActivity.OPEN_EVENT else MainActivity.OPEN_REVIEW, eventId, id, review.id),
             )
+            // Abre o ao vivo já gravando. O código próprio evita trocar o intent do toque no aviso.
+            .addAction(
+                0,
+                str(R.string.record),
+                openApp(context, MainActivity.OPEN_RECORD, null, "record|${review.camera}".hashCode(), camera = review.camera),
+            )
             .addAction(0, str(R.string.mark_reviewed), NotificationActions.markReviewed(context, review.id, id))
             .addAction(0, str(R.string.pause_for, formatDuration(pauseMinutes)), NotificationActions.snooze(context, pauseMinutes))
         if (image != null) {
