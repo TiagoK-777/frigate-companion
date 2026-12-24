@@ -174,6 +174,7 @@ Next (most important first):
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Frigate exports: list, create and download the ones kept on the server, including timelapses
+- [ ] Saved files screen: view, share and delete the photos and videos saved on the phone, with the space they use
 - [ ] Share photos: live view and playback snapshots straight to other apps
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)
 - [ ] Several Frigate servers

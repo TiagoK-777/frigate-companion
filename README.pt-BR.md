@@ -173,6 +173,7 @@ A fazer (mais importantes primeiro):
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Exportações do Frigate: listar, criar e baixar as que ficam no servidor, inclusive timelapse
+- [ ] Tela de arquivos salvos: ver, compartilhar e apagar as fotos e os vídeos salvos no celular, com o espaço ocupado
 - [ ] Compartilhar fotos: as tiradas no ao vivo e na reprodução, direto para outros apps
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
 - [ ] Vários servidores Frigate
