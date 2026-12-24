@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.frigatecompanion.ui.components.saveImage
+import io.github.frigatecompanion.ui.components.showPhotoResult
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -122,6 +123,7 @@ fun EventPlayerScreen(
     eventId: String,
     onBack: () -> Unit,
     onFindSimilar: (String) -> Unit,
+    onOpenFile: (Long) -> Unit,
 ) {
     val api = LocalContext.current.container.api
     var result by remember(eventId) { mutableStateOf<Result<FrigateEvent>?>(null) }
@@ -208,6 +210,7 @@ fun EventPlayerScreen(
                 else -> EventDetails(
                     event = event,
                     snackbar = snackbar,
+                    onOpenFile = onOpenFile,
                     onFindSimilar = if (features.semanticSearch) ({ onFindSimilar(event.id) }) else null,
                 )
             }
@@ -216,7 +219,12 @@ fun EventPlayerScreen(
 }
 
 @Composable
-private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFindSimilar: (() -> Unit)?) {
+private fun EventDetails(
+    event: FrigateEvent,
+    snackbar: SnackbarHostState,
+    onOpenFile: (Long) -> Unit,
+    onFindSimilar: (() -> Unit)?,
+) {
     val context = LocalContext.current
     val container = context.container
     val api = container.api
@@ -301,16 +309,14 @@ private fun EventDetails(event: FrigateEvent, snackbar: SnackbarHostState, onFin
                     onClick = {
                         savingImage = true
                         scope.launch {
-                            val ok = saveImage(
+                            val uri = saveImage(
                                 context, api,
                                 url = api.eventSnapshotUrl(event.id),
                                 fileName = "${event.camera}_${event.label}_${event.startTime.toLong()}.jpg",
                                 mimeType = "image/jpeg",
                             )
                             savingImage = false
-                            snackbar.showSnackbar(
-                                context.getString(if (ok) R.string.photo_saved else R.string.photo_save_failed),
-                            )
+                            showPhotoResult(snackbar, context, uri, onOpenFile)
                         }
                     },
                 )

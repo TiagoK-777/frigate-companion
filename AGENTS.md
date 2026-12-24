@@ -38,6 +38,7 @@ app/src/main/java/io/github/frigatecompanion/
     MseDataSource.kt     ao vivo pelo WebSocket MSE do go2rtc (fMP4 para o ExoPlayer)
     Models.kt            Camera, FrigateEvent
     Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)
+    SavedFiles.kt        fotos e vídeos que o app salvou no celular (MediaStore): listar e apagar
     ServerStats.kt       métricas do /api/stats e formatação (tamanho, tempo ligado)
     SettingsRepository   DataStore com a conexão
     AddressSelector.kt   endereço em uso: o local (opcional) quando responde, senão o principal
@@ -58,6 +59,7 @@ app/src/main/java/io/github/frigatecompanion/
     review/              revisão (alertas/detecções) + ViewModel (paginação, filtros, revisto)
     lock/                tela de bloqueio e BiometricPrompt
     setup/               menu de ajustes (SettingsScreen) e conexão (ConnectionScreen)
+    files/               arquivos salvos: grade por dia, seleção e visualizador
     status/              status do servidor (/api/stats, atualiza a cada 10 s)
     components/          VideoPlayer, LiveThumbnail, DayTimeline, EventRow, ...
 ```

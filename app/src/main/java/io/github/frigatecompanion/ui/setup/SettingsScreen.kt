@@ -14,9 +14,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.pluralStringResource
 import io.github.frigatecompanion.data.CrashLog
+import io.github.frigatecompanion.data.SavedFile
+import io.github.frigatecompanion.data.SavedFiles
+import io.github.frigatecompanion.ui.files.filesSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.AlertDialog
@@ -69,6 +73,7 @@ fun SettingsScreen(
     onOpenUpdates: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSecurity: () -> Unit,
+    onOpenFiles: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
@@ -85,6 +90,7 @@ fun SettingsScreen(
     // Quantas falhas o app gravou (lido do disco fora da thread principal).
     val crashCount by produceState(0) { value = withContext(Dispatchers.IO) { CrashLog.list(context).size } }
 
+    val savedFiles by produceState<List<SavedFile>?>(null) { value = SavedFiles.list(context) }
     val lockPrefs by context.container.appLock.prefs.collectAsStateWithLifecycle()
 
     if (choosingLanguage) {
@@ -139,6 +145,19 @@ fun SettingsScreen(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = onOpenNotifications),
+                )
+            }
+            item(key = "files") {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_files)) },
+                    supportingContent = {
+                        OneLine(savedFiles?.takeIf { it.isNotEmpty() }?.let { filesSummary(it) } ?: stringResource(R.string.settings_files_desc))
+                    },
+                    leadingContent = { Icon(Icons.Filled.PermMedia, contentDescription = null) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenFiles),
                 )
             }
             item(key = "language") {

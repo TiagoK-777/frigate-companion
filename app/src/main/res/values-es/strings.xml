@@ -604,4 +604,44 @@
     <string name="notif_offline_delay_desc">Cuánto tiempo debe estar sin conexión la cámara o el servidor antes de avisar. Evita avisos por cortes breves y reinicios de Frigate.</string>
     <string name="offline_delay_value">Tras %1$s sin conexión</string>
     <string name="notif_sound_offline">Sonido y vibración del aviso de sin conexión</string>
+
+    <!-- Arquivos salvos -->
+    <string name="settings_files">Archivos guardados</string>
+    <string name="settings_files_desc">Fotos y vídeos guardados en este móvil</string>
+    <string name="files_view">Ver</string>
+    <string name="files_empty">Las fotos y los vídeos guardados por la app aparecen aquí. Los de antes de una reinstalación quedan solo en la galería.</string>
+    <string name="files_photos">Fotos</string>
+    <string name="files_videos">Vídeos</string>
+    <string name="files_summary">%1$s · %2$s</string>
+    <string name="files_photo_at">Foto, %1$s</string>
+    <string name="files_video_at">Vídeo, %1$s</string>
+    <string name="files_select">Seleccionar</string>
+    <string name="files_select_all">Seleccionar todo</string>
+    <string name="files_clear_selection">Borrar selección</string>
+    <string name="files_delete_text">Se borran del móvil para siempre, también de la galería. Nada cambia en Frigate.</string>
+    <string name="files_more">Más opciones</string>
+    <string name="files_details">Detalles</string>
+    <string name="files_open_with">Abrir en otra app</string>
+    <string name="files_no_app">Ninguna app abre este archivo</string>
+    <string name="files_detail_name">Nombre</string>
+    <string name="files_detail_date">Guardado</string>
+    <string name="files_detail_size">Tamaño</string>
+    <string name="files_detail_duration">Duración</string>
+    <string name="files_detail_resolution">Resolución</string>
+    <string name="files_detail_folder">Carpeta</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d archivo</item>
+        <item quantity="other">%1$d archivos</item>
+        <item quantity="many">%1$d archivos</item>
+    </plurals>
+    <plurals name="files_delete_title">
+        <item quantity="one">¿Borrar %1$d archivo?</item>
+        <item quantity="other">¿Borrar %1$d archivos?</item>
+        <item quantity="many">¿Borrar %1$d archivos?</item>
+    </plurals>
+    <plurals name="files_delete_failed">
+        <item quantity="one">No se pudo borrar %1$d archivo</item>
+        <item quantity="other">No se pudieron borrar %1$d archivos</item>
+        <item quantity="many">No se pudieron borrar %1$d archivos</item>
+    </plurals>
 </resources>

@@ -23,6 +23,9 @@ live cameras, events and continuous recording playback, built for the phone.
   then is kept). It also creates an on-demand event in Frigate, same as its web UI. Leaving the
   screen stops the recording. The **Record** button on alert and detection notifications opens the
   live view already recording.
+- **Saved files** (Settings): the photos and videos saved on the phone, by day, with the space they use.
+  View them in the app (photo zoom, video player), share or delete one or several at once. After a
+  reinstall, older files are only in the gallery, since Android no longer shows them to the app.
 - **Two-way audio**: on cameras with a speaker whose go2rtc stream has a backchannel, the
   live view shows a **Talk** button that sends the phone's microphone to the camera over
   WebRTC (same as the Frigate web UI; needs WebRTC working, port 8555). See
@@ -169,6 +172,8 @@ Done:
 - [x] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
 - [x] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
 - [x] Record button on notifications: opens the live view already recording
+- [x] Saved files screen: view, share and delete the photos and videos saved on the phone, with the space they use
+- [x] Share photos: "View" when a live view or playback snapshot is saved opens it, ready to share
 
 Next (most important first):
 
@@ -176,8 +181,6 @@ Next (most important first):
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Frigate exports: list, create and download the ones kept on the server, including timelapses
-- [ ] Saved files screen: view, share and delete the photos and videos saved on the phone, with the space they use
-- [ ] Share photos: live view and playback snapshots straight to other apps
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery

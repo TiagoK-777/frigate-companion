@@ -66,6 +66,7 @@ import io.github.frigatecompanion.ui.setup.SecurityScreen
 import io.github.frigatecompanion.ui.setup.UpdatesScreen
 import io.github.frigatecompanion.ui.status.ServerStatusScreen
 import io.github.frigatecompanion.ui.search.SearchScreen
+import io.github.frigatecompanion.ui.files.SavedFilesScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 
@@ -83,11 +84,13 @@ private object Routes {
     const val SETTINGS_SECURITY = "settings/security"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}&away={away}"
+    const val SETTINGS_FILES = "settings/files?open={open}"
     const val LIVE = "live/{camera}"
     const val PLAYBACK = "playback/{camera}"
     const val EVENT = "event/{id}"
     const val GRID = "grid?from={from}"
 
+    fun files(open: Long? = null) = if (open == null) "settings/files" else "settings/files?open=$open"
     fun live(camera: String) = "live/$camera"
     fun playback(camera: String) = "playback/$camera"
     fun event(id: String) = "event/$id"
@@ -96,6 +99,8 @@ private object Routes {
     fun grid(from: String) = "grid?from=$from"
     fun search(similarTo: String? = null) = if (similarTo == null) "search" else "search?similar=$similarTo"
 }
+
+private const val NO_FILE = -1L
 
 /** Tela que uma notificação pediu para abrir. */
 sealed interface OpenRequest {
@@ -276,6 +281,16 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onOpenUpdates = { navController.navigate(Routes.SETTINGS_UPDATES) },
                     onOpenDiagnostics = { navController.navigate(Routes.SETTINGS_DIAGNOSTICS) },
                     onOpenSecurity = { navController.navigate(Routes.SETTINGS_SECURITY) },
+                    onOpenFiles = { navController.navigate(Routes.files()) },
+                )
+            }
+            composable(
+                Routes.SETTINGS_FILES,
+                arguments = listOf(navArgument("open") { type = NavType.LongType; defaultValue = NO_FILE }),
+            ) { entry ->
+                SavedFilesScreen(
+                    openId = entry.arguments?.getLong("open")?.takeIf { it != NO_FILE },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Routes.SETTINGS_SECURITY) {
@@ -323,6 +338,7 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onBack = { navController.popBackStack() },
                     onOpenPlayback = { navController.navigate(Routes.playback(camera)) },
                     onOpenEvent = { navController.navigate(Routes.event(it)) },
+                    onOpenFile = { navController.navigate(Routes.files(it)) },
                     // Grade e ao vivo se substituem: voltar sempre leva às câmeras.
                     onOpenGrid = {
                         navController.navigate(Routes.grid(camera)) {
@@ -349,6 +365,7 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                 PlaybackScreen(
                     cameraName = entry.arguments?.getString("camera").orEmpty(),
                     onBack = { navController.popBackStack() },
+                    onOpenFile = { navController.navigate(Routes.files(it)) },
                 )
             }
             composable(Routes.EVENT) { entry ->
@@ -356,6 +373,7 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     eventId = entry.arguments?.getString("id").orEmpty(),
                     onBack = { navController.popBackStack() },
                     onFindSimilar = { navController.navigate(Routes.search(similarTo = it)) },
+                    onOpenFile = { navController.navigate(Routes.files(it)) },
                 )
             }
         }

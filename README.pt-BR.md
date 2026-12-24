@@ -23,6 +23,9 @@ pensada para o celular.
   Filmes sozinho, mesmo que o servidor saia do ar no meio (fica o que foi capturado até ali).
   Também cria um evento sob demanda no Frigate, igual à interface web. Sair da tela encerra a gravação.
   O botão **Gravar** nas notificações de alerta e detecção abre o ao vivo já gravando.
+- **Arquivos salvos** (Ajustes): as fotos e os vídeos salvos no celular, por dia, com o espaço ocupado.
+  Dá para ver no app (foto com zoom, vídeo no player), compartilhar ou apagar um ou vários de uma vez.
+  Depois de reinstalar, os antigos ficam só na galeria, porque o Android deixa de mostrá-los ao app.
 - **Áudio bidirecional**: em câmeras com alto-falante cujo stream no go2rtc tem backchannel,
   o ao vivo mostra o botão **Falar**, que manda o microfone do celular para a câmera por
   WebRTC (como a interface web do Frigate; precisa do WebRTC funcionando, porta 8555). Veja
@@ -168,6 +171,8 @@ Feito:
 - [x] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
 - [x] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
 - [x] Botão de gravar na notificação: abre o ao vivo já gravando
+- [x] Tela de arquivos salvos: ver, compartilhar e apagar as fotos e os vídeos salvos no celular, com o espaço ocupado
+- [x] Compartilhar fotos: o "Ver" ao salvar uma foto do ao vivo ou da reprodução a abre, pronta para compartilhar
 
 A fazer (mais importantes primeiro):
 
@@ -175,8 +180,6 @@ A fazer (mais importantes primeiro):
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Exportações do Frigate: listar, criar e baixar as que ficam no servidor, inclusive timelapse
-- [ ] Tela de arquivos salvos: ver, compartilhar e apagar as fotos e os vídeos salvos no celular, com o espaço ocupado
-- [ ] Compartilhar fotos: as tiradas no ao vivo e na reprodução, direto para outros apps
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria

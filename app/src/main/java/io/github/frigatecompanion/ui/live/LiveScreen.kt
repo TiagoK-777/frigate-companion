@@ -109,6 +109,7 @@ import io.github.frigatecompanion.ui.components.enterPictureInPicture
 import io.github.frigatecompanion.ui.components.isInPictureInPicture
 import io.github.frigatecompanion.ui.components.liveVideoSource
 import io.github.frigatecompanion.ui.components.saveSnapshot
+import io.github.frigatecompanion.ui.components.showPhotoResult
 import io.github.frigatecompanion.ui.components.supportsPictureInPicture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,6 +128,7 @@ fun LiveScreen(
     onOpenPlayback: () -> Unit,
     onOpenEvent: (String) -> Unit,
     onOpenGrid: () -> Unit,
+    onOpenFile: (Long) -> Unit,
 ) {
     val context = LocalContext.current
     val container = context.container
@@ -235,14 +237,12 @@ fun LiveScreen(
     val ptz = remember(cameraName) { PtzController(api, cameraName) }
     DisposableEffect(ptz) { onDispose { ptz.close() } }
 
+    val snackbar = remember { SnackbarHostState() }
     val onSnapshot: () -> Unit = {
         scope.launch {
-            val ok = saveSnapshot(context, api, cameraName)
-            Toast.makeText(
-                context,
-                context.getString(if (ok) R.string.photo_saved else R.string.photo_save_failed),
-                Toast.LENGTH_SHORT,
-            ).show()
+            val uri = saveSnapshot(context, api, cameraName)
+            // Sair do ao vivo encerraria a gravação: durante ela não oferece o "Ver".
+            showPhotoResult(snackbar, context, uri, onOpenFile.takeIf { container.liveRecorder.state.value == null })
         }
     }
     // Gravação manual: um evento no Frigate enquanto o botão estiver ligado.
@@ -251,7 +251,6 @@ fun LiveScreen(
     val savingRecordings by recorder.saving.collectAsStateWithLifecycle()
     var recorderBusy by remember { mutableStateOf(false) }
     var toDownload by remember { mutableStateOf<RecordingResult.OnlyInFrigate?>(null) }
-    val snackbar = remember { SnackbarHostState() }
     DownloadResultEffect(snackbar)
     val onToggleRecording: () -> Unit = {
         recorderBusy = true

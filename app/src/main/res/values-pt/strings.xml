@@ -604,4 +604,44 @@
     <string name="notif_offline_delay_desc">Quanto tempo a câmera ou o servidor precisa ficar fora do ar até avisar. Evita avisos em quedas rápidas e ao reiniciar o Frigate.</string>
     <string name="offline_delay_value">Depois de %1$s fora do ar</string>
     <string name="notif_sound_offline">Som e vibração do aviso de fora do ar</string>
+
+    <!-- Arquivos salvos -->
+    <string name="settings_files">Arquivos salvos</string>
+    <string name="settings_files_desc">Fotos e vídeos salvos neste celular</string>
+    <string name="files_view">Ver</string>
+    <string name="files_empty">As fotos e os vídeos salvos pelo app aparecem aqui. Os de antes de uma reinstalação ficam só na galeria.</string>
+    <string name="files_photos">Fotos</string>
+    <string name="files_videos">Vídeos</string>
+    <string name="files_summary">%1$s · %2$s</string>
+    <string name="files_photo_at">Foto, %1$s</string>
+    <string name="files_video_at">Vídeo, %1$s</string>
+    <string name="files_select">Selecionar</string>
+    <string name="files_select_all">Selecionar tudo</string>
+    <string name="files_clear_selection">Limpar seleção</string>
+    <string name="files_delete_text">A exclusão é definitiva e vale também para a galeria. Nada muda no Frigate.</string>
+    <string name="files_more">Mais opções</string>
+    <string name="files_details">Detalhes</string>
+    <string name="files_open_with">Abrir em outro app</string>
+    <string name="files_no_app">Nenhum app abre este arquivo</string>
+    <string name="files_detail_name">Nome</string>
+    <string name="files_detail_date">Salvo em</string>
+    <string name="files_detail_size">Tamanho</string>
+    <string name="files_detail_duration">Duração</string>
+    <string name="files_detail_resolution">Resolução</string>
+    <string name="files_detail_folder">Pasta</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d arquivo</item>
+        <item quantity="other">%1$d arquivos</item>
+        <item quantity="many">%1$d arquivos</item>
+    </plurals>
+    <plurals name="files_delete_title">
+        <item quantity="one">Apagar %1$d arquivo?</item>
+        <item quantity="other">Apagar %1$d arquivos?</item>
+        <item quantity="many">Apagar %1$d arquivos?</item>
+    </plurals>
+    <plurals name="files_delete_failed">
+        <item quantity="one">Não foi possível apagar %1$d arquivo</item>
+        <item quantity="other">Não foi possível apagar %1$d arquivos</item>
+        <item quantity="many">Não foi possível apagar %1$d arquivos</item>
+    </plurals>
 </resources>

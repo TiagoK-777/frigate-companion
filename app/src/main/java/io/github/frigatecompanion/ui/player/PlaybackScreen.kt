@@ -4,7 +4,6 @@ import androidx.compose.ui.res.pluralStringResource
 import io.github.frigatecompanion.str
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,6 +120,7 @@ import io.github.frigatecompanion.ui.components.formatMonth
 import io.github.frigatecompanion.ui.components.formatTime
 import io.github.frigatecompanion.ui.components.rememberPlayerHandle
 import io.github.frigatecompanion.ui.components.saveImage
+import io.github.frigatecompanion.ui.components.showPhotoResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,7 +141,7 @@ private val SPEEDS = listOf(1f, 2f, 4f, 8f)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
+fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) -> Unit) {
     val context = LocalContext.current
     val container = context.container
     val api = container.api
@@ -323,27 +323,23 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit) {
         paused = !paused
     }
 
+    val snackbar = remember { SnackbarHostState() }
     val onSnapshot: () -> Unit = {
         val time = playhead
         if (time != null) {
             scope.launch {
-                val ok = saveImage(
+                val uri = saveImage(
                     context, api,
                     url = api.recordingSnapshotUrl(cameraName, time),
                     fileName = "${cameraName}_${time.toLong()}.png",
                     mimeType = "image/png",
                 )
-                Toast.makeText(
-                    context,
-                    context.getString(if (ok) R.string.photo_saved else R.string.photo_save_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                showPhotoResult(snackbar, context, uri, onOpenFile)
             }
         }
     }
 
     // ----- Download de um trecho da gravação -----
-    val snackbar = remember { SnackbarHostState() }
     DownloadResultEffect(snackbar)
     val downloadState by container.downloads.state.collectAsStateWithLifecycle()
     var showDownload by remember { mutableStateOf(false) }

@@ -598,4 +598,41 @@
     <string name="notif_offline_delay_desc">How long a camera or the server must stay offline before you are notified. Avoids alerts for brief drops and Frigate restarts.</string>
     <string name="offline_delay_value">After %1$s offline</string>
     <string name="notif_sound_offline">Offline alert sound and vibration</string>
+
+    <!-- Arquivos salvos -->
+    <string name="settings_files">Saved files</string>
+    <string name="settings_files_desc">Photos and videos saved on this phone</string>
+    <string name="files_view">View</string>
+    <string name="files_empty">Photos and videos saved by the app show up here. Files from before a reinstall are only in the gallery.</string>
+    <string name="files_photos">Photos</string>
+    <string name="files_videos">Videos</string>
+    <string name="files_summary">%1$s · %2$s</string>
+    <string name="files_photo_at">Photo, %1$s</string>
+    <string name="files_video_at">Video, %1$s</string>
+    <string name="files_select">Select</string>
+    <string name="files_select_all">Select all</string>
+    <string name="files_clear_selection">Clear selection</string>
+    <string name="files_delete_text">They are deleted from the phone for good, including the gallery. Nothing changes in Frigate.</string>
+    <string name="files_more">More options</string>
+    <string name="files_details">Details</string>
+    <string name="files_open_with">Open in another app</string>
+    <string name="files_no_app">No app can open this file</string>
+    <string name="files_detail_name">Name</string>
+    <string name="files_detail_date">Saved</string>
+    <string name="files_detail_size">Size</string>
+    <string name="files_detail_duration">Duration</string>
+    <string name="files_detail_resolution">Resolution</string>
+    <string name="files_detail_folder">Folder</string>
+    <plurals name="files_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="files_delete_title">
+        <item quantity="one">Delete %1$d file?</item>
+        <item quantity="other">Delete %1$d files?</item>
+    </plurals>
+    <plurals name="files_delete_failed">
+        <item quantity="one">%1$d file could not be deleted</item>
+        <item quantity="other">%1$d files could not be deleted</item>
+    </plurals>
 </resources>

@@ -7,6 +7,7 @@ import io.github.frigatecompanion.str
 import io.github.frigatecompanion.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
@@ -68,6 +69,9 @@ sealed interface VideoSource {
 
     /** Clipe MP4 ou HLS servido pela API do Frigate (usa a autenticação do app). */
     data class Http(val url: String) : VideoSource
+
+    /** Vídeo salvo no celular. */
+    data class Local(val uri: Uri) : VideoSource
 }
 
 /**
@@ -140,6 +144,13 @@ private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSou
                 .setSeekForwardIncrementMs(10_000)
                 .build()
                 .apply { setMediaItem(MediaItem.fromUri(source.url)) }
+        }
+        is VideoSource.Local -> {
+            ExoPlayer.Builder(context)
+                .setSeekBackIncrementMs(10_000)
+                .setSeekForwardIncrementMs(10_000)
+                .build()
+                .apply { setMediaItem(MediaItem.fromUri(source.uri)) }
         }
     }
     if (!audio) {
@@ -242,7 +253,7 @@ fun VideoPlayer(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP ->
-                    if (source is VideoSource.Http) player.pause() else player.stop()
+                    if (source is VideoSource.Http || source is VideoSource.Local) player.pause() else player.stop()
                 Lifecycle.Event.ON_START -> {
                     player.prepare() // não faz nada se já estiver preparado
                     if (!currentPaused) player.play()
