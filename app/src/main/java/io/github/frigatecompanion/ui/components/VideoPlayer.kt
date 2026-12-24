@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -177,6 +178,20 @@ private fun PlaybackException.friendly(): String = when (errorCode) {
     else -> str(R.string.player_failed, errorCodeName)
 }
 
+/** Falhas do decodificador que costumam passar sozinhas, como o chip ainda ocupado com o vídeo anterior. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun PlaybackException.isDecoderBusy(): Boolean = when (errorCode) {
+    PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK,
+    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+    PlaybackException.ERROR_CODE_DECODING_FAILED,
+    PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
+    -> true
+    else -> false
+}
+
+private const val MAX_DECODER_RETRIES = 2
+private const val DECODER_RETRY_DELAY_MS = 600L
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayer(
@@ -208,10 +223,13 @@ fun VideoPlayer(
         buildPlayer(context.applicationContext, client, source, audio)
     }
 
+    // Novas tentativas automáticas depois de uma falha do decodificador.
+    var decoderRetries by remember(player) { mutableIntStateOf(0) }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
-                error = e.friendly()
+                if (e.isDecoderBusy() && decoderRetries < MAX_DECODER_RETRIES) decoderRetries++ else error = e.friendly()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -247,14 +265,28 @@ fun VideoPlayer(
         }
     }
 
-    // Libera a rede e o decodificador quando o app vai para segundo plano.
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(player, decoderRetries) {
+        if (decoderRetries == 0) return@LaunchedEffect
+        delay(DECODER_RETRY_DELAY_MS)
+        // Em segundo plano não tenta: a volta (ON_START) já prepara de novo.
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) player.prepare()
+    }
+
+    // Libera a rede e o decodificador quando o app vai para segundo plano ou a tela está saindo.
+    val activityLifecycle = remember(context) { (context.findActivity() as? LifecycleOwner)?.lifecycle }
     DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP ->
                     if (source is VideoSource.Http || source is VideoSource.Local) player.pause() else player.stop()
-                Lifecycle.Event.ON_START -> {
+                // Só a tela pausou e o app continua na frente: é a navegação para outra tela. Para já, sem
+                // esperar o fim da animação: a próxima tela abre o vídeo dela, e nem todo celular decodifica
+                // dois em alta resolução ao mesmo tempo (HW_OVERLOAD). No picture-in-picture o app pausa junto.
+                Lifecycle.Event.ON_PAUSE ->
+                    if (activityLifecycle?.currentState == Lifecycle.State.RESUMED) player.stop()
+                // ON_RESUME: a navegação foi desfeita (gesto de voltar cancelado).
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
                     player.prepare() // não faz nada se já estiver preparado
                     if (!currentPaused) player.play()
                 }
