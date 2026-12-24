@@ -165,12 +165,12 @@ Done:
 - [x] Optional local address, switching automatically with the network (home Wi-Fi vs. proxy)
 - [x] Home screen widget with a camera snapshot and a Quick Settings tile to pause notifications
 - [x] Alerts for a camera or server offline and for high CPU or memory usage
+- [x] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
+- [x] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
 
 Next (most important first):
 
 - [ ] Camera controls: turn detection, recording, snapshots, audio or the whole camera on and off
-- [x] Event actions: keep forever (`retain`), delete, submit false positive to Frigate+
-- [x] Record button in the live view (manual event on Frigate, or a clip saved to the phone)
 - [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)

@@ -164,12 +164,12 @@ Feito:
 - [x] Endereço local opcional, trocando sozinho com a rede (Wi-Fi de casa vs. proxy)
 - [x] Widget na tela inicial com a imagem de uma câmera e bloco nas Configurações rápidas para pausar as notificações
 - [x] Alerta de câmera ou servidor fora do ar e de uso alto de CPU ou memória
+- [x] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
+- [x] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
 
 A fazer (mais importantes primeiro):
 
 - [ ] Controles da câmera: ligar e desligar detecção, gravação, fotos, áudio ou a câmera inteira
-- [x] Ações no evento: guardar para sempre (`retain`), apagar, enviar falso positivo ao Frigate+
-- [x] Botão de gravar no ao vivo (evento manual no Frigate ou trecho salvo no celular)
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
