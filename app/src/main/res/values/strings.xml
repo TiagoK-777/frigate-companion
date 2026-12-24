@@ -67,6 +67,7 @@
     <string name="record">Record</string>
     <string name="stop_recording">Stop recording</string>
     <string name="recording_active">Recording</string>
+    <string name="recording_saving">Saving recording…</string>
     <string name="recording_saved">Video saved to your phone, in Movies</string>
     <string name="recording_partial">The recording was cut off. What was captured is saved in Movies.</string>
     <string name="recording_no_video">the camera sent no video</string>

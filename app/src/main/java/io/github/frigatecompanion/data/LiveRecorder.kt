@@ -11,6 +11,7 @@ import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.MediaExtractorCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,7 +60,7 @@ sealed interface RecordingResult {
  * até o Frigate confirmar o fim.
  */
 class LiveRecorder(
-    context: Context,
+    private val context: Context,
     private val api: FrigateApi,
     private val downloads: ClipDownloader,
     private val scope: CoroutineScope,
@@ -73,6 +75,11 @@ class LiveRecorder(
     private var session: Session? = null
     private val _state = MutableStateFlow<LiveRecording?>(null)
     val state: StateFlow<LiveRecording?> = _state.asStateFlow()
+
+    private val _saving = MutableStateFlow(0)
+
+    /** Gravações já encerradas que ainda estão sendo passadas para Filmes. */
+    val saving: StateFlow<Int> = _saving.asStateFlow()
 
     private val _result = MutableStateFlow<RecordingResult?>(null)
 
@@ -150,6 +157,7 @@ class LiveRecorder(
             copy.file == null -> _result.value = RecordingResult.Failed(null)
             // Fora do mutex: num vídeo longo demora, e já dá para começar outra gravação.
             else -> scope.launch {
+                _saving.update { it + 1 }
                 _result.value = try {
                     RecordingResult.Saved(save(copy.file), copy.complete)
                 } catch (e: CancellationException) {
@@ -157,6 +165,8 @@ class LiveRecorder(
                 } catch (e: Exception) {
                     // O arquivo continua em [dir]; recover() tenta de novo na próxima abertura.
                     RecordingResult.Failed(e.friendlyMessage())
+                } finally {
+                    _saving.update { it - 1 }
                 }
             }
         }
@@ -167,11 +177,11 @@ class LiveRecorder(
         val remuxed = File(dir, file.name + ".tmp")
         try {
             val good = try {
-                remux(file, remuxed)
+                remux(context, file, remuxed, REMUX_LIMIT_MS)
                 // Se o leitor desistiu num ponto corrompido, o original tem mais vídeo.
                 remuxed.length() > file.length() * 9 / 10
             } catch (e: Exception) {
-                false
+                false // defeito ou demora: melhor o original em Filmes já
             }
             downloads.saveToMovies(if (good) remuxed else file, file.name).also { file.delete() }
         } finally {
@@ -239,6 +249,7 @@ class LiveRecorder(
     private companion object {
         const val KEY_PENDING = "pending_events"
         const val ATTEMPTS = 3
+        const val REMUX_LIMIT_MS = 10_000L
     }
 }
 
@@ -315,13 +326,18 @@ internal class StreamCapture(source: CaptureSource, private val file: File, scop
 
 /**
  * Reescreve o MP4 fragmentado como um MP4 comum, sem recodificar: com a duração no cabeçalho, a
- * galeria mostra o tempo certo e dá para avançar.
+ * galeria mostra o tempo certo e dá para avançar. Passando de [limitMs], desiste com IOException.
+ *
+ * O leitor é o do Media3: o MediaExtractor do Android relê o arquivo a cada quadro do MP4
+ * fragmentado, e o tempo crescia com o quadrado da duração (17 s para 30 s de vídeo).
  */
-private fun remux(input: File, output: File) {
-    val extractor = MediaExtractor()
+@OptIn(UnstableApi::class)
+private fun remux(context: Context, input: File, output: File, limitMs: Long) {
+    val deadline = SystemClock.elapsedRealtime() + limitMs
+    val extractor = MediaExtractorCompat(context)
     val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     try {
-        extractor.setDataSource(input.path)
+        extractor.setDataSource(Uri.fromFile(input), 0)
         val tracks = HashMap<Int, Int>()
         var maxSample = 2 * 1024 * 1024
         for (i in 0 until extractor.trackCount) {
@@ -338,6 +354,7 @@ private fun remux(input: File, output: File) {
         val buffer = ByteBuffer.allocate(maxSample)
         val info = MediaCodec.BufferInfo()
         while (true) {
+            if (SystemClock.elapsedRealtime() > deadline) throw IOException("conversão demorada")
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) break
             val key = extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0

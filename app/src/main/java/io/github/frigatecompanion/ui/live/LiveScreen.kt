@@ -248,6 +248,7 @@ fun LiveScreen(
     // Gravação manual: um evento no Frigate enquanto o botão estiver ligado.
     val recorder = container.liveRecorder
     val recording by recorder.state.collectAsStateWithLifecycle()
+    val savingRecordings by recorder.saving.collectAsStateWithLifecycle()
     var recorderBusy by remember { mutableStateOf(false) }
     var toDownload by remember { mutableStateOf<RecordingResult.OnlyInFrigate?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -288,7 +289,7 @@ fun LiveScreen(
                 val target = container.cameras.state.value.firstOrNull { it.name == cameraName }
                     ?: container.cameras.refresh().getOrNull()?.firstOrNull { it.name == cameraName }
                 val main = target?.streams?.values?.firstOrNull() ?: cameraName
-                val available = (go2rtc ?: api.getGo2rtcStreams()).has(main) != false
+                val available = (go2rtc ?: api.getGo2rtcStreams()).has(main)
                 recorder.start(cameraName, main.takeIf { available }, withEvent = target?.recordEnabled == true)
                 null
             } catch (e: CancellationException) {
@@ -466,6 +467,7 @@ fun LiveScreen(
                         modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
                     ) {
                         recording?.let { RecordingChip(it) }
+                        if (savingRecordings > 0) SavingChip()
                         if (talkStatus == TalkStatus.Talking) TalkingChip()
                     }
                 }
@@ -660,6 +662,29 @@ private fun TalkingChip(modifier: Modifier = Modifier) {
 
 /** O Frigate grava em segmentos de ~10 s e leva mais alguns para movê-los: antes disso o fim faltaria. */
 private const val RECORDING_FLUSH_MS = 20_000L
+
+/** A gravação já parou e está indo para Filmes. */
+@Composable
+private fun SavingChip(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        CircularProgressIndicator(
+            color = MaterialTheme.colorScheme.onPrimary,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(R.string.recording_saving),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}
 
 /** Tempo da gravação em andamento, sobre o vídeo (vale também em tela cheia). */
 @Composable

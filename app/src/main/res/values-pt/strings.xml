@@ -65,6 +65,7 @@
     <string name="record">Gravar</string>
     <string name="stop_recording">Parar gravação</string>
     <string name="recording_active">Gravando</string>
+    <string name="recording_saving">Salvando gravação…</string>
     <string name="recording_saved">Vídeo salvo no celular, em Filmes</string>
     <string name="recording_partial">A gravação foi interrompida. O que foi capturado está salvo em Filmes.</string>
     <string name="recording_no_video">a câmera não enviou vídeo</string>

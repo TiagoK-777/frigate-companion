@@ -65,6 +65,7 @@
     <string name="record">Grabar</string>
     <string name="stop_recording">Detener grabación</string>
     <string name="recording_active">Grabando</string>
+    <string name="recording_saving">Guardando grabación…</string>
     <string name="recording_saved">Vídeo guardado en el móvil, en Películas</string>
     <string name="recording_partial">La grabación se interrumpió. Lo capturado está guardado en Películas.</string>
     <string name="recording_no_video">la cámara no envió vídeo</string>
