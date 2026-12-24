@@ -81,12 +81,11 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var confirmClear by remember { mutableStateOf(false) }
 
     LaunchedEffect(reload) {
-        withContext(Dispatchers.IO) {
-            val list = CrashLog.list(context)
-            val history = CrashLog.exitHistory(context)
-            crashes = list
-            exits = history
-        }
+        val (list, history) = withContext(Dispatchers.IO) { CrashLog.list(context) to CrashLog.exitHistory(context) }
+        // O estado só muda na thread principal: gravado na de IO, a lista podia mudar no meio da
+        // medição e derrubar o app (IndexOutOfBoundsException na LazyColumn).
+        crashes = list
+        exits = history
     }
 
     open?.let { report -> ReportDialog(report, onDismiss = { open = null }) }
