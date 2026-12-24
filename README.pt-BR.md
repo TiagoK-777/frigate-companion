@@ -172,9 +172,13 @@ A fazer (mais importantes primeiro):
 - [ ] Controles da câmera: ligar e desligar detecção, gravação, fotos, áudio ou a câmera inteira
 - [ ] Guardar a senha com criptografia (Android Keystore)
 - [ ] Câmeras favoritas no início (guardado só no celular)
+- [ ] Exportações do Frigate: listar, criar e baixar as que ficam no servidor, inclusive timelapse
+- [ ] Compartilhar fotos: as tiradas no ao vivo e na reprodução, direto para outros apps
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
+- [ ] Atalhos no ícone do app para abrir uma câmera direto
+- [ ] Birdseye, a visão geral automática das câmeras do Frigate
 
 ## Como traduzir
 
