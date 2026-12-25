@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Public
+import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.filled.Visibility
@@ -68,6 +69,7 @@ import io.github.frigatecompanion.data.LiveMode
 import io.github.frigatecompanion.data.UntrustedCertificateException
 import io.github.frigatecompanion.data.formatFingerprint
 import io.github.frigatecompanion.data.friendlyMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -84,7 +86,9 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
 
     var url by rememberSaveable { mutableStateOf(current.baseUrl) }
     var username by rememberSaveable { mutableStateOf(current.username) }
-    var password by rememberSaveable { mutableStateOf(current.password) }
+    // As senhas salvas nunca voltam para a tela: os campos guardam só o que for digitado agora,
+    // e vazio = manter a que já está salva.
+    var password by rememberSaveable { mutableStateOf("") }
     var pinned by rememberSaveable { mutableStateOf(current.pinnedCertificate) }
     var localUrl by rememberSaveable { mutableStateOf(current.localUrl) }
     var localPinned by rememberSaveable { mutableStateOf(current.localPinnedCertificate) }
@@ -95,8 +99,7 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     var liveMode by rememberSaveable { mutableStateOf(current.liveMode) }
     var rtspPort by rememberSaveable { mutableStateOf(current.rtspPort.toString()) }
     var rtspUser by rememberSaveable { mutableStateOf(current.rtspUsername) }
-    var rtspPassword by rememberSaveable { mutableStateOf(current.rtspPassword) }
-    var showPassword by remember { mutableStateOf(false) }
+    var rtspPassword by rememberSaveable { mutableStateOf("") }
     var rtspOptions by rememberSaveable { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -106,10 +109,11 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     fun build() = ConnectionSettings(
         baseUrl = ConnectionSettings.normalizeUrl(url),
         username = username.trim(),
-        password = password,
+        // Sem usuário não há login: a senha salva é descartada.
+        password = if (username.isBlank()) "" else password.ifEmpty { current.password },
         rtspPort = rtspPort.toIntOrNull() ?: ConnectionSettings.DEFAULT_RTSP_PORT,
         rtspUsername = rtspUser.trim(),
-        rtspPassword = rtspPassword,
+        rtspPassword = if (rtspUser.isBlank()) "" else rtspPassword.ifEmpty { current.rtspPassword },
         liveMode = liveMode,
         pinnedCertificate = pinned,
         localUrl = ConnectionSettings.normalizeUrl(localUrl),
@@ -117,7 +121,16 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
     )
 
     suspend fun saveAndFinish(settings: ConnectionSettings, count: Int) {
-        container.settings.save(settings)
+        try {
+            container.settings.save(settings)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("ConnectionScreen", "Falha ao salvar a conexão", e)
+            message = str(R.string.connection_save_failed)
+            isError = true
+            return
+        }
         container.addresses.refresh()
         container.cameras.clear()
         container.cameras.refresh()
@@ -224,21 +237,11 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                 singleLine = true,
                 modifier = fieldModifier,
             )
-            OutlinedTextField(
+            PasswordField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text(stringResource(R.string.connection_password)) },
-                singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = stringResource(if (showPassword) R.string.hide_password else R.string.show_password),
-                        )
-                    }
-                },
+                label = stringResource(R.string.connection_password),
+                saved = current.password.isNotEmpty() && username.isNotBlank(),
                 modifier = fieldModifier,
             )
 
@@ -342,12 +345,11 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
                         singleLine = true,
                         modifier = fieldModifier,
                     )
-                    OutlinedTextField(
+                    PasswordField(
                         value = rtspPassword,
                         onValueChange = { rtspPassword = it },
-                        label = { Text(stringResource(R.string.connection_rtsp_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        label = stringResource(R.string.connection_rtsp_password),
+                        saved = current.rtspPassword.isNotEmpty() && rtspUser.isNotBlank(),
                         modifier = fieldModifier,
                     )
                 }
@@ -408,6 +410,51 @@ fun ConnectionScreen(onDone: () -> Unit, onBack: (() -> Unit)? = null) {
             },
         )
     }
+}
+
+/**
+ * Campo de senha. Com uma senha já salva ([saved]) ele fica vazio e só avisa que ela existe;
+ * o botão de mostrar aparece apenas para o que está sendo digitado.
+ */
+@Composable
+private fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    saved: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            // Campo limpo: a próxima senha digitada começa oculta de novo.
+            if (it.isEmpty()) visible = false
+            onValueChange(it)
+        },
+        label = { Text(label) },
+        supportingText = if (saved && value.isEmpty()) {
+            { Text(stringResource(R.string.connection_password_saved)) }
+        } else {
+            null
+        },
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = stringResource(if (visible) R.string.hide_password else R.string.show_password),
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        modifier = modifier,
+    )
 }
 
 @Composable

@@ -92,6 +92,7 @@ live cameras, events and continuous recording playback, built for the phone.
   reach it (home Wi-Fi, or a VPN into the home network), the app uses it instead of the main
   one (e.g. a reverse proxy) and switches back by itself when the network changes. Faster at
   home, and it keeps working if the internet goes down.
+  Saved passwords are encrypted with a key from the Android Keystore and never shown again.
 
 ## Download
 
@@ -174,11 +175,11 @@ Done:
 - [x] Record button on notifications: opens the live view already recording
 - [x] Saved files screen: view, share and delete the photos and videos saved on the phone, with the space they use
 - [x] Share photos: "View" when a live view or playback snapshot is saved opens it, ready to share
+- [x] Encrypted password storage (Android Keystore)
 
 Next (most important first):
 
 - [ ] Camera controls: turn detection, recording, snapshots, audio or the whole camera on and off
-- [ ] Encrypted password storage (Android Keystore)
 - [ ] Favorite cameras on the home screen (stored on the phone only)
 - [ ] Frigate exports: list, create and download the ones kept on the server, including timelapses
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)

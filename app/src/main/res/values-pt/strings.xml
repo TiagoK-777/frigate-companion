@@ -242,6 +242,8 @@
     <string name="connection_address_hint">Porta 5000: sem login, só na rede local. Porta 8971 ou endereço https (proxy reverso): com usuário e senha.</string>
     <string name="connection_username">Usuário (opcional)</string>
     <string name="connection_password">Senha (opcional)</string>
+    <string name="connection_password_saved">Senha salva. Deixe em branco para manter ou digite uma nova.</string>
+    <string name="connection_save_failed">Não foi possível salvar a conexão com segurança neste aparelho. Tente de novo.</string>
     <string name="hide_password">Ocultar senha</string>
     <string name="show_password">Mostrar senha</string>
     <string name="connection_trusted_cert">Certificado autoassinado confiado</string>

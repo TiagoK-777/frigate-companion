@@ -240,6 +240,8 @@
     <string name="connection_address_hint">Port 5000: no login, local network only. Port 8971 or an https address (reverse proxy): with username and password.</string>
     <string name="connection_username">Username (optional)</string>
     <string name="connection_password">Password (optional)</string>
+    <string name="connection_password_saved">Password saved. Leave blank to keep it, or type a new one.</string>
+    <string name="connection_save_failed">Couldn\'t save the connection securely on this device. Try again.</string>
     <string name="hide_password">Hide password</string>
     <string name="show_password">Show password</string>
     <string name="connection_trusted_cert">Trusted self-signed certificate</string>

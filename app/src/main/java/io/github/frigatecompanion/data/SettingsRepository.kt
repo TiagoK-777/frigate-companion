@@ -3,6 +3,8 @@ package io.github.frigatecompanion.data
 import io.github.frigatecompanion.R
 import androidx.annotation.StringRes
 import android.content.Context
+import android.util.Log
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -10,6 +12,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +20,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 private val Context.dataStore by preferencesDataStore(name = "connection")
 
@@ -95,10 +102,14 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
     private object Keys {
         val BASE_URL = stringPreferencesKey("base_url")
         val USERNAME = stringPreferencesKey("username")
-        val PASSWORD = stringPreferencesKey("password")
+        val PASSWORD_ENC = stringPreferencesKey("password_encrypted")
         val RTSP_PORT = intPreferencesKey("rtsp_port")
         val RTSP_USERNAME = stringPreferencesKey("rtsp_username")
-        val RTSP_PASSWORD = stringPreferencesKey("rtsp_password")
+        val RTSP_PASSWORD_ENC = stringPreferencesKey("rtsp_password_encrypted")
+
+        // Versões antigas guardavam as senhas em texto puro: só para migrar e apagar.
+        val OLD_PASSWORD = stringPreferencesKey("password")
+        val OLD_RTSP_PASSWORD = stringPreferencesKey("rtsp_password")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val MULTI_LAYOUT = stringPreferencesKey("multi_view_layout")
@@ -111,6 +122,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val APP_LOCK_TIMEOUT = intPreferencesKey("app_lock_timeout")
     }
+
+    private val secrets = SecretBox()
 
     // null = ainda carregando do disco
     private val _state = MutableStateFlow<ConnectionSettings?>(null)
@@ -138,25 +151,62 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
 
     init {
         scope.launch {
-            _state.value = context.dataStore.data.first().toSettings()
+            val saved = context.dataStore.data.first()
+            _state.value = withContext(Dispatchers.IO) { saved.toSettings() }
+            if (Keys.OLD_PASSWORD in saved || Keys.OLD_RTSP_PASSWORD in saved) encryptOldPasswords()
         }
     }
 
+    /** Cifra as senhas que uma versão antiga salvou em texto puro. */
+    private suspend fun encryptOldPasswords() {
+        try {
+            withContext(Dispatchers.IO) {
+                context.dataStore.edit { p ->
+                    p.migratePassword(Keys.OLD_PASSWORD, Keys.PASSWORD_ENC)
+                    p.migratePassword(Keys.OLD_RTSP_PASSWORD, Keys.RTSP_PASSWORD_ENC)
+                }
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "Senhas antigas não migradas; tenta de novo na próxima abertura", e)
+        } catch (e: GeneralSecurityException) {
+            Log.w(TAG, "Senhas antigas não migradas; tenta de novo na próxima abertura", e)
+        } catch (e: ProviderException) {
+            Log.w(TAG, "Senhas antigas não migradas; tenta de novo na próxima abertura", e)
+        }
+    }
+
+    private fun MutablePreferences.migratePassword(old: Preferences.Key<String>, new: Preferences.Key<String>) {
+        val plain = this[old] ?: return
+        if (plain.isNotEmpty()) this[new] = secrets.encrypt(plain)
+        remove(old)
+    }
+
+    /** Lança exceção, sem mudar nada, se o Keystore não conseguir cifrar as senhas. */
     suspend fun save(settings: ConnectionSettings) {
+        val (password, rtspPassword) = withContext(Dispatchers.IO) {
+            listOf(settings.password, settings.rtspPassword)
+                .map { if (it.isEmpty()) null else secrets.encrypt(it) }
+        }
         // Atualiza a memória antes do disco, para a próxima requisição já usar os dados novos.
         _state.value = settings
         context.dataStore.edit { p ->
             p[Keys.BASE_URL] = settings.baseUrl
             p[Keys.USERNAME] = settings.username
-            p[Keys.PASSWORD] = settings.password
+            p.setOrRemove(Keys.PASSWORD_ENC, password)
+            p.remove(Keys.OLD_PASSWORD)
             p[Keys.RTSP_PORT] = settings.rtspPort
             p[Keys.RTSP_USERNAME] = settings.rtspUsername
-            p[Keys.RTSP_PASSWORD] = settings.rtspPassword
+            p.setOrRemove(Keys.RTSP_PASSWORD_ENC, rtspPassword)
+            p.remove(Keys.OLD_RTSP_PASSWORD)
             p[Keys.LIVE_MODE] = settings.liveMode.name
             p[Keys.PINNED_CERT] = settings.pinnedCertificate
             p[Keys.LOCAL_URL] = settings.localUrl
             p[Keys.LOCAL_PINNED_CERT] = settings.localPinnedCertificate
         }
+    }
+
+    private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
+        if (value == null) remove(key) else this[key] = value
     }
 
     /** Últimas buscas por texto, da mais recente para a mais antiga. */
@@ -209,16 +259,24 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         context.dataStore.edit { it[Keys.GRID_COLUMNS] = columns }
     }
 
+    /** Vazia se não houver senha ou se ela não puder ser decifrada (o usuário digita de novo). */
+    private fun Preferences.readPassword(key: Preferences.Key<String>, old: Preferences.Key<String>): String =
+        this[old] ?: this[key]?.let(secrets::decrypt) ?: ""
+
     private fun Preferences.toSettings() = ConnectionSettings(
         baseUrl = this[Keys.BASE_URL] ?: "",
         username = this[Keys.USERNAME] ?: "",
-        password = this[Keys.PASSWORD] ?: "",
+        password = readPassword(Keys.PASSWORD_ENC, Keys.OLD_PASSWORD),
         rtspPort = this[Keys.RTSP_PORT] ?: ConnectionSettings.DEFAULT_RTSP_PORT,
         rtspUsername = this[Keys.RTSP_USERNAME] ?: "",
-        rtspPassword = this[Keys.RTSP_PASSWORD] ?: "",
+        rtspPassword = readPassword(Keys.RTSP_PASSWORD_ENC, Keys.OLD_RTSP_PASSWORD),
         liveMode = LiveMode.entries.firstOrNull { it.name == this[Keys.LIVE_MODE] } ?: LiveMode.AUTO,
         pinnedCertificate = this[Keys.PINNED_CERT] ?: "",
         localUrl = this[Keys.LOCAL_URL] ?: "",
         localPinnedCertificate = this[Keys.LOCAL_PINNED_CERT] ?: "",
     )
+
+    private companion object {
+        const val TAG = "SettingsRepository"
+    }
 }

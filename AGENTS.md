@@ -40,7 +40,8 @@ app/src/main/java/io/github/frigatecompanion/
     Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)
     SavedFiles.kt        fotos e vídeos que o app salvou no celular (MediaStore): listar e apagar
     ServerStats.kt       métricas do /api/stats e formatação (tamanho, tempo ligado)
-    SettingsRepository   DataStore com a conexão
+    SettingsRepository   DataStore com a conexão (senhas cifradas)
+    SecretBox.kt         AES-GCM com chave no Android Keystore, usado para as senhas
     AddressSelector.kt   endereço em uso: o local (opcional) quando responde, senão o principal
     CameraStore.kt       cache das câmeras compartilhado entre telas
     Notifications.kt     ajustes, agenda semanal, filtros e leitura do tópico `reviews`
