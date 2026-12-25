@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -113,10 +115,17 @@ private fun lowLatencyLoadControl() = DefaultLoadControl.Builder()
 fun rememberPlayerHandle(): PlayerHandle = remember { PlayerHandle() }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSource, audio: Boolean): ExoPlayer {
+private fun buildPlayer(
+    context: Context,
+    client: OkHttpClient,
+    source: VideoSource,
+    audio: Boolean,
+    codecSelector: FallbackCodecSelector,
+): ExoPlayer {
+    val renderers = DefaultRenderersFactory(context).setMediaCodecSelector(codecSelector)
     val player = when (source) {
         is VideoSource.Rtsp -> {
-            ExoPlayer.Builder(context).setLoadControl(lowLatencyLoadControl()).build().apply {
+            ExoPlayer.Builder(context, renderers).setLoadControl(lowLatencyLoadControl()).build().apply {
                 setMediaSource(
                     RtspMediaSource.Factory()
                         .setForceUseRtpTcp(true) // TCP evita perda de pacotes no Wi-Fi
@@ -126,7 +135,7 @@ private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSou
             }
         }
         is VideoSource.Mse -> {
-            ExoPlayer.Builder(context).setLoadControl(lowLatencyLoadControl()).build().apply {
+            ExoPlayer.Builder(context, renderers).setLoadControl(lowLatencyLoadControl()).build().apply {
                 setMediaSource(
                     ProgressiveMediaSource.Factory(
                         MseDataSource.Factory(client),
@@ -139,7 +148,7 @@ private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSou
             }
         }
         is VideoSource.Http -> {
-            ExoPlayer.Builder(context)
+            ExoPlayer.Builder(context, renderers)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(client)))
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(10_000)
@@ -147,7 +156,7 @@ private fun buildPlayer(context: Context, client: OkHttpClient, source: VideoSou
                 .apply { setMediaItem(MediaItem.fromUri(source.url)) }
         }
         is VideoSource.Local -> {
-            ExoPlayer.Builder(context)
+            ExoPlayer.Builder(context, renderers)
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(10_000)
                 .build()
@@ -189,7 +198,8 @@ private fun PlaybackException.isDecoderBusy(): Boolean = when (errorCode) {
     else -> false
 }
 
-private const val MAX_DECODER_RETRIES = 2
+/** As primeiras repetem no decodificador do chip (podia estar ocupado); a última usa o do Android, por software. */
+private const val MAX_DECODER_RETRIES = 3
 private const val DECODER_RETRY_DELAY_MS = 600L
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -215,12 +225,14 @@ fun VideoPlayer(
     val context = LocalContext.current
     val client = remember { context.container.api.client }
     var error by remember(source) { mutableStateOf<String?>(null) }
+    var errorDetails by remember(source) { mutableStateOf<String?>(null) }
     var retryKey by remember(source) { mutableIntStateOf(0) }
     val currentOnEnded by rememberUpdatedState(onEnded)
     val currentPaused by rememberUpdatedState(paused)
 
+    val codecSelector = remember(source, retryKey) { FallbackCodecSelector() }
     val player = remember(source, retryKey) {
-        buildPlayer(context.applicationContext, client, source, audio)
+        buildPlayer(context.applicationContext, client, source, audio, codecSelector)
     }
 
     // Novas tentativas automáticas depois de uma falha do decodificador.
@@ -229,7 +241,13 @@ fun VideoPlayer(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
-                if (e.isDecoderBusy() && decoderRetries < MAX_DECODER_RETRIES) decoderRetries++ else error = e.friendly()
+                if (e.isDecoderBusy() && decoderRetries < MAX_DECODER_RETRIES) {
+                    decoderRetries++
+                    if (decoderRetries == MAX_DECODER_RETRIES) codecSelector.softwareOnly = true
+                } else {
+                    error = e.friendly()
+                    errorDetails = e.decoderDetails()
+                }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -334,6 +352,14 @@ fun VideoPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(message, color = Color.White, textAlign = TextAlign.Center)
+                errorDetails?.let {
+                    Text(
+                        it,
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 TextButton(onClick = { retryKey++ }) { Text(stringResource(R.string.retry)) }
             }
         }
