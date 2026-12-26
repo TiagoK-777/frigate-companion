@@ -58,6 +58,9 @@
     <string name="event_in_progress">In progress</string>
     <string name="thumb_offline_ago">Offline · %1$ds ago</string>
     <string name="thumb_ago">%1$ds ago</string>
+    <string name="age_now">Now</string>
+    <string name="age_minutes">%1$d min ago</string>
+    <string name="age_hours">%1$d h ago</string>
     <string name="no_image">No image</string>
     <string name="resume">Resume</string>
     <string name="pause">Pause</string>

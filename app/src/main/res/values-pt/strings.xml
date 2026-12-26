@@ -56,6 +56,9 @@
     <string name="event_in_progress">Em andamento</string>
     <string name="thumb_offline_ago">Offline · há %1$ds</string>
     <string name="thumb_ago">há %1$ds</string>
+    <string name="age_now">Agora</string>
+    <string name="age_minutes">há %1$d min</string>
+    <string name="age_hours">há %1$d h</string>
     <string name="no_image">Sem imagem</string>
     <string name="resume">Continuar</string>
     <string name="pause">Pausar</string>

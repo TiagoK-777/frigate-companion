@@ -54,7 +54,7 @@ app/src/main/java/io/github/frigatecompanion/
   notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers, WifiMonitor (SSID) e bloco de pausa (PauseTileService)
   ui/
     AppNavigation.kt     rotas + barra inferior
-    cameras/             início (cards das câmeras)
+    cameras/             início (cards das câmeras e faixa de alertas recentes em GIF)
     live/                ao vivo + barra de controles; TalkSession = áudio bidirecional (WebRTC num WebView)
     player/              PlaybackScreen (linha do tempo 24h) e EventPlayerScreen
     review/              revisão (alertas/detecções) + ViewModel (paginação, filtros, revisto)

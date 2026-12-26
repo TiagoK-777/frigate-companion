@@ -98,5 +98,15 @@ fun formatDuration(start: Double, end: Double?): String {
     return if (m > 0) "${m}min ${s}s" else "${s}s"
 }
 
+/** Há quanto tempo, em minutos ou horas: "agora", "há 26 min", "há 3 h". */
+fun formatAge(seconds: Double): String {
+    val minutes = (seconds / 60).toInt()
+    return when {
+        minutes < 1 -> str(R.string.age_now)
+        minutes < 60 -> str(R.string.age_minutes, minutes)
+        else -> str(R.string.age_hours, minutes / 60)
+    }
+}
+
 /** null também para 0: é o que o Frigate põe nos eventos manuais, que não têm detecção. */
 fun formatScore(score: Double?): String? = score?.takeIf { it > 0 }?.let { "${(it * 100).roundToInt()}%" }

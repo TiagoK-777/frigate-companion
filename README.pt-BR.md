@@ -13,7 +13,8 @@ pensada para o celular.
 
 - **Câmeras**: cards grandes com imagem quase ao vivo e "há Xs" desde a última
   atualização; alterna entre 1 e 2 colunas. A ordem pode ser mudada arrastando (fica salva
-  só no celular) e a grade ao vivo segue a mesma.
+  só no celular) e a grade ao vivo segue a mesma. Uma faixa no topo mostra os alertas não
+  revistos da última hora em miniaturas animadas; toque para abrir.
 - **Ao vivo**: stream do go2rtc, por RTSP direto (menor latência) ou pelo servidor do
   Frigate via WebSocket (MSE), que funciona em https e atrás de proxy reverso. Sem
   streams no go2rtc, mostra a imagem atualizada a cada segundo. Com

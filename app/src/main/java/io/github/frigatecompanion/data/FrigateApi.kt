@@ -253,13 +253,14 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
 
     /**
      * Itens de revisão, do mais novo para o mais antigo. [onlyUnreviewed] = só os não revistos.
-     * Sem `after` o Frigate devolve só as últimas 24 h (e 0 conta como "sem"), por isso vai 1.
+     * Sem `after` o Frigate devolve só as últimas 24 h (e 0 conta como "sem"), por isso o padrão é 1.
      */
     suspend fun getReviews(
         severity: Severity,
         onlyUnreviewed: Boolean,
         cameras: String? = null,
         labels: String? = null,
+        after: Double = 1.0,
         before: Double? = null,
         limit: Int = 50,
     ): List<ReviewSegment> = withContext(Dispatchers.IO) {
@@ -267,7 +268,7 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
             .addQueryParameter("severity", severity.apiValue)
             .addQueryParameter("reviewed", if (onlyUnreviewed) "0" else "1")
             .addQueryParameter("limit", limit.toString())
-            .addQueryParameter("after", "1")
+            .addQueryParameter("after", String.format(Locale.US, "%.3f", after))
         cameras?.let { builder.addQueryParameter("cameras", it) }
         labels?.let { builder.addQueryParameter("labels", it) }
         before?.let { builder.addQueryParameter("before", String.format(Locale.US, "%.3f", it)) }
@@ -560,6 +561,13 @@ class FrigateApi(private val settings: () -> ConnectionSettings) {
     fun eventSnapshotUrl(id: String) = url("/api/events/$id/snapshot.jpg?bbox=1")
     /** Miniatura da revisão: `thumb_path` vem como caminho local do Frigate (/media/frigate/clips/...). */
     fun reviewThumbnailUrl(thumbPath: String) = url("/" + thumbPath.substringAfter("/media/frigate/").trimStart('/'))
+
+    /**
+     * GIF curto (320x180) da revisão, gerado pelo Frigate a partir da prévia. O `end` não é da API:
+     * só muda a URL quando a revisão cresce, para o cache não prender uma versão incompleta.
+     */
+    fun reviewPreviewUrl(item: ReviewSegment) =
+        url("/api/review/${enc(item.id)}/preview?format=gif&end=${item.endTime}")
     fun eventClipUrl(id: String) = url("/api/events/$id/clip.mp4")
 
     /** Gravação contínua entre dois instantes (segundos Unix) num único MP4, para baixar. */

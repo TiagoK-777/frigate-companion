@@ -12,7 +12,8 @@ live cameras, events and continuous recording playback, built for the phone.
 
 - **Cameras**: large cards with a near-live image and "Xs ago" since the last
   update; switch between 1 and 2 columns. The order can be changed by dragging (saved on the
-  phone only) and is followed by the live grid.
+  phone only) and is followed by the live grid. A strip at the top shows the unreviewed alerts
+  from the last hour as animated thumbnails; tap one to open it.
 - **Live**: go2rtc stream, either direct RTSP (lowest latency) or through the Frigate
   server over WebSocket (MSE), which works over HTTPS and reverse proxies. Without
   go2rtc streams it falls back to a snapshot refreshed every second. With a control

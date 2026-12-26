@@ -131,7 +131,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
 
     val current: ConnectionSettings get() = _state.value ?: ConnectionSettings()
 
-    val gridColumns: Flow<Int> = context.dataStore.data.map { it[Keys.GRID_COLUMNS] ?: 2 }
+    val gridColumns: Flow<Int> = context.dataStore.data.map { it[Keys.GRID_COLUMNS] ?: 1 }
 
     /** Layout da grade ao vivo com várias câmeras. */
     val gridLayout: Flow<GridLayout> = context.dataStore.data.map { p ->

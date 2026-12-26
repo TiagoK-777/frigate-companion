@@ -252,6 +252,7 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                 CamerasScreen(
                     onOpenLive = { navController.navigate(Routes.live(it)) },
                     onOpenPlayback = { navController.navigate(Routes.playback(it)) },
+                    onOpenEvent = { navController.navigate(Routes.event(it)) },
                     onReorder = { navController.navigate(Routes.CAMERA_ORDER) },
                 )
             }

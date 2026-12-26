@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -43,6 +44,12 @@ data class ReviewSegment(
 ) {
     /** Objetos sem o sufixo "-verified" que o Frigate põe quando reconhece (ex.: "person-verified"). */
     val labels: List<String> get() = (objects.map { it.removeSuffix("-verified") } + audio).distinct()
+
+    /**
+     * Evento a abrir. O Frigate mantém a revisão de um evento apagado: sem nenhum evento (null),
+     * abre-se a gravação da câmera.
+     */
+    fun eventToOpen(deleted: Set<String>): String? = detections.firstOrNull { it !in deleted }
 
     companion object {
         fun parse(root: JsonObject): ReviewSegment? {
@@ -89,7 +96,8 @@ data class ReviewSummary(val unreviewedAlerts: Int, val unreviewedDetections: In
 }
 
 /**
- * Resumo das revisões compartilhado entre telas (contador na barra inferior e na aba Revisão).
+ * Resumo das revisões compartilhado entre telas (contador na barra inferior e na aba Revisão)
+ * e os alertas recentes mostrados no início.
  */
 class ReviewStore(private val api: FrigateApi) {
     private val _summary = MutableStateFlow<ReviewSummary?>(null)
@@ -103,6 +111,44 @@ class ReviewStore(private val api: FrigateApi) {
         } catch (e: Exception) {
             // Servidor antigo ou fora do ar: o contador simplesmente some.
         }
+    }
+
+    private val _recentAlerts = MutableStateFlow<List<ReviewSegment>>(emptyList())
+
+    /** Alertas não revistos da última hora, do mais novo para o mais antigo. */
+    val recentAlerts: StateFlow<List<ReviewSegment>> = _recentAlerts.asStateFlow()
+
+    suspend fun refreshRecentAlerts() {
+        try {
+            _recentAlerts.value = api.getReviews(
+                severity = Severity.ALERT,
+                onlyUnreviewed = true,
+                after = System.currentTimeMillis() / 1000.0 - RECENT_SECONDS,
+                limit = RECENT_LIMIT,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Servidor antigo ou fora do ar: fica o que já estava na tela.
+        }
+    }
+
+    /** Abrir um alerta conta como revisá-lo (igual ao Frigate): ele sai da faixa na hora. */
+    suspend fun openedRecentAlert(item: ReviewSegment) {
+        _recentAlerts.update { list -> list.filterNot { it.id == item.id } }
+        try {
+            api.markReviewed(listOf(item.id))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Não marcou: a próxima atualização traz o alerta de volta.
+        }
+        refresh()
+    }
+
+    private companion object {
+        const val RECENT_LIMIT = 10
+        const val RECENT_SECONDS = 3600
     }
 }
 
