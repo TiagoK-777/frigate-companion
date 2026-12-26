@@ -244,8 +244,11 @@ fun NotificationSettingsScreen(
                 )
             }
 
+            // Desligado, nada abaixo tem efeito: esconde tudo (os ajustes continuam salvos).
+            if (!s.enabled) return@LazyColumn
+
             // ---------- Avisos ----------
-            if (s.enabled && !canPost) {
+            if (!canPost) {
                 item(key = "warn-permission") {
                     WarningRow(
                         title = stringResource(R.string.notif_blocked),
@@ -254,7 +257,7 @@ fun NotificationSettingsScreen(
                     )
                 }
             }
-            if (s.enabled && !batteryFree) {
+            if (!batteryFree) {
                 item(key = "warn-battery") {
                     WarningRow(
                         title = stringResource(R.string.notif_battery),
@@ -264,7 +267,7 @@ fun NotificationSettingsScreen(
                     )
                 }
             }
-            if (s.enabled && status.state == MonitorStatus.State.NOT_CONFIGURED) {
+            if (status.state == MonitorStatus.State.NOT_CONFIGURED) {
                 item(key = "warn-config") {
                     WarningRow(
                         title = stringResource(R.string.notif_no_connection),
@@ -497,7 +500,7 @@ fun NotificationSettingsScreen(
                     val currentWifi = wifi
                     val atHomeNow = currentWifi is WifiState.Connected && currentWifi.ssid in s.homeSsids
                     // O serviço manda (ele espera alguns minutos antes de considerar a saída);
-                    // com as notificações desligadas, vale o Wi-Fi visto pela tela.
+                    // enquanto ele não informa, vale o Wi-Fi visto pela tela.
                     val presence = presenceStatus?.presence ?: if (atHomeNow) Presence.HOME else Presence.AWAY
                     val leaving = presence == Presence.HOME && currentWifi != null && !atHomeNow && s.awayDelayMinutes > 0
                     ListItem(
