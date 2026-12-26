@@ -84,7 +84,8 @@ live cameras, events and continuous recording playback, built for the phone.
   is on, the recent apps preview hides the cameras (Android 13+).
 - **Diagnostics**: crashes are saved on the phone with the full stack trace (nothing is sent
   anywhere), alongside Android's history of why the app closed (crash, ANR, low memory,
-  force stop). Reports can be copied or shared to open an issue.
+  force stop). Reports can be copied or shared, and a button opens a GitHub issue with the phone,
+  version and logs filled in (server addresses, IPs and emails removed) for you to review and submit.
 - **Languages**: English, Spanish and Brazilian Portuguese. Follows the system language by
   default, or pick one in Settings > Language (on Android 13+ also in the system app settings).
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and

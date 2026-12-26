@@ -1,9 +1,12 @@
 package io.github.frigatecompanion.ui.setup
 
 import android.app.ApplicationExitInfo
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -21,8 +24,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,13 +50,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.frigatecompanion.R
+import io.github.frigatecompanion.container
 import io.github.frigatecompanion.data.CrashEntry
 import io.github.frigatecompanion.data.CrashLog
 import io.github.frigatecompanion.data.ExitRecord
+import io.github.frigatecompanion.data.IssueDraft
+import io.github.frigatecompanion.data.buildIssueDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,12 +71,12 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Texto aberto no visualizador: título e conteúdo (relatório ou rastro). */
-private data class Report(val title: String, val text: String)
+private data class Report(val title: String, val text: String, val issueTitle: String)
 
 /**
  * Diagnóstico: falhas gravadas pelo próprio app (com a pilha completa) e o histórico de
  * encerramentos que o Android guarda (falha, ANR, falta de memória, parada forçada...).
- * Nada sai do aparelho sem o usuário compartilhar.
+ * Nada sai do aparelho sem o usuário compartilhar ou abrir uma issue (que ele revisa no GitHub).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +97,20 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
         exits = history
     }
 
-    open?.let { report -> ReportDialog(report, onDismiss = { open = null }) }
+    // A falha gravada mais recente vai junto quando a issue não é sobre uma específica.
+    fun reportIssue(report: Report?) {
+        scope.launch {
+            val draft = withContext(Dispatchers.IO) {
+                val text = report?.text ?: crashes?.firstOrNull()?.let { runCatching { it.file.readText() }.getOrNull() }
+                buildIssueDraft(context, context.container.settings.current, report?.issueTitle.orEmpty(), text, exits)
+            }
+            openIssue(context, draft)
+        }
+    }
+
+    open?.let { report ->
+        ReportDialog(report, onReportIssue = { reportIssue(report) }, onDismiss = { open = null })
+    }
 
     if (confirmClear) {
         AlertDialog(
@@ -131,6 +153,15 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
             contentPadding = WindowInsets.navigationBars.asPaddingValues(),
         ) {
+            item(key = "report_issue") {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.diagnostics_issue)) },
+                    supportingContent = { Text(stringResource(R.string.diagnostics_issue_desc)) },
+                    leadingContent = { Icon(Icons.Filled.Feedback, contentDescription = null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                    modifier = Modifier.clickable(role = Role.Button) { reportIssue(null) },
+                )
+            }
             item(key = "crashes_header") { SectionHeader(stringResource(R.string.diagnostics_crashes)) }
             val list = crashes
             if (list != null && list.isEmpty()) {
@@ -146,7 +177,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     modifier = Modifier.clickable {
                         scope.launch {
                             val text = withContext(Dispatchers.IO) { runCatching { crash.file.readText() }.getOrDefault("") }
-                            open = Report(formatDateTime(crash.time), text)
+                            open = Report(formatDateTime(crash.time), text, issueTitle = "Crash: ${crash.title}")
                         }
                     },
                 )
@@ -180,7 +211,12 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                                     if (trace == null) {
                                         Toast.makeText(context, R.string.diagnostics_no_trace, Toast.LENGTH_SHORT).show()
                                     } else {
-                                        open = Report("$reason · ${formatDateTime(exit.time)}", trace)
+                                        open = Report(
+                                            title = "$reason · ${formatDateTime(exit.time)}",
+                                            text = trace,
+                                            // Em inglês, como o resto da issue.
+                                            issueTitle = if (exit.reason == ApplicationExitInfo.REASON_ANR) "ANR" else "Native crash",
+                                        )
                                     }
                                 }
                             }
@@ -212,9 +248,9 @@ private fun Hint(text: String) {
     )
 }
 
-/** Relatório em fonte monoespaçada, rolável nos dois sentidos, com copiar e compartilhar. */
+/** Relatório em fonte monoespaçada, rolável nos dois sentidos, com copiar, compartilhar e abrir issue. */
 @Composable
-private fun ReportDialog(report: Report, onDismiss: () -> Unit) {
+private fun ReportDialog(report: Report, onReportIssue: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -243,6 +279,7 @@ private fun ReportDialog(report: Report, onDismiss: () -> Unit) {
             }) { Text(stringResource(R.string.share)) }
         },
         dismissButton = {
+            TextButton(onClick = onReportIssue) { Text(stringResource(R.string.diagnostics_issue_short)) }
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
                     ?.setPrimaryClip(ClipData.newPlainText("Frigate Companion", report.text))
@@ -253,6 +290,21 @@ private fun ReportDialog(report: Report, onDismiss: () -> Unit) {
             }) { Text(stringResource(R.string.diagnostics_copy)) }
         },
     )
+}
+
+private fun openIssue(context: Context, draft: IssueDraft) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(draft.url)))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.diagnostics_no_browser, Toast.LENGTH_LONG).show()
+        return
+    }
+    // Não coube inteiro no endereço: o texto completo fica pronto para colar.
+    draft.fullReport?.let {
+        context.getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("Frigate Companion", it))
+        Toast.makeText(context, R.string.diagnostics_issue_copied, Toast.LENGTH_LONG).show()
+    }
 }
 
 private fun formatDateTime(millis: Long): String =

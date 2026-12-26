@@ -497,6 +497,11 @@
     <string name="diagnostics_clear">Delete crashes</string>
     <string name="diagnostics_clear_title">Delete recorded crashes?</string>
     <string name="diagnostics_clear_text">The Android closure history is not affected.</string>
+    <string name="diagnostics_issue">Report a problem on GitHub</string>
+    <string name="diagnostics_issue_desc">Opens a new issue with the phone, version and latest logs filled in. It will be public: review it before submitting.</string>
+    <string name="diagnostics_issue_short">Open issue</string>
+    <string name="diagnostics_issue_copied">The full report was copied: paste it into the issue</string>
+    <string name="diagnostics_no_browser">No browser found to open GitHub</string>
     <string name="diagnostics_copy">Copy</string>
     <string name="diagnostics_copied">Copied</string>
     <string name="diagnostics_no_trace">Android did not keep details for this closure</string>

@@ -502,6 +502,11 @@
     <string name="diagnostics_clear">Apagar falhas</string>
     <string name="diagnostics_clear_title">Apagar as falhas registradas?</string>
     <string name="diagnostics_clear_text">O histórico de encerramentos do Android não é afetado.</string>
+    <string name="diagnostics_issue">Relatar um problema no GitHub</string>
+    <string name="diagnostics_issue_desc">Abre uma nova issue com aparelho, versão e os últimos logs preenchidos. Ela será pública: revise antes de enviar.</string>
+    <string name="diagnostics_issue_short">Abrir issue</string>
+    <string name="diagnostics_issue_copied">O relatório completo foi copiado: cole na issue</string>
+    <string name="diagnostics_no_browser">Nenhum navegador encontrado para abrir o GitHub</string>
     <string name="diagnostics_copy">Copiar</string>
     <string name="diagnostics_copied">Copiado</string>
     <string name="diagnostics_no_trace">O Android não guardou detalhes deste encerramento</string>

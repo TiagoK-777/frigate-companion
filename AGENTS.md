@@ -49,6 +49,7 @@ app/src/main/java/io/github/frigatecompanion/
     Presence.kt          modo em casa / fora: estado do Wi-Fi e PresenceTracker (atraso na saída)
     AppLock.kt           bloqueio do app: ajustes e quando pedir a digital de novo
     CrashLog.kt          falhas gravadas em arquivo (handler de exceções) e histórico ApplicationExitInfo
+    IssueReport.kt       issue do GitHub já preenchida (endereço curto, sem dados pessoais)
   update/                atualização pelo GitHub Releases (UpdateManager, PackageInstaller)
   widget/                widget da câmera na tela inicial (RemoteViews) e escolha da câmera
   notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers, WifiMonitor (SSID) e bloco de pausa (PauseTileService)

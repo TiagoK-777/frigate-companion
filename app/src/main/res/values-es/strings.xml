@@ -502,6 +502,11 @@
     <string name="diagnostics_clear">Borrar fallos</string>
     <string name="diagnostics_clear_title">¿Borrar los fallos registrados?</string>
     <string name="diagnostics_clear_text">El historial de cierres de Android no se ve afectado.</string>
+    <string name="diagnostics_issue">Informar de un problema en GitHub</string>
+    <string name="diagnostics_issue_desc">Abre una nueva issue con el dispositivo, la versión y los últimos registros ya rellenados. Será pública: revísala antes de enviarla.</string>
+    <string name="diagnostics_issue_short">Abrir issue</string>
+    <string name="diagnostics_issue_copied">Se copió el informe completo: pégalo en la issue</string>
+    <string name="diagnostics_no_browser">No se encontró un navegador para abrir GitHub</string>
     <string name="diagnostics_copy">Copiar</string>
     <string name="diagnostics_copied">Copiado</string>
     <string name="diagnostics_no_trace">Android no guardó detalles de este cierre</string>

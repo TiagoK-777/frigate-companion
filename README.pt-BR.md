@@ -83,7 +83,9 @@ pensada para o celular.
   a miniatura em apps recentes esconde as câmeras (Android 13+).
 - **Diagnóstico**: as falhas ficam guardadas no celular com a pilha completa (nada é enviado
   para lugar nenhum), junto com o histórico do Android de por que o app fechou (falha, ANR,
-  falta de memória, parada forçada). Dá para copiar ou compartilhar o relatório e abrir uma issue.
+  falta de memória, parada forçada). Dá para copiar ou compartilhar o relatório, e um botão
+  abre uma issue no GitHub com aparelho, versão e logs preenchidos (sem endereços do servidor, IPs
+  e e-mails) para você revisar e enviar.
 - **Idiomas**: inglês, espanhol e português do Brasil. Segue o idioma do sistema por padrão,
   ou escolha em Ajustes > Idioma (no Android 13+ também nas configurações do app no sistema).
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
