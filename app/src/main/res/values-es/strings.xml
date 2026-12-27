@@ -428,6 +428,8 @@
     <string name="notif_blocked_desc">Toca para permitirlas en los ajustes del sistema</string>
     <string name="notif_battery">Permitir uso en segundo plano</string>
     <string name="notif_battery_desc">Sin esto, Android puede cortar la conexión con la pantalla apagada</string>
+    <string name="notif_autostart">Permitir inicio automático</string>
+    <string name="notif_autostart_desc">En Xiaomi, activa el inicio automático para que la app no se cierre en segundo plano</string>
     <string name="notif_no_connection">Conexión sin configurar</string>
     <string name="notif_no_connection_desc">Configura el servidor en Ajustes &gt; Conexión con el servidor</string>
     <string name="notif_what">Qué avisar</string>

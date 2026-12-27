@@ -114,9 +114,15 @@ class NotificationService : Service() {
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            // Voltou a rede: tenta já, sem esperar o intervalo de espera crescente.
+            // Voltou a rede (ou trocou, ex.: Wi-Fi -> 4G): tenta já, sem esperar o intervalo
+            // crescente. O socket pode continuar "conectado" na rede antiga até o ping falhar.
             scope.launch {
-                if (container.notificationStatus.value.state == MonitorStatus.State.RECONNECTING) reconnectNow()
+                val state = container.notificationStatus.value.state
+                if (state == MonitorStatus.State.RECONNECTING ||
+                    (state == MonitorStatus.State.CONNECTED && network != connectedNetwork)
+                ) {
+                    reconnectNow()
+                }
             }
         }
     }
@@ -135,12 +141,22 @@ class NotificationService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(
-            this,
-            Notifier.SERVICE_NOTIFICATION_ID,
-            Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, settings.quickPauseMinutes, presenceLabel()),
-            type,
-        )
+        try {
+            ServiceCompat.startForeground(
+                this,
+                Notifier.SERVICE_NOTIFICATION_ID,
+                Notifier.serviceNotification(this, container.notificationStatus.value, settings.pausedUntil, settings.quickPauseMinutes, presenceLabel()),
+                type,
+            )
+        } catch (e: IllegalStateException) {
+            // Android 12+ pode recusar o primeiro plano num reinício pelo START_STICKY;
+            // sem ele o serviço não pode continuar, então encerra sem insistir.
+            stopSelf()
+            return START_NOT_STICKY
+        } catch (e: SecurityException) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!started) {
             started = true
             start()

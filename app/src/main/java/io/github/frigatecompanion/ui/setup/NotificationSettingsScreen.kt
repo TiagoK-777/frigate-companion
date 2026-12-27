@@ -65,6 +65,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.NotificationsPaused
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.CloudOff
@@ -155,6 +156,7 @@ fun NotificationSettingsScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
     val canPost = remember(resumes) { Notifier.canPost(context) }
     val batteryFree = remember(resumes) { isIgnoringBatteryOptimizations(context) }
+    val miuiAutostart = remember { hasMiuiAutostart(context) }
     val now = remember(resumes, loaded) { System.currentTimeMillis() }
     val presenceStatus by container.presenceStatus.collectAsStateWithLifecycle()
     // Wi-Fi visto pela tela (para "usar a rede atual"); reabre a cada volta, pois a permissão muda fora.
@@ -264,6 +266,16 @@ fun NotificationSettingsScreen(
                         subtitle = stringResource(R.string.notif_battery_desc),
                         icon = Icons.Filled.BatteryAlert,
                         onClick = { requestIgnoreBatteryOptimizations(context) },
+                    )
+                }
+            }
+            if (miuiAutostart) {
+                item(key = "warn-autostart") {
+                    WarningRow(
+                        title = stringResource(R.string.notif_autostart),
+                        subtitle = stringResource(R.string.notif_autostart_desc),
+                        icon = Icons.Filled.RestartAlt,
+                        onClick = { openAutoStartSettings(context) },
                     )
                 }
             }
@@ -1030,6 +1042,30 @@ private fun openAppNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     runCatching { context.startActivity(intent) }
+}
+
+/** Só existe em aparelhos com a MIUI (Mi/HyperOS); em AOSP puro não faz sentido mostrar. */
+private fun hasMiuiAutostart(context: Context): Boolean =
+    Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) &&
+        runCatching { context.packageManager.getPackageInfo("com.miui.securitycenter", 0) }.isSuccess
+
+/**
+ * Tela de "Inicialização automática" da MIUI. Não é uma API oficial do Android e pode mudar
+ * entre versões/fabricantes; se não abrir, fica nos detalhes do app nas Configurações.
+ */
+private fun openAutoStartSettings(context: Context) {
+    val direct = Intent().setClassName(
+        "com.miui.securitycenter",
+        "com.miui.permcenter.autostart.AutoStartManagementActivity",
+    )
+    runCatching { context.startActivity(direct) }
+        .onFailure {
+            val details = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}"),
+            )
+            runCatching { context.startActivity(details) }
+        }
 }
 
 private fun openChannelSettings(context: Context, channel: String) {
