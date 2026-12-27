@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Forward10
@@ -61,6 +62,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -128,6 +130,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.floor
 
 private const val WINDOW_SECONDS = 3_600L // cada trecho reproduzido tem até 1h
 private const val PRE_ROLL_SECONDS = 5L
@@ -149,6 +152,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
     val zone = remember { ZoneId.systemDefault() }
     val cameras by container.cameras.state.collectAsStateWithLifecycle()
     val camera = cameras.firstOrNull { it.name == cameraName }
+    val otherCameras = remember(cameras, cameraName) { cameras.filter { it.enabled && it.name != cameraName } }
 
     // ----- Dia selecionado -----
     var selectedDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
@@ -290,6 +294,7 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
     val playhead = playStart?.let { it + positionMs / 1000.0 }
 
     var showControls by rememberSaveable { mutableStateOf(false) }
+    var showOtherCameras by rememberSaveable { mutableStateOf(false) }
 
     /** Vai a um instante: dentro do trecho carregado só avança o player; fora, abre outro trecho. */
     fun seekToTime(t: Double) {
@@ -404,6 +409,19 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
                         IconButton(onClick = { showCalendar = true }) {
                             Icon(Icons.Filled.CalendarMonth, contentDescription = stringResource(R.string.open_calendar))
                         }
+                        if (otherCameras.isNotEmpty()) {
+                            IconToggleButton(
+                                checked = showOtherCameras,
+                                onCheckedChange = { showOtherCameras = it },
+                            ) {
+                                Icon(
+                                    Icons.Filled.ViewCarousel,
+                                    contentDescription = stringResource(
+                                        if (showOtherCameras) R.string.hide_other_cameras else R.string.show_other_cameras,
+                                    ),
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 // Dois minutos terminando no ponto atual (logo abaixo da agulha); o usuário ajusta as bordas.
@@ -498,6 +516,14 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
 
             if (!fullscreen) {
                 DownloadProgress()
+                if (showOtherCameras && otherCameras.isNotEmpty()) {
+                    // Acompanha o instante reproduzido (ou o que está sob o dedo na linha do tempo),
+                    // em passos de 5 s para não pedir um instantâneo novo a cada quadro.
+                    val snapshotTime = (scrubTime ?: heldPreview ?: playhead)?.let { floor(it / 5.0) * 5.0 }
+                    if (snapshotTime != null) {
+                        OtherCamerasStrip(cameras = otherCameras, time = snapshotTime)
+                    }
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     VerticalTimeline(
                         dayStart = dayStart,

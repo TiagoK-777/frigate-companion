@@ -398,6 +398,8 @@
     <string name="enrich_plate">License plate recognition</string>
     <string name="enrich_bird">Bird classification</string>
     <string name="download_range">Download clip</string>
+    <string name="show_other_cameras">Show other cameras</string>
+    <string name="hide_other_cameras">Hide other cameras</string>
     <string name="loading">Loading…</string>
     <string name="playback_hint">Pick a time on the timeline or an event</string>
     <string name="filter_objects_action">Filter objects</string>

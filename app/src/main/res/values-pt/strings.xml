@@ -401,6 +401,8 @@
     <string name="enrich_plate">Leitura de placas</string>
     <string name="enrich_bird">Classificação de pássaros</string>
     <string name="download_range">Baixar trecho</string>
+    <string name="show_other_cameras">Mostrar outras câmeras</string>
+    <string name="hide_other_cameras">Ocultar outras câmeras</string>
     <string name="loading">Carregando…</string>
     <string name="playback_hint">Escolha um horário na linha do tempo ou um evento</string>
     <string name="filter_objects_action">Filtrar objetos</string>
