@@ -86,13 +86,14 @@ private object Routes {
     const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}&away={away}"
     const val SETTINGS_FILES = "settings/files?open={open}"
     const val LIVE = "live/{camera}"
-    const val PLAYBACK = "playback/{camera}"
+    const val PLAYBACK = "playback/{camera}?time={time}"
     const val EVENT = "event/{id}"
     const val GRID = "grid?from={from}"
 
     fun files(open: Long? = null) = if (open == null) "settings/files" else "settings/files?open=$open"
     fun live(camera: String) = "live/$camera"
-    fun playback(camera: String) = "playback/$camera"
+    fun playback(camera: String, time: Long? = null) =
+        if (time == null) "playback/$camera" else "playback/$camera?time=$time"
     fun event(id: String) = "event/$id"
     fun schedule(camera: String?) = if (camera == null) "settings/notifications/schedule" else "settings/notifications/schedule?camera=$camera"
     const val AWAY_SCHEDULE = "settings/notifications/schedule?away=true"
@@ -362,11 +363,18 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     },
                 )
             }
-            composable(Routes.PLAYBACK) { entry ->
+            composable(
+                Routes.PLAYBACK,
+                arguments = listOf(navArgument("time") { type = NavType.LongType; defaultValue = -1L }),
+            ) { entry ->
                 PlaybackScreen(
                     cameraName = entry.arguments?.getString("camera").orEmpty(),
                     onBack = { navController.popBackStack() },
                     onOpenFile = { navController.navigate(Routes.files(it)) },
+                    initialTime = entry.arguments?.getLong("time")?.takeIf { it > 0 },
+                    onOpenCameraPlayback = { camera, time ->
+                        navController.navigate(Routes.playback(camera, time))
+                    },
                 )
             }
             composable(Routes.EVENT) { entry ->

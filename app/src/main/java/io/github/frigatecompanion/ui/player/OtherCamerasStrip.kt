@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -50,6 +50,7 @@ import io.github.frigatecompanion.data.Camera
 fun OtherCamerasStrip(
     cameras: List<Camera>,
     time: Double,
+    onCameraClick: (Camera) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
@@ -58,13 +59,13 @@ fun OtherCamerasStrip(
         modifier = modifier.fillMaxWidth(),
     ) {
         items(cameras, key = { it.name }) { camera ->
-            OtherCameraSnapshot(camera, time)
+            OtherCameraSnapshot(camera, time, onClick = { onCameraClick(camera) })
         }
     }
 }
 
 @Composable
-private fun OtherCameraSnapshot(camera: Camera, time: Double) {
+private fun OtherCameraSnapshot(camera: Camera, time: Double, onClick: () -> Unit) {
     val context = LocalContext.current
     val api = remember { context.container.api }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -87,50 +88,52 @@ private fun OtherCameraSnapshot(camera: Camera, time: Double) {
         }
     }
 
-    Box(
+    Card(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier
             .height(96.dp)
-            .aspectRatio(camera.aspectRatio.coerceIn(0.9f, 2f), matchHeightConstraintsFirst = true)
-            .clip(MaterialTheme.shapes.medium)
-            .background(Color.Black),
+            .aspectRatio(camera.aspectRatio.coerceIn(0.9f, 2f), matchHeightConstraintsFirst = true),
     ) {
-        image?.let {
-            Image(
-                bitmap = it,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (image == null) {
-            if (failed) {
-                Icon(
-                    Icons.Filled.VideocamOff,
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            image?.let {
+                Image(
+                    bitmap = it,
                     contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            } else {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.align(Alignment.Center).size(24.dp),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
-                .padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 6.dp),
-        ) {
-            Text(
-                camera.displayName,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (image == null) {
+                if (failed) {
+                    Icon(
+                        Icons.Filled.VideocamOff,
+                        contentDescription = null,
+                        tint = Color.Gray,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.align(Alignment.Center).size(24.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                    .padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 6.dp),
+            ) {
+                Text(
+                    camera.displayName,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -144,7 +144,13 @@ private val SPEEDS = listOf(1f, 2f, 4f, 8f)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) -> Unit) {
+fun PlaybackScreen(
+    cameraName: String,
+    onBack: () -> Unit,
+    onOpenFile: (Long) -> Unit,
+    initialTime: Long? = null,
+    onOpenCameraPlayback: (camera: String, time: Long) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     val container = context.container
     val api = container.api
@@ -154,8 +160,18 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
     val camera = cameras.firstOrNull { it.name == cameraName }
     val otherCameras = remember(cameras, cameraName) { cameras.filter { it.enabled && it.name != cameraName } }
 
+    // Horário pedido ao tocar em outra câmera (já ajustado se estiver colado no "agora").
+    val startAtOpen = remember {
+        initialTime?.let { minOf(it, Instant.now().epochSecond - 5) }
+    }
+
     // ----- Dia selecionado -----
-    var selectedDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var selectedDay by rememberSaveable {
+        mutableLongStateOf(
+            startAtOpen?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toEpochDay() }
+                ?: LocalDate.now().toEpochDay(),
+        )
+    }
     val day = LocalDate.ofEpochDay(selectedDay)
     val dayStart = day.atStartOfDay(zone).toEpochSecond().toDouble()
     val dayEnd = day.plusDays(1).atStartOfDay(zone).toEpochSecond().toDouble()
@@ -173,10 +189,12 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
 
     // ----- Player -----
     val handle = rememberPlayerHandle()
-    var playStart by rememberSaveable { mutableStateOf<Long?>(null) } // início do trecho, em segundos Unix
+    var playStart by rememberSaveable { mutableStateOf<Long?>(startAtOpen) } // início do trecho, em segundos Unix
     // Fim do trecho, fixado ao escolher o horário. Se fosse recalculado com "agora" a cada
     // recomposição, a URL mudaria todo segundo e o player recomeçaria em loop.
-    var playEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+    var playEnd by rememberSaveable {
+        mutableStateOf(startAtOpen?.let { minOf(it + WINDOW_SECONDS, Instant.now().epochSecond) })
+    }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var paused by rememberSaveable { mutableStateOf(false) }
@@ -521,7 +539,11 @@ fun PlaybackScreen(cameraName: String, onBack: () -> Unit, onOpenFile: (Long) ->
                     // em passos de 5 s para não pedir um instantâneo novo a cada quadro.
                     val snapshotTime = (scrubTime ?: heldPreview ?: playhead)?.let { floor(it / 5.0) * 5.0 }
                     if (snapshotTime != null) {
-                        OtherCamerasStrip(cameras = otherCameras, time = snapshotTime)
+                        OtherCamerasStrip(
+                            cameras = otherCameras,
+                            time = snapshotTime,
+                            onCameraClick = { other -> onOpenCameraPlayback(other.name, snapshotTime.toLong()) },
+                        )
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
