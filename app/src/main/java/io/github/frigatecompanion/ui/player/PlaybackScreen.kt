@@ -150,6 +150,8 @@ fun PlaybackScreen(
     onOpenFile: (Long) -> Unit,
     initialTime: Long? = null,
     onOpenCameraPlayback: (camera: String, time: Long) -> Unit = { _, _ -> },
+    showOtherCameras: Boolean = false,
+    onShowOtherCamerasChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val container = context.container
@@ -312,7 +314,6 @@ fun PlaybackScreen(
     val playhead = playStart?.let { it + positionMs / 1000.0 }
 
     var showControls by rememberSaveable { mutableStateOf(false) }
-    var showOtherCameras by rememberSaveable { mutableStateOf(false) }
 
     /** Vai a um instante: dentro do trecho carregado só avança o player; fora, abre outro trecho. */
     fun seekToTime(t: Double) {
@@ -430,7 +431,7 @@ fun PlaybackScreen(
                         if (otherCameras.isNotEmpty()) {
                             IconToggleButton(
                                 checked = showOtherCameras,
-                                onCheckedChange = { showOtherCameras = it },
+                                onCheckedChange = onShowOtherCamerasChange,
                             ) {
                                 Icon(
                                     Icons.Filled.ViewCarousel,

@@ -10,6 +10,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import io.github.frigatecompanion.ui.components.BottomBarScrollState
 import androidx.compose.foundation.layout.WindowInsets
@@ -138,6 +141,8 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
 
     val startDestination = remember { if (loaded.isConfigured) Routes.CAMERAS else Routes.SETUP }
     val navController = rememberNavController()
+    // Compartilhado entre as telas de reprodução: ao pular de uma câmera para outra a faixa continua aberta.
+    var showOtherCameras by rememberSaveable { mutableStateOf(false) }
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val bottomBar = remember { BottomBarScrollState() }
@@ -375,6 +380,8 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onOpenCameraPlayback = { camera, time ->
                         navController.navigate(Routes.playback(camera, time))
                     },
+                    showOtherCameras = showOtherCameras,
+                    onShowOtherCamerasChange = { showOtherCameras = it },
                 )
             }
             composable(Routes.EVENT) { entry ->
