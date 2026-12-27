@@ -52,3 +52,16 @@ jobs:
           case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" "frigate-companion-$VERSION.apk" \
             --title "$GITHUB_REF_NAME" --generate-notes $PRERELEASE
+
+      - name: Apagar pré-releases anteriores
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Só limpa ao publicar uma versão final (vX.Y.Z, sem sufixo).
+          case "$VERSION" in *-*) exit 0 ;; esac
+          gh release list --limit 100 --json tagName,isPrerelease \
+            --jq '.[] | select(.isPrerelease) | .tagName' |
+          while read -r tag; do
+            echo "Apagando pré-release $tag"
+            gh release delete "$tag" --yes
+          done

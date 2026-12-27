@@ -98,6 +98,8 @@ app/src/main/java/io/github/frigatecompanion/
 - `.github/workflows/release.yml` roda quando uma tag `vX.Y.Z` é enviada: compila
   `assembleRelease` com `-PappVersionName=X.Y.Z`, assina e publica
   `frigate-companion-X.Y.Z.apk` em Releases. Tags com sufixo (`v0.3.0-beta1`) viram pré-release.
+  Ao publicar uma versão final, o workflow apaga as releases marcadas como pré-release
+  anteriores (as tags do Git são mantidas).
 - `versionCode` é derivado do nome (`1.2.3` → `10203`); cada parte vai de 0 a 99.
 - Para lançar: `git tag v0.2.0 && git push origin v0.2.0`.
 - Assinatura: secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`,
