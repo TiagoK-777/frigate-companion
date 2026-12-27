@@ -425,6 +425,8 @@
     <string name="notif_battery_desc">Without this, Android may drop the connection while the screen is off</string>
     <string name="notif_autostart">Allow autostart</string>
     <string name="notif_autostart_desc">On Xiaomi, enable autostart so the app is not stopped in the background</string>
+    <string name="notif_exact_alarms">Allow exact alarms</string>
+    <string name="notif_exact_alarms_desc">Lets the app restart the notification service every 5 minutes even with the screen off</string>
     <string name="notif_no_connection">Connection not set up</string>
     <string name="notif_no_connection_desc">Set up the server in Settings &gt; Server connection</string>
     <string name="notif_what">What to notify</string>

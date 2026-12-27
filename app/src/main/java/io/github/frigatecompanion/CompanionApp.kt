@@ -19,7 +19,6 @@ import io.github.frigatecompanion.data.PresenceStatus
 import io.github.frigatecompanion.data.ReviewStore
 import io.github.frigatecompanion.data.SettingsRepository
 import io.github.frigatecompanion.notify.MonitorStatus
-import io.github.frigatecompanion.notify.ServiceWatchdog
 import io.github.frigatecompanion.update.UpdateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +61,6 @@ class CompanionApp : Application(), SingletonImageLoader.Factory {
         instance = this
         container = AppContainer(this)
         container.liveRecorder.recover()
-        ServiceWatchdog.schedule(this)
     }
 
     // Coil 3: o 2.x lançava uma corrotina durante a composição do AsyncImage e, numa LazyColumn,

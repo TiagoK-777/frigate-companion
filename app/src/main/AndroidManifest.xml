@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Alarme de ~5 min que religa o serviço; sem ele, o Android 12+ pode recusar o início em segundo plano. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Modo em casa / fora: o Android só revela o nome do Wi-Fi (SSID) com acesso à localização.
          O app não usa GPS nem guarda a posição. "Tempo todo" = ler o Wi-Fi com o app fechado. -->
@@ -98,6 +100,14 @@
 
         <receiver
             android:name=".notify.NotificationActions"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notify.StatusNotificationReviveReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notify.ServiceReviveReceiver"
             android:exported="false" />
 
         <receiver

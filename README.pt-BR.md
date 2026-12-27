@@ -187,6 +187,9 @@ A fazer (mais importantes primeiro):
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
+- [ ] Serviço: wake lock curto ao tratar avisos e reconectar
+- [ ] Notificações: buscar revisões perdidas depois de reconectar
+- [ ] Ajustes: tela guiada de segundo plano por fabricante (Samsung, OPPO, Huawei, vivo) e acesso a Não Perturbe
 - [ ] Atalhos no ícone do app para abrir uma câmera direto
 - [ ] Birdseye, a visão geral automática das câmeras do Frigate
 

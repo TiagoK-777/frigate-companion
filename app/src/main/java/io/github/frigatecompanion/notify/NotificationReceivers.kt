@@ -89,3 +89,34 @@ class BootReceiver : BroadcastReceiver() {
         }
     }
 }
+
+/**
+ * Recoloca a notificação fixa do serviço quando ela é descartada. No Android 14+ o usuário
+ * pode deslizá-la fora mesmo com `setOngoing(true)`; o serviço continua rodando, só some o aviso.
+ */
+class StatusNotificationReviveReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != ACTION_REVIVE) return
+        val pending = goAsync()
+        val app = context.applicationContext
+        app.container.scope.launch {
+            try {
+                NotificationController.sync(app)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        private const val ACTION_REVIVE = "io.github.frigatecompanion.action.REVIVE_STATUS_NOTIFICATION"
+        private const val REQUEST_CODE = 902
+
+        fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE,
+            Intent(context, StatusNotificationReviveReceiver::class.java).setAction(ACTION_REVIVE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+}

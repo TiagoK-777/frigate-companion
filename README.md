@@ -187,6 +187,9 @@ Next (most important first):
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
+- [ ] Service: short wake lock while handling alerts and reconnecting
+- [ ] Notifications: fetch missed reviews after reconnecting
+- [ ] Settings: guided per-manufacturer background settings (Samsung, OPPO, Huawei, vivo) and Do Not Disturb access
 - [ ] App icon shortcuts to open a camera directly
 - [ ] Birdseye, Frigate's automatic overview of the cameras
 

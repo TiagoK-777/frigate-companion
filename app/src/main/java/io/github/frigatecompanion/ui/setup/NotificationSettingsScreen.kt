@@ -26,6 +26,7 @@ import io.github.frigatecompanion.data.Presence
 import io.github.frigatecompanion.data.WifiState
 import io.github.frigatecompanion.notify.WifiMonitor
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -156,6 +157,7 @@ fun NotificationSettingsScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
     val canPost = remember(resumes) { Notifier.canPost(context) }
     val batteryFree = remember(resumes) { isIgnoringBatteryOptimizations(context) }
+    val exactAlarms = remember(resumes) { canScheduleExactAlarms(context) }
     val miuiAutostart = remember { hasMiuiAutostart(context) }
     val now = remember(resumes, loaded) { System.currentTimeMillis() }
     val presenceStatus by container.presenceStatus.collectAsStateWithLifecycle()
@@ -276,6 +278,16 @@ fun NotificationSettingsScreen(
                         subtitle = stringResource(R.string.notif_autostart_desc),
                         icon = Icons.Filled.RestartAlt,
                         onClick = { openAutoStartSettings(context) },
+                    )
+                }
+            }
+            if (!exactAlarms) {
+                item(key = "warn-exact-alarms") {
+                    WarningRow(
+                        title = stringResource(R.string.notif_exact_alarms),
+                        subtitle = stringResource(R.string.notif_exact_alarms_desc),
+                        icon = Icons.Filled.Timer,
+                        onClick = { openExactAlarmSettings(context) },
                     )
                 }
             }
@@ -1042,6 +1054,27 @@ private fun openAppNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     runCatching { context.startActivity(intent) }
+}
+
+private fun canScheduleExactAlarms(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != false
+
+/** Pede a permissão de alarmes exatos, usada pelo alarme que religa o serviço a cada ~5 min. */
+private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val direct = Intent(
+        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+        Uri.parse("package:${context.packageName}"),
+    )
+    runCatching { context.startActivity(direct) }
+        .onFailure {
+            val details = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}"),
+            )
+            runCatching { context.startActivity(details) }
+        }
 }
 
 /** Só existe em aparelhos com a MIUI (Mi/HyperOS); em AOSP puro não faz sentido mostrar. */

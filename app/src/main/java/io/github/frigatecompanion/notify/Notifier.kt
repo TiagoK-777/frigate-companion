@@ -112,6 +112,8 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(context, MainActivity.OPEN_NOTIFICATION_SETTINGS, null, 0))
+            // Android 14+ deixa descartar a notificação do serviço; o receiver a traz de volta.
+            .setDeleteIntent(StatusNotificationReviveReceiver.pendingIntent(context))
         if (paused) {
             builder.addAction(0, str(R.string.resume_notifications), NotificationActions.resume(context))
         } else {

@@ -65,10 +65,17 @@ object NotificationController {
                 ContextCompat.startForegroundService(app, intent)
             } catch (e: IllegalStateException) {
                 // Android 12+ não deixa iniciar em segundo plano fora das exceções (boot, toque...).
-                // Tenta de novo quando o app for aberto.
+                // O vigia e o alarme tentam de novo depois.
+            } catch (e: SecurityException) {
+                // Permissão de primeiro plano retirada/alterada: idem, tenta nas próximas rodadas.
             }
+            // Duas redes de segurança: WorkManager (15 min) e alarme (5 min / ao remover dos recentes).
+            ServiceWatchdog.schedule(app)
+            ServiceReviveReceiver.scheduleNext(app)
         } else {
             app.stopService(intent)
+            ServiceWatchdog.cancel(app)
+            ServiceReviveReceiver.cancel(app)
         }
     }
 }
@@ -112,17 +119,24 @@ class NotificationService : Service() {
     private var started = false
 
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+    @Volatile private var lastReconnectKickMs = 0L
+    @Volatile private var networkCallbackRegisteredMs = 0L
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            // O registro inicial devolve as redes já ativas; ignora essa rajada para não
+            // derrubar o primeiro handshake do socket.
+            if (System.currentTimeMillis() - networkCallbackRegisteredMs < REGISTRATION_SETTLE_MS) return
             // Voltou a rede (ou trocou, ex.: Wi-Fi -> 4G): tenta já, sem esperar o intervalo
             // crescente. O socket pode continuar "conectado" na rede antiga até o ping falhar.
             scope.launch {
                 val state = container.notificationStatus.value.state
-                if (state == MonitorStatus.State.RECONNECTING ||
+                val needsKick = state == MonitorStatus.State.RECONNECTING ||
                     (state == MonitorStatus.State.CONNECTED && network != connectedNetwork)
-                ) {
-                    reconnectNow()
-                }
+                if (!needsKick) return@launch
+                val now = System.currentTimeMillis()
+                if (now - lastReconnectKickMs < RECONNECT_KICK_THROTTLE_MS) return@launch
+                lastReconnectKickMs = now
+                reconnectNow()
             }
         }
     }
@@ -161,11 +175,21 @@ class NotificationService : Service() {
             started = true
             start()
         } else {
-            // Chamado de novo (app aberto, permissão alterada): relê o Wi-Fi, o Android não avisa
-            // quando a permissão de localização muda.
-            scope.launch { watchWifi() }
+            // Chamado de novo (app aberto, permissão alterada, alarme/vigia): relê o Wi-Fi e,
+            // se estava esperando o backoff, tenta reconectar agora.
+            scope.launch {
+                if (container.notificationStatus.value.state == MonitorStatus.State.RECONNECTING) reconnectNow()
+                watchWifi()
+            }
         }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        // Tirar o app dos recentes pode derrubar o processo inteiro no Xiaomi/Samsung. Agenda um
+        // disparo logo depois; o sync relê os ajustes e só religa se as notificações estiverem ligadas.
+        ServiceReviveReceiver.scheduleImmediate(applicationContext)
     }
 
     private fun start() {
@@ -201,6 +225,7 @@ class NotificationService : Service() {
                 offline.restore(container.notificationSettings.offlineNotified())
                 clearDisabledAlerts()
                 connect()
+                networkCallbackRegisteredMs = System.currentTimeMillis()
                 runCatching { connectivity.registerDefaultNetworkCallback(networkCallback) }
                 // Trocou entre o endereço local e o principal: reconecta no novo.
                 container.addresses.usingLocal.drop(1).collect { reconnectNow() }
@@ -526,6 +551,10 @@ class NotificationService : Service() {
     private companion object {
         /** De quanto em quanto tempo rever uma câmera desligada no Frigate. */
         const val DISABLED_RECHECK_MS = 15 * 60_000L
+        /** Rajada inicial de onAvailable ao registrar o callback não é troca de rede. */
+        const val REGISTRATION_SETTLE_MS = 2_000L
+        /** Evita várias reconexões quando Wi-Fi e 4G sobem juntos. */
+        const val RECONNECT_KICK_THROTTLE_MS = 3_000L
         val BACKOFF_SECONDS = longArrayOf(2, 5, 10, 30, 60)
     }
 }
