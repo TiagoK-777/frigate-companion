@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.res.pluralStringResource
 import io.github.frigatecompanion.data.CrashLog
@@ -74,6 +75,7 @@ fun SettingsScreen(
     onOpenDiagnostics: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenFiles: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings by context.container.settings.state.collectAsStateWithLifecycle()
@@ -181,6 +183,17 @@ fun SettingsScreen(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = onOpenSecurity),
+                )
+            }
+            item(key = "backup") {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_backup)) },
+                    supportingContent = { OneLine(stringResource(R.string.settings_backup_desc)) },
+                    leadingContent = { Icon(Icons.Filled.SettingsBackupRestore, contentDescription = null) },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenBackup),
                 )
             }
             item(key = "updates") {

@@ -651,4 +651,24 @@
         <item quantity="one">%1$d file could not be deleted</item>
         <item quantity="other">%1$d files could not be deleted</item>
     </plurals>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_desc">Export and import settings</string>
+    <string name="backup_export">Export settings</string>
+    <string name="backup_export_desc">Save a backup file to your phone</string>
+    <string name="backup_import">Import settings</string>
+    <string name="backup_import_desc">Load settings from a backup file</string>
+    <string name="backup_info">The backup includes the server address and user, notification settings and schedules, camera order, grid layout, update channel and language. Passwords and fingerprint lock are never exported and stay on this device.</string>
+    <string name="backup_import_title">Import these settings?</string>
+    <string name="backup_import_summary">Server in the file: %1$s. Current connection, notification and general settings will be replaced.</string>
+    <string name="backup_import_password_note">Passwords aren\'t in the file: they are kept if the server is the same. For a new server, enter the password in Server connection afterwards.</string>
+    <string name="backup_export_done">Settings exported</string>
+    <string name="backup_export_failed">Couldn\'t save the backup file</string>
+    <string name="backup_import_done">Settings imported</string>
+    <string name="backup_import_failed">Couldn\'t apply the imported settings</string>
+    <string name="backup_import_done_password">Settings imported. Enter the password in Server connection to connect.</string>
+    <string name="backup_error_too_large">This backup file is too large.</string>
+    <string name="backup_error_not_json">This file isn\'t a valid settings backup.</string>
+    <string name="backup_error_wrong_format">This file isn\'t a Frigate Companion settings backup.</string>
+    <string name="backup_error_version">This backup was made by a newer version of the app. Update the app to import it.</string>
+    <string name="backup_error_io">Couldn\'t read the selected file.</string>
 </resources>

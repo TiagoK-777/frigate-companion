@@ -88,6 +88,8 @@ live cameras, events and continuous recording playback, built for the phone.
   version and logs filled in (server addresses, IPs and emails removed) for you to review and submit.
 - **Languages**: English, Spanish and Brazilian Portuguese. Follows the system language by
   default, or pick one in Settings > Language (on Android 13+ also in the system app settings).
+- **Backup** (Settings > Backup): export the app settings to a JSON file and import them on
+  another phone or after reinstalling. Passwords and the app lock stay on each device.
 - **Connection**: http or https, port 5000 (no authentication) or 8971 (username and
   password / JWT). Self-signed certificates (Frigate's default on 8971) can be trusted
   after checking their SHA-256 fingerprint. Optional **local address**: when the phone can
@@ -178,6 +180,7 @@ Done:
 - [x] Saved files screen: view, share and delete the photos and videos saved on the phone, with the space they use
 - [x] Share photos: "View" when a live view or playback snapshot is saved opens it, ready to share
 - [x] Encrypted password storage (Android Keystore)
+- [x] Settings: export and import the app settings (backup file, without passwords)
 
 Next (most important first):
 
@@ -190,7 +193,6 @@ Next (most important first):
 - [ ] Service: short wake lock while handling alerts and reconnecting
 - [ ] Notifications: fetch missed reviews after reconnecting
 - [ ] Settings: guided per-manufacturer background settings (Samsung, OPPO, Huawei, vivo) and Do Not Disturb access
-- [ ] Settings: export and import the app settings (backup file)
 - [ ] App icon shortcuts to open a camera directly
 - [ ] Birdseye, Frigate's automatic overview of the cameras
 

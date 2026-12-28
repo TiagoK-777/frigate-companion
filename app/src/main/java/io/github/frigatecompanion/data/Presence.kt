@@ -1,9 +1,12 @@
 package io.github.frigatecompanion.data
 
+import kotlinx.serialization.Serializable
+
 /** Se o celular está em casa (no Wi-Fi de casa) ou fora. */
 enum class Presence { HOME, AWAY }
 
 /** O que muda nas notificações fora de casa. */
+@Serializable
 enum class AwayMode {
     /** Nada: vale o mesmo horário de casa. */
     SAME,

@@ -39,6 +39,7 @@ app/src/main/java/io/github/frigatecompanion/
     Models.kt            Camera, FrigateEvent
     Reviews.kt           ReviewSegment, resumo e ReviewStore (contador da aba)
     SavedFiles.kt        fotos e vídeos que o app salvou no celular (MediaStore): listar e apagar
+    SettingsBackup.kt    backup das configurações em JSON (sem senhas nem bloqueio) e validação
     ServerStats.kt       métricas do /api/stats e formatação (tamanho, tempo ligado)
     SettingsRepository   DataStore com a conexão (senhas cifradas)
     SecretBox.kt         AES-GCM com chave no Android Keystore, usado para as senhas

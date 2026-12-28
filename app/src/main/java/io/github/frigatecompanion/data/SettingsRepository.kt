@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -28,13 +30,15 @@ import java.security.ProviderException
 
 private val Context.dataStore by preferencesDataStore(name = "connection")
 
+@Serializable
 data class ConnectionSettings(
     val baseUrl: String = "",
     val username: String = "",
-    val password: String = "",
+    /** Senhas nunca entram no arquivo de backup (@Transient): não saem do aparelho em texto puro. */
+    @Transient val password: String = "",
     val rtspPort: Int = DEFAULT_RTSP_PORT,
     val rtspUsername: String = "",
-    val rtspPassword: String = "",
+    @Transient val rtspPassword: String = "",
     val liveMode: LiveMode = LiveMode.AUTO,
     /** SHA-256 (hex) do certificado autoassinado em que o usuário escolheu confiar. */
     val pinnedCertificate: String = "",
@@ -46,7 +50,7 @@ data class ConnectionSettings(
     /** Certificado autoassinado confiado para o endereço local (se for https). */
     val localPinnedCertificate: String = "",
     /** true = [baseUrl] já foi trocado pelo endereço local (não é salvo, só em memória). */
-    val usingLocal: Boolean = false,
+    @Transient val usingLocal: Boolean = false,
 ) {
     val hasLocalAddress: Boolean get() = localUrl.isNotBlank()
 
@@ -91,6 +95,7 @@ data class ConnectionSettings(
 }
 
 /** Por onde o vídeo ao vivo chega. */
+@Serializable
 enum class LiveMode(@StringRes val label: Int, @StringRes val description: Int) {
     AUTO(R.string.live_mode_auto, R.string.live_mode_auto_desc),
     RTSP(R.string.live_mode_rtsp, R.string.live_mode_rtsp_desc),
@@ -257,6 +262,27 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
 
     suspend fun setGridColumns(columns: Int) {
         context.dataStore.edit { it[Keys.GRID_COLUMNS] = columns }
+    }
+
+    /** Preferências gerais do DataStore que entram no backup (idioma e atualizações ficam a cargo do gerenciador). */
+    suspend fun exportGeneral(): GeneralSettings {
+        val p = context.dataStore.data.first()
+        return GeneralSettings(
+            gridColumns = (p[Keys.GRID_COLUMNS] ?: 1).coerceIn(1, 2),
+            gridLayout = GridLayout.entries.firstOrNull { it.name == p[Keys.MULTI_LAYOUT] } ?: GridLayout.FOUR,
+            gridFill = p[Keys.MULTI_FILL] ?: false,
+            cameraOrder = p[Keys.CAMERA_ORDER]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
+        )
+    }
+
+    suspend fun importGeneral(general: GeneralSettings) {
+        context.dataStore.edit { p ->
+            p[Keys.GRID_COLUMNS] = general.gridColumns.coerceIn(1, 2)
+            p[Keys.MULTI_LAYOUT] = general.gridLayout.name
+            p[Keys.MULTI_FILL] = general.gridFill
+            val order = general.cameraOrder.filter { it.isNotBlank() }
+            if (order.isEmpty()) p.remove(Keys.CAMERA_ORDER) else p[Keys.CAMERA_ORDER] = order.joinToString("\n")
+        }
     }
 
     /** Vazia se não houver senha ou se ela não puder ser decifrada (o usuário digita de novo). */

@@ -660,4 +660,24 @@
         <item quantity="other">Não foi possível apagar %1$d arquivos</item>
         <item quantity="many">Não foi possível apagar %1$d arquivos</item>
     </plurals>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_desc">Exportar e importar configurações</string>
+    <string name="backup_export">Exportar configurações</string>
+    <string name="backup_export_desc">Salvar um arquivo de backup no celular</string>
+    <string name="backup_import">Importar configurações</string>
+    <string name="backup_import_desc">Carregar ajustes de um arquivo de backup</string>
+    <string name="backup_info">O backup inclui endereço e usuário do servidor, ajustes e agendas de notificações, ordem das câmeras, layout da grade, canal de atualização e idioma. Senhas e bloqueio por digital nunca são exportados e ficam neste aparelho.</string>
+    <string name="backup_import_title">Importar estas configurações?</string>
+    <string name="backup_import_summary">Servidor no arquivo: %1$s. Os ajustes atuais de conexão, notificações e gerais serão substituídos.</string>
+    <string name="backup_import_password_note">As senhas não estão no arquivo: são mantidas se o servidor for o mesmo. Para outro servidor, digite a senha depois em Conexão do servidor.</string>
+    <string name="backup_export_done">Configurações exportadas</string>
+    <string name="backup_export_failed">Não foi possível salvar o arquivo de backup</string>
+    <string name="backup_import_done">Configurações importadas</string>
+    <string name="backup_import_failed">Não foi possível aplicar as configurações importadas</string>
+    <string name="backup_import_done_password">Configurações importadas. Digite a senha em Conexão do servidor para conectar.</string>
+    <string name="backup_error_too_large">O arquivo de backup é grande demais.</string>
+    <string name="backup_error_not_json">Este arquivo não é um backup de configurações válido.</string>
+    <string name="backup_error_wrong_format">Este arquivo não é um backup do Frigate Companion.</string>
+    <string name="backup_error_version">Este backup foi feito por uma versão mais nova do app. Atualize o app para importá-lo.</string>
+    <string name="backup_error_io">Não foi possível ler o arquivo escolhido.</string>
 </resources>

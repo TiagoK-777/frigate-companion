@@ -103,6 +103,16 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
 
     suspend fun setAutoCheck(on: Boolean) = context.updateStore.edit { it[Keys.AUTO] = on }
 
+    suspend fun currentPrefs(): UpdatePrefs = prefs.first()
+
+    /** Aplica os ajustes vindos de um backup sem disparar verificação na hora. */
+    suspend fun importPrefs(autoCheck: Boolean, channel: UpdateChannel) {
+        context.updateStore.edit {
+            it[Keys.AUTO] = autoCheck
+            it[Keys.CHANNEL] = channel.name
+        }
+    }
+
     suspend fun setChannel(channel: UpdateChannel) {
         context.updateStore.edit { it[Keys.CHANNEL] = channel.name }
         check()

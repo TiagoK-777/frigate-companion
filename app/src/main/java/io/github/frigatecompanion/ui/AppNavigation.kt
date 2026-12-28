@@ -60,6 +60,7 @@ import io.github.frigatecompanion.ui.live.LiveScreen
 import io.github.frigatecompanion.ui.live.MultiLiveScreen
 import io.github.frigatecompanion.ui.player.EventPlayerScreen
 import io.github.frigatecompanion.ui.player.PlaybackScreen
+import io.github.frigatecompanion.ui.setup.BackupScreen
 import io.github.frigatecompanion.ui.setup.ConnectionScreen
 import io.github.frigatecompanion.ui.setup.NotificationSettingsScreen
 import io.github.frigatecompanion.ui.setup.ScheduleScreen
@@ -85,6 +86,7 @@ private object Routes {
     const val SETTINGS_UPDATES = "settings/updates"
     const val SETTINGS_DIAGNOSTICS = "settings/diagnostics"
     const val SETTINGS_SECURITY = "settings/security"
+    const val SETTINGS_BACKUP = "settings/backup"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_SCHEDULE = "settings/notifications/schedule?camera={camera}&away={away}"
     const val SETTINGS_FILES = "settings/files?open={open}"
@@ -289,7 +291,11 @@ fun AppNavigation(openRequest: OpenRequest? = null, onOpenRequestHandled: () -> 
                     onOpenDiagnostics = { navController.navigate(Routes.SETTINGS_DIAGNOSTICS) },
                     onOpenSecurity = { navController.navigate(Routes.SETTINGS_SECURITY) },
                     onOpenFiles = { navController.navigate(Routes.files()) },
+                    onOpenBackup = { navController.navigate(Routes.SETTINGS_BACKUP) },
                 )
+            }
+            composable(Routes.SETTINGS_BACKUP) {
+                BackupScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 Routes.SETTINGS_FILES,

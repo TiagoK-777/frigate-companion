@@ -17,6 +17,7 @@ import io.github.frigatecompanion.data.LiveRecorder
 import io.github.frigatecompanion.data.NotificationSettingsRepository
 import io.github.frigatecompanion.data.PresenceStatus
 import io.github.frigatecompanion.data.ReviewStore
+import io.github.frigatecompanion.data.SettingsBackupManager
 import io.github.frigatecompanion.data.SettingsRepository
 import io.github.frigatecompanion.notify.MonitorStatus
 import io.github.frigatecompanion.update.UpdateManager
@@ -39,6 +40,7 @@ class AppContainer(context: Context) {
     val liveRecorder = LiveRecorder(context, api, downloads, scope)
     val notificationSettings = NotificationSettingsRepository(context)
     val updates = UpdateManager(context, api.publicClient)
+    val settingsBackup = SettingsBackupManager(context, settings, notificationSettings, updates)
 
     /** Eventos apagados pelo app nesta sessão: as listas já carregadas tiram eles sem recarregar. */
     val deletedEvents = MutableStateFlow<Set<String>>(emptySet())

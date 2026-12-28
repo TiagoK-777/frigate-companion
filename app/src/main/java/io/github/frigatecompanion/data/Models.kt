@@ -105,6 +105,7 @@ internal fun parseGo2rtcStreams(root: JsonElement): Go2rtcStreams {
 }
 
 /** Quantas câmeras a grade mostra por página. */
+@Serializable
 enum class GridLayout(val perPage: Int?, @StringRes val label: Int) {
     ALL(null, R.string.grid_all),
     TWO(2, R.string.grid_two),

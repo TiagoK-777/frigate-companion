@@ -2,6 +2,7 @@ package io.github.frigatecompanion.data
 
 import io.github.frigatecompanion.R
 import androidx.annotation.StringRes
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
 /** De onde vêm as atualizações. */
+@Serializable
 enum class UpdateChannel(@StringRes val label: Int, @StringRes val description: Int) {
     STABLE(R.string.channel_stable, R.string.channel_stable_desc),
     BETA(R.string.channel_beta, R.string.channel_beta_desc),

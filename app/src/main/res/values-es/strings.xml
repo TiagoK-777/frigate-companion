@@ -660,4 +660,24 @@
         <item quantity="other">No se pudieron borrar %1$d archivos</item>
         <item quantity="many">No se pudieron borrar %1$d archivos</item>
     </plurals>
+    <string name="settings_backup">Copia de seguridad</string>
+    <string name="settings_backup_desc">Exportar e importar ajustes</string>
+    <string name="backup_export">Exportar ajustes</string>
+    <string name="backup_export_desc">Guardar un archivo de copia en el móvil</string>
+    <string name="backup_import">Importar ajustes</string>
+    <string name="backup_import_desc">Cargar ajustes de un archivo de copia</string>
+    <string name="backup_info">La copia incluye dirección y usuario del servidor, ajustes y horarios de notificaciones, orden de cámaras, diseño de cuadrícula, canal de actualización e idioma. Las contraseñas y el bloqueo por huella nunca se exportan y quedan en este dispositivo.</string>
+    <string name="backup_import_title">¿Importar estos ajustes?</string>
+    <string name="backup_import_summary">Servidor en el archivo: %1$s. Los ajustes actuales de conexión, notificaciones y generales se reemplazarán.</string>
+    <string name="backup_import_password_note">Las contraseñas no están en el archivo: se conservan si el servidor es el mismo. Para otro servidor, introduce la contraseña después en Conexión del servidor.</string>
+    <string name="backup_export_done">Ajustes exportados</string>
+    <string name="backup_export_failed">No se pudo guardar el archivo de copia</string>
+    <string name="backup_import_done">Ajustes importados</string>
+    <string name="backup_import_failed">No se pudieron aplicar los ajustes importados</string>
+    <string name="backup_import_done_password">Ajustes importados. Introduce la contraseña en Conexión del servidor para conectar.</string>
+    <string name="backup_error_too_large">El archivo de copia es demasiado grande.</string>
+    <string name="backup_error_not_json">Este archivo no es una copia de ajustes válida.</string>
+    <string name="backup_error_wrong_format">Este archivo no es una copia de seguridad de Frigate Companion.</string>
+    <string name="backup_error_version">Esta copia la hizo una versión más nueva de la app. Actualiza la app para importarla.</string>
+    <string name="backup_error_io">No se pudo leer el archivo elegido.</string>
 </resources>

@@ -88,6 +88,8 @@ pensada para o celular.
   e e-mails) para você revisar e enviar.
 - **Idiomas**: inglês, espanhol e português do Brasil. Segue o idioma do sistema por padrão,
   ou escolha em Ajustes > Idioma (no Android 13+ também nas configurações do app no sistema).
+- **Backup** (Ajustes > Backup): exporta as configurações do app num arquivo JSON e importa em
+  outro celular ou depois de reinstalar. Senhas e bloqueio do app ficam só em cada aparelho.
 - **Conexão**: http ou https, na porta 5000 (sem autenticação) ou na 8971 (com usuário e
   senha / JWT). Certificados autoassinados (padrão do Frigate na 8971) podem ser
   confiados depois de conferir a impressão digital SHA-256. **Endereço local** opcional:
@@ -178,6 +180,7 @@ Feito:
 - [x] Tela de arquivos salvos: ver, compartilhar e apagar as fotos e os vídeos salvos no celular, com o espaço ocupado
 - [x] Compartilhar fotos: o "Ver" ao salvar uma foto do ao vivo ou da reprodução a abre, pronta para compartilhar
 - [x] Guardar a senha com criptografia (Android Keystore)
+- [x] Ajustes: exportar e importar as configurações do app (arquivo de backup, sem as senhas)
 
 A fazer (mais importantes primeiro):
 
@@ -190,7 +193,6 @@ A fazer (mais importantes primeiro):
 - [ ] Serviço: wake lock curto ao tratar avisos e reconectar
 - [ ] Notificações: buscar revisões perdidas depois de reconectar
 - [ ] Ajustes: tela guiada de segundo plano por fabricante (Samsung, OPPO, Huawei, vivo) e acesso a Não Perturbe
-- [ ] Ajustes: exportar e importar as configurações do app (arquivo de backup)
 - [ ] Atalhos no ícone do app para abrir uma câmera direto
 - [ ] Birdseye, a visão geral automática das câmeras do Frigate
 

@@ -1,5 +1,7 @@
 package io.github.frigatecompanion.data
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,6 +17,7 @@ import java.time.ZoneId
  * Agenda semanal das notificações, hora a hora: [hours] tem 7 máscaras de 24 bits
  * (índice 0 = segunda, como `DayOfWeek.value - 1`); o bit `h` ligado = avisa das h:00 às h:59.
  */
+@Serializable
 data class NotificationSchedule(val hours: List<Int> = List(7) { ALL_DAY }) {
     init {
         require(hours.size == 7)
@@ -68,6 +71,7 @@ data class NotificationSchedule(val hours: List<Int> = List(7) { ALL_DAY }) {
 }
 
 /** Ajustes das notificações. Conjuntos vazios = sem filtro. */
+@Serializable
 data class NotificationSettings(
     val enabled: Boolean = false,
     val alerts: Boolean = true,
@@ -87,8 +91,8 @@ data class NotificationSettings(
     /** Tempo mínimo entre duas notificações da mesma câmera. */
     val cooldownMinutes: Int = 0,
     val showImage: Boolean = true,
-    /** Pausadas até este instante (milissegundos Unix); 0 = não pausadas. */
-    val pausedUntil: Long = 0,
+    /** Pausadas até este instante (milissegundos Unix); 0 = não pausadas. Não entra no backup. */
+    @Transient val pausedUntil: Long = 0,
     /** Tempo da pausa: o "Pausar" dos ajustes, o botão das notificações e o bloco das Configurações rápidas. */
     val quickPauseMinutes: Int = DEFAULT_QUICK_PAUSE,
     /** Redes Wi-Fi (SSID) de casa. Vazio = modo em casa / fora desligado. */
