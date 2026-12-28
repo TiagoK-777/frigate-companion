@@ -91,6 +91,9 @@ class NotificationService : Service() {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val tracker = ReviewTracker()
+    private val briefWakeLock by lazy { BriefWakeLock.forContext(this, "frigatecompanion:notify") }
+    /** Libera o wake lock do handshake atual (idempotente); limpo quando conecta, cai ou destrói. */
+    @Volatile private var lastConnectLock: (() -> Unit)? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Languages.wrap(newBase))
@@ -235,6 +238,8 @@ class NotificationService : Service() {
 
     override fun onDestroy() {
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        lastConnectLock?.invoke()
+        lastConnectLock = null
         socket?.close(1000, null)
         socket = null
         scope.cancel()
@@ -246,8 +251,14 @@ class NotificationService : Service() {
     // ---------- Conexão ----------
 
     private fun connect() {
+        // Segura a CPU só durante o handshake (TCP + TLS): sem isso o Doze pode suspender a
+        // rede no meio da conexão. Solta no onOpen/lost ou no timeout curto. Nunca segura no
+        // delay do backoff entre tentativas.
+        lastConnectLock?.invoke()
+        val lock = briefWakeLock.acquire(RECONNECT_WAKELOCK_MS)
+        lastConnectLock = lock
         val request = Request.Builder().url(container.api.webSocketUrl()).build()
-        socket = wsClient.newWebSocket(request, Listener())
+        socket = wsClient.newWebSocket(request, Listener(lock))
     }
 
     private fun reconnectNow() {
@@ -269,8 +280,10 @@ class NotificationService : Service() {
         }
     }
 
-    private inner class Listener : WebSocketListener() {
+    private inner class Listener(private val releaseConnectLock: () -> Unit) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            // Handshake terminou: já pode deixar a CPU voltar a dormir, sem esperar a corrotina.
+            releaseConnectLock()
             scope.launch {
                 if (socket !== webSocket) return@launch
                 attempt = 0
@@ -319,6 +332,8 @@ class NotificationService : Service() {
         }
 
         private fun lost(webSocket: WebSocket, error: String?, serverDown: Boolean) {
+            // Só libera o lock DESTE socket (a soltura é idempotente), nunca o do novo socket.
+            releaseConnectLock()
             scope.launch {
                 if (socket !== webSocket) return@launch
                 socket = null
@@ -330,7 +345,8 @@ class NotificationService : Service() {
 
     // ---------- Notificações ----------
 
-    private suspend fun notify(review: ReviewMessage) {
+    private suspend fun notify(review: ReviewMessage): Unit = briefWakeLock.around(NOTIFY_WAKELOCK_MS) {
+        // Com a tela desligada, evita a CPU suspender entre baixar o quadro e chamar notify().
         val image = if (settings.showImage) loadImage(review) else null
         Notifier.showReview(this, review, image, settings.quickPauseMinutes)
     }
@@ -403,9 +419,11 @@ class NotificationService : Service() {
         step.recovered.forEach { Notifier.showOffline(this, it, online = true) }
         step.gone.forEach { Notifier.cancelOffline(this, it) }
         offlineCheck = scope.launch {
-            if (step.recovered.isNotEmpty() || step.gone.isNotEmpty()) saveOffline()
-            // Pausado ou sem permissão: continua pendente e avisa depois, se ainda estiver fora.
-            if (step.due.isNotEmpty() && canAlert()) alertCameras(step.due)
+            briefWakeLock.around(NOTIFY_WAKELOCK_MS) {
+                if (step.recovered.isNotEmpty() || step.gone.isNotEmpty()) saveOffline()
+                // Pausado ou sem permissão: continua pendente e avisa depois, se ainda estiver fora.
+                if (step.due.isNotEmpty() && canAlert()) alertCameras(step.due)
+            }
         }
     }
 
@@ -555,6 +573,10 @@ class NotificationService : Service() {
         const val REGISTRATION_SETTLE_MS = 2_000L
         /** Evita várias reconexões quando Wi-Fi e 4G sobem juntos. */
         const val RECONNECT_KICK_THROTTLE_MS = 3_000L
+        /** Teto do wake lock ao baixar imagem e postar aviso (em geral termina em <1 s). */
+        const val NOTIFY_WAKELOCK_MS = 20_000L
+        /** Teto do wake lock para o handshake WebSocket/TLS; libera antes se conectar ou falhar. */
+        const val RECONNECT_WAKELOCK_MS = 20_000L
         val BACKOFF_SECONDS = longArrayOf(2, 5, 10, 30, 60)
     }
 }

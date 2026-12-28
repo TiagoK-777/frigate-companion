@@ -181,6 +181,7 @@ Done:
 - [x] Share photos: "View" when a live view or playback snapshot is saved opens it, ready to share
 - [x] Encrypted password storage (Android Keystore)
 - [x] Settings: export and import the app settings (backup file, without passwords)
+- [x] Service: short wake lock while handling alerts and reconnecting (not continuous)
 
 Next (most important first):
 
@@ -190,7 +191,6 @@ Next (most important first):
 - [ ] Animated preview (GIF from Frigate) in notifications, Android 12+ (optional, still image on older versions)
 - [ ] Several Frigate servers
 - [ ] Optional UnifiedPush mode (Frigate Web Push) to save battery
-- [ ] Service: short wake lock while handling alerts and reconnecting
 - [ ] Notifications: fetch missed reviews after reconnecting
 - [ ] Settings: guided per-manufacturer background settings (Samsung, OPPO, Huawei, vivo) and Do Not Disturb access
 - [ ] App icon shortcuts to open a camera directly

@@ -53,7 +53,7 @@ app/src/main/java/io/github/frigatecompanion/
     IssueReport.kt       issue do GitHub já preenchida (endereço curto, sem dados pessoais)
   update/                atualização pelo GitHub Releases (UpdateManager, PackageInstaller)
   widget/                widget da câmera na tela inicial (RemoteViews) e escolha da câmera
-  notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers, WifiMonitor (SSID) e bloco de pausa (PauseTileService)
+  notify/                serviço em primeiro plano no WebSocket /ws, canais, receivers, WifiMonitor (SSID), bloco de pausa (PauseTileService) e wake lock curto (BriefWakeLock, só ao avisar e no handshake)
   ui/
     AppNavigation.kt     rotas + barra inferior
     cameras/             início (cards das câmeras e faixa de alertas recentes em GIF)

@@ -181,6 +181,7 @@ Feito:
 - [x] Compartilhar fotos: o "Ver" ao salvar uma foto do ao vivo ou da reprodução a abre, pronta para compartilhar
 - [x] Guardar a senha com criptografia (Android Keystore)
 - [x] Ajustes: exportar e importar as configurações do app (arquivo de backup, sem as senhas)
+- [x] Serviço: wake lock curto ao tratar avisos e reconectar (não contínuo)
 
 A fazer (mais importantes primeiro):
 
@@ -190,7 +191,6 @@ A fazer (mais importantes primeiro):
 - [ ] Prévia animada (GIF do Frigate) nas notificações, Android 12+ (opcional; imagem parada nas versões anteriores)
 - [ ] Vários servidores Frigate
 - [ ] Modo opcional com UnifiedPush (Web Push do Frigate) para economizar bateria
-- [ ] Serviço: wake lock curto ao tratar avisos e reconectar
 - [ ] Notificações: buscar revisões perdidas depois de reconectar
 - [ ] Ajustes: tela guiada de segundo plano por fabricante (Samsung, OPPO, Huawei, vivo) e acesso a Não Perturbe
 - [ ] Atalhos no ícone do app para abrir uma câmera direto
