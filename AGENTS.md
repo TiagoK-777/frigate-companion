@@ -84,6 +84,9 @@ app/src/main/java/io/github/frigatecompanion/
 - JDK 17 a 23 (o Gradle 8.11 **não** roda no JDK 25 do Android Studio novo). Nesta máquina use
   `JAVA_HOME=~/.jdks/jbr-21.0.11`. Android SDK Platform 35, Gradle 8.11, AGP 8.7, Kotlin 2.1.
 - Celular de testes: Mi A2 (Android 13) via `adb install -r app/build/outputs/apk/release/app-release.apk`.
+- **Ao concluir uma alteração, sempre instalar via `adb`** no celular de testes e testar no aparelho.
+  Para algo crítico, como correção de bug ou funcionalidade nova, acompanhar os logs em tempo
+  real com `logcat` durante o teste (inclusive checando ausência de exceções depois).
 - `./gradlew assembleDebug` para compilar e `./gradlew lint` antes de abrir um PR.
 - Ainda não há testes automatizados. Ao adicionar lógica (parse de config, formatação
   de tempo), criar testes unitários em `app/src/test`.
