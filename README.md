@@ -190,6 +190,7 @@ Next (most important first):
 - [ ] Service: short wake lock while handling alerts and reconnecting
 - [ ] Notifications: fetch missed reviews after reconnecting
 - [ ] Settings: guided per-manufacturer background settings (Samsung, OPPO, Huawei, vivo) and Do Not Disturb access
+- [ ] Settings: export and import the app settings (backup file)
 - [ ] App icon shortcuts to open a camera directly
 - [ ] Birdseye, Frigate's automatic overview of the cameras
 

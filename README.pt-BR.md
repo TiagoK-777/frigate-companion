@@ -190,6 +190,7 @@ A fazer (mais importantes primeiro):
 - [ ] Serviço: wake lock curto ao tratar avisos e reconectar
 - [ ] Notificações: buscar revisões perdidas depois de reconectar
 - [ ] Ajustes: tela guiada de segundo plano por fabricante (Samsung, OPPO, Huawei, vivo) e acesso a Não Perturbe
+- [ ] Ajustes: exportar e importar as configurações do app (arquivo de backup)
 - [ ] Atalhos no ícone do app para abrir uma câmera direto
 - [ ] Birdseye, a visão geral automática das câmeras do Frigate
 
